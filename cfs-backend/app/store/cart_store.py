@@ -14,8 +14,8 @@ Where carts live:
 import time
 from typing import Any
 
-import kv
-import shop
+from app.store import kv
+from app.agent import shop
 
 MAX_EVENTS = 60
 KEY = "club:cart:"

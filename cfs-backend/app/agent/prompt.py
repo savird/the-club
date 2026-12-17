@@ -1,5 +1,5 @@
 """System prompts. Built once from /data so they stay byte-stable and cache well."""
-from config import load
+from app.core.config import load
 
 PERSONA = load("persona.json")
 MEMBER = load("member.json")

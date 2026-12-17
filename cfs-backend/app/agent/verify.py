@@ -12,7 +12,7 @@ import re
 from datetime import date
 from typing import Any, Literal
 
-import config
+from app.core import config
 
 MAX_BYTES = 6 * 1024 * 1024
 MEDIA = {"image/jpeg", "image/png", "image/webp", "image/gif"}

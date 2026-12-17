@@ -1,0 +1,24 @@
+"""The shop's data. The backend owns these files (cfs-backend/data); the website fetches them."""
+from fastapi import APIRouter
+
+from app.core import config
+
+router = APIRouter()
+
+
+# The shop's data. The backend owns these files (data/); the website fetches them from here instead
+# of bundling its own copy. GET /data is everything the website needs in one round trip.
+SHOP_DATA = {name: config.load(f"{name}.json") for name in ("catalog", "bundles", "member", "members", "persona", "settings", "limits", "compliance")}
+
+
+@router.get("/data")
+async def shop_data():
+    return SHOP_DATA
+
+
+def _serve(name: str) -> None:
+    router.add_api_route(f"/{name}", lambda: SHOP_DATA[name], methods=["GET"], name=f"data_{name}")
+
+
+for _name in SHOP_DATA:
+    _serve(_name)

@@ -10,7 +10,7 @@ import os
 import urllib.request
 from typing import Any
 
-import config  # noqa: F401  (loads .env files)
+from app.core import config  # noqa: F401  (loads .env files)
 
 log = logging.getLogger("nora.kv")
 

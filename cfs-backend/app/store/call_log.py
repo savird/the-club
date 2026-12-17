@@ -13,7 +13,7 @@ import secrets
 import time
 from typing import Any
 
-import kv
+from app.store import kv
 
 KEY = "club:calls"
 MAX = 200

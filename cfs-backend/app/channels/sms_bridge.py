@@ -27,14 +27,14 @@ import subprocess
 from typing import Any, AsyncIterator, Callable
 from urllib.parse import quote
 
-import cart_store
-import kv
-import orders
-import config
-import shop
-import sendblue_sms
-import twilio_sms
-from imessage import CHAT_DB, SEND, _decode_body, _query
+from app.store import cart_store
+from app.store import kv
+from app.store import orders
+from app.core import config
+from app.agent import shop
+from app.channels import sendblue_sms
+from app.channels import twilio_sms
+from app.channels.imessage import CHAT_DB, SEND, _decode_body, _query
 
 log = logging.getLogger("nora.sms")
 
@@ -302,7 +302,7 @@ class _Connected:
 
 
 async def _reply(handle: str, text: str) -> None:
-    from main import ChatRequest  # imported here: main imports this module
+    from app.agent.turn import ChatRequest  # imported here: turn imports tools, which import this package
 
     mid = _member_of(handle)
     thread = _load_thread(handle)

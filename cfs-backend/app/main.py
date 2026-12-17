@@ -1,0 +1,54 @@
+"""Nora's backend: a FastAPI service the shop (cfs-frontend) calls. Run from cfs-backend/:
+
+    .venv/bin/uvicorn main:app --port 8100
+
+Routes live in app/api/, Nora herself in app/agent/, texting and calls in app/channels/, and
+the shared store (Upstash Redis, or memory locally) in app/store/.
+"""
+import hmac
+import logging
+import os
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from app.agent.turn import run_turn
+from app.api import admin, calls, cart, chat, data, orders, sms, verify
+from app.channels import sms_bridge
+
+log = logging.getLogger("nora")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # npm run nora-sms sets NORA_SMS_BRIDGE=1: start listening for texts as soon as the service is up.
+    if os.getenv("NORA_SMS_BRIDGE") == "1":
+        try:
+            s = sms_bridge.start(run_turn)
+            mode = "DRY RUN (printing, not texting)" if s["dry_run"] else "live"
+            who = ", ".join(s["allow"]) or "numbers registered on the website"
+            log.warning("Nora is listening for texts from %s [%s]", who, mode)
+        except Exception as e:
+            log.error("SMS bridge did not start: %s", e)
+    yield
+    sms_bridge.stop()
+
+
+app = FastAPI(title="Nora concierge agent", lifespan=lifespan)
+
+# When hosted, only the shop may call Nora: it sends NORA_AGENT_SECRET in x-nora-secret.
+# Locally the secret is unset and nothing changes. /health stays open for the host's checks.
+AGENT_SECRET = os.getenv("NORA_AGENT_SECRET", "")
+
+
+@app.middleware("http")
+async def require_shop_secret(request: Request, call_next):
+    if AGENT_SECRET and request.url.path != "/health":
+        if not hmac.compare_digest(request.headers.get("x-nora-secret", ""), AGENT_SECRET):
+            return JSONResponse({"message": "Not allowed."}, status_code=401)
+    return await call_next(request)
+
+
+for module in (chat, data, cart, calls, orders, sms, verify, admin):
+    app.include_router(module.router)

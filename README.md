@@ -53,11 +53,13 @@ Nora runs in the Python backend, `cfs-backend/`. The site's `/api/nora` route on
 
 The key is read from the environment (`ANTHROPIC_API_KEY` or `ANTHROPIC_KEY`), loaded from the repo root's `.env.local` or `.env`. See `.env.example`.
 
-- `cfs-backend/main.py`: FastAPI service. `POST /chat` runs the streaming tool-use loop on `claude-sonnet-5-5` and streams newline-delimited JSON events (`cfs-frontend/src/lib/agent/events.ts`): text, product cards, cart changes, reply chips, texts to the simulated phone, and checkout. `GET /data` serves the shop's data to the site. `GET /health` reports the model and whether a key is set.
-- `cfs-backend/tools.py`: the brief's tools (`search_catalog`, `get_product`, `add_to_cart`, `remove_from_cart`, `update_quantity`, `view_cart`, `get_member_profile`, `get_bundles`) plus `show_products`, `go_to_checkout`, `send_text` (the simulated phone) and `suggest_replies`. Inputs are validated with pydantic.
-- `cfs-backend/shop.py`: catalog search (house brands first), cart totals, bundles and purchase limits. The model never does the maths.
-- `cfs-backend/prompt.py`: persona, selling rules, and health and safety rules.
-- `data/*.json`: the catalog, bundles, member, persona, purchase limits and tax rate, shared by the agent and the site.
+- `cfs-backend/main.py`: the entry point (`uvicorn main:app`, and Vercel's). The app is built in `app/main.py`.
+- `cfs-backend/app/api/`: the HTTP routes, one file per area: `chat.py` (`POST /chat`, `GET /health`), `data.py` (`GET /data` and one route per data file), `cart.py`, `orders.py`, `calls.py`, `sms.py` (texting controls and webhooks), `verify.py` (ID checks) and `admin.py` (`/admin/overview`, `/admin/cart`, `/admin/orders/{id}`, which the shop calls after checking the admin's sign-in).
+- `cfs-backend/app/agent/`: Nora. `turn.py` runs the streaming tool-use loop on `claude-sonnet-5-5` and yields newline-delimited JSON events (`cfs-frontend/src/lib/agent/events.ts`). `tools.py` holds the brief's tools (`search_catalog`, `get_product`, `add_to_cart`, `remove_from_cart`, `update_quantity`, `view_cart`, `get_member_profile`, `get_bundles`) plus `show_products`, `go_to_checkout`, `send_text` and `suggest_replies`. `shop.py` does catalog search, cart totals, bundles and purchase limits (the model never does the maths), `prompt.py` the persona and rules, and `verify.py` the ID and medical card reads.
+- `cfs-backend/app/channels/`: texting (`sms_bridge.py`, with iMessage, Twilio and Sendblue) and Nora's calls to the representative (`rep_call.py`).
+- `cfs-backend/app/store/`: carts, orders and the call log, in Upstash Redis when `KV_REST_API_URL` / `KV_REST_API_TOKEN` are set, otherwise in memory. Only the backend touches the store; the admin goes through it too.
+- `cfs-backend/app/core/config.py`: settings, loaded from the repo root's `.env.local`.
+- `cfs-backend/data/*.json`: the catalog, bundles, members, persona, purchase limits, tax rate and delivery compliance data. The backend owns them and serves them at `GET /data`; the site fetches them from there.
 
 Nothing Nora says is written into the site: the greeting, every reply and the suggestion chips all come from the agent. The browser keeps the transcript and sends it back unchanged each turn, with the current cart.
 

@@ -17,8 +17,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-import call_log
-import config  # noqa: F401  (loads .env files)
+from app.store import call_log
+from app.core import config  # noqa: F401  (loads .env files)
 
 COOLDOWN_S = 30
 REP_CALL_LINE = os.getenv("REP_CALL_LINE") or (

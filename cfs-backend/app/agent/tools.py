@@ -4,9 +4,9 @@ from typing import Any, Callable
 
 from pydantic import BaseModel, Field, ValidationError
 
-import config
-import rep_call
-import shop
+from app.core import config
+from app.channels import rep_call
+from app.agent import shop
 
 SLOTS: dict[str, list[str]] = config.load("settings.json")["delivery_slots"]
 ADDRESS_IDS = [a["id"] for a in config.load("member.json")["addresses"]]

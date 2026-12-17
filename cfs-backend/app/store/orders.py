@@ -9,8 +9,8 @@ import random
 import time
 from typing import Any
 
-import kv
-import shop
+from app.store import kv
+from app.agent import shop
 
 KEY = "club:orders"
 MAX = 300
@@ -57,4 +57,32 @@ def add(order: dict[str, Any]) -> dict[str, Any]:
     orders = [x for x in all_orders() if x["id"] != o["id"]]
     orders.insert(0, o)
     kv.put(KEY, orders[:MAX], TTL_S)
+    return o
+
+
+def update(oid: str, *, status: str | None = None, driver: dict | None = None, set_driver: bool = False) -> dict[str, Any] | None:
+    """The team moves an order along or assigns its driver. The tracking page follows within seconds."""
+    orders = all_orders()
+    o = next((x for x in orders if x["id"] == oid), None)
+    if not o:
+        return None
+    now = time.time()
+    if set_driver:
+        o["driver"] = driver
+    if status and status != o["status"]:
+        o["status"] = status
+        o["history"] = [*(o.get("history") or []), {"status": status, "at": now}]
+    o["updated"] = now
+    kv.put(KEY, orders, TTL_S)
+    return o
+
+
+def note_text(oid: str, text: dict[str, Any]) -> dict[str, Any] | None:
+    """Record a delivery text on its order (sent or not), so the board shows whether the member was told."""
+    orders = all_orders()
+    o = next((x for x in orders if x["id"] == oid), None)
+    if not o:
+        return None
+    o["texts"] = [*(o.get("texts") or []), {**text, "at": time.time()}][-10:]
+    kv.put(KEY, orders, TTL_S)
     return o

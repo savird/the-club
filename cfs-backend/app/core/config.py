@@ -5,7 +5,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-BACKEND_DIR = Path(__file__).resolve().parent
+BACKEND_DIR = Path(__file__).resolve().parents[2]  # cfs-backend/ (this file is app/core/config.py)
 ROOT_DIR = BACKEND_DIR.parent  # the repo root: one shared .env.local for the frontend and the backend
 DATA_DIR = BACKEND_DIR / "data"  # the backend owns the shop's data; the website fetches it (GET /data)
 

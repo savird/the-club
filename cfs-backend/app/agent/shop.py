@@ -2,7 +2,7 @@
 import re
 from typing import TypedDict
 
-from config import load
+from app.core.config import load
 
 CATALOG: list[dict] = load("catalog.json")
 BUNDLES: list[dict] = load("bundles.json")

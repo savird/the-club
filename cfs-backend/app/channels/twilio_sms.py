@@ -19,7 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-import config  # noqa: F401  (loads .env files)
+from app.core import config  # noqa: F401  (loads .env files)
 
 log = logging.getLogger("nora.twilio")
 

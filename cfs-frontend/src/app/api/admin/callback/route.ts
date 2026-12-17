@@ -5,9 +5,16 @@ import { loadData } from "@/lib/data-server";
 import { e164 } from "@/lib/callScript";
 import { callProvider, callbackBase, placeCall, repNumber } from "@/lib/calls";
 import { denied, isAdmin } from "@/lib/admin/auth";
-import { logCall, updateCall } from "@/lib/admin/store";
+import { agentFetch } from "@/lib/agent/upstream";
 
 export const runtime = "nodejs";
+
+type Entry = { id: string; member: string; phone: string; via: "callback"; provider: string; status: "ringing" | "failed" };
+/** The call log lives in the backend. */
+const logCall = (entry: Entry) =>
+  agentFetch("/calls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(entry) }).catch(() => null);
+const resolveCall = (id: string) =>
+  agentFetch(`/calls/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resolved: true }) }).catch(() => null);
 
 export async function POST(req: Request) {
   await loadData();
@@ -29,7 +36,7 @@ export async function POST(req: Request) {
       return Response.json({ message: "The call couldn't be placed." }, { status: 502 });
     }
     await logCall({ ...entry, status: "ringing" });
-    if (call) await updateCall(call, { resolved: true }); // following up on a missed call handles it
+    if (call) await resolveCall(call); // following up on a missed call handles it
     return Response.json({ ok: true });
   } catch {
     await logCall({ ...entry, status: "failed" });

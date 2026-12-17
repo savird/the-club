@@ -14,8 +14,8 @@ import sqlite3
 import subprocess
 from pathlib import Path
 
-import config
-import shop
+from app.core import config
+from app.agent import shop
 
 log = logging.getLogger("nora.imessage")
 
