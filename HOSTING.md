@@ -13,8 +13,8 @@ site hides everything to do with texting. For live texting, run the demo from th
 
 | Service | Folder | Reachable from the internet? |
 |---|---|---|
-| `shop` (Next.js) | the repo root | Yes, every path |
-| `agent` (Nora, FastAPI) | `agent/` | No. Only the shop can call it. |
+| `shop` (Next.js) | `cfs-frontend/` | Yes, every path |
+| `agent` (Nora, FastAPI) | `cfs-backend/` | No. Only the shop can call it. |
 
 Vercel gives the shop the agent's private address in `NORA_AGENT_URL`, so there's nothing to
 copy between services.
@@ -49,7 +49,7 @@ Every push to `main` redeploys automatically.
 
 ## Good to know
 
-- **Three demo member accounts** (`agent/data/members.json`: savir, idris, simit @rla.com), each with its own cart. Carts aren't kept on the server between visits: the
+- **Three demo member accounts** (`cfs-backend/data/members.json`: savir, idris, simit @rla.com), each with its own cart. Carts aren't kept on the server between visits: the
   cart lives in the browser tab.
 - **Cost:** free. Vercel's Hobby plan is meant for non-commercial use; if this becomes a paid
   client project, move to Vercel Pro.

@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
     "shop": {
-      "root": ".",
+      "root": "cfs-frontend",
       "framework": "nextjs",
       "bindings": [
         {
@@ -14,7 +14,7 @@
       ]
     },
     "agent": {
-      "root": "agent",
+      "root": "cfs-backend",
       "framework": "fastapi",
       "entrypoint": "main.py"
     }

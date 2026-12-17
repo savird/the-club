@@ -324,8 +324,8 @@ Ease-out (`cubic-bezier(0.16, 1, 0.3, 1)`) for all entry. State changes 160ms; b
 
 ### Imagery
 No photography anywhere. Where an image would sit, generated moving light carries it.
-- **Landing:** a fixed MoltenMetal WebGL layer (`src/components/LandingMotion.tsx`, landing page only) in light mode, flowing through beige #efe4d2, sand #d9bf95, #b8925a and Club Brass #8d6b3d with cream #fffaf0 cores, under a cream centre vignette (Canvas at 72% fading out) that keeps the headline calm. As the visitor scrolls, the hero copy lifts and fades, the flow turns, drifts and dims, and a Canvas veil rises. Blocks below the fold fade up once on entry. Without a GPU (software WebGL renderer detected) or with reduced motion, the flow renders once and holds still.
-- **Aurora:** the join panel and Nora's avatar use a CSS aurora (`src/components/Aurora.tsx`, `.aurora` rules in globals.css): a #fbf7f0 to #e8dbc4 gradient ground with four soft radial lights (sand, peach, cream, brass) drifting on 16–27s alternating loops; a calm variant slows them to 34s.
+- **Landing:** a fixed MoltenMetal WebGL layer (`cfs-frontend/src/components/LandingMotion.tsx`, landing page only) in light mode, flowing through beige #efe4d2, sand #d9bf95, #b8925a and Club Brass #8d6b3d with cream #fffaf0 cores, under a cream centre vignette (Canvas at 72% fading out) that keeps the headline calm. As the visitor scrolls, the hero copy lifts and fades, the flow turns, drifts and dims, and a Canvas veil rises. Blocks below the fold fade up once on entry. Without a GPU (software WebGL renderer detected) or with reduced motion, the flow renders once and holds still.
+- **Aurora:** the join panel and Nora's avatar use a CSS aurora (`cfs-frontend/src/components/Aurora.tsx`, `.aurora` rules in globals.css): a #fbf7f0 to #e8dbc4 gradient ground with four soft radial lights (sand, peach, cream, brass) drifting on 16–27s alternating loops; a calm variant slows them to 34s.
 - **Product art** is authored SVG (above); the order tracking map is drawn light in the same palette.
 Decorative layers take empty alt text or aria-hidden.
 

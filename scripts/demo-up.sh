@@ -18,7 +18,7 @@ trap cleanup EXIT INT TERM
 lsof -ti:$PORT,8100 | xargs kill 2>/dev/null || true
 
 echo "1/4  Building the shop (about a minute)..."
-npx next build > "$LOG/build.log" 2>&1 || { echo "Build failed. See $LOG/build.log"; exit 1; }
+( cd cfs-frontend && npx next build ) > "$LOG/build.log" 2>&1 || { echo "Build failed. See $LOG/build.log"; exit 1; }
 
 echo "2/4  Opening a public address..."
 URL=""
@@ -42,12 +42,12 @@ if [ -z "$URL" ]; then
   echo "     Continuing on this network only; links in texts won't open on phones."
 fi
 
-echo "3/4  Starting Nora..."
-( cd agent && NORA_SMS_BRIDGE=1 NORA_PUBLIC_URL="$URL" .venv/bin/uvicorn main:app --host 127.0.0.1 --port 8100 ) > "$LOG/agent.log" 2>&1 &
+echo "3/4  Starting Nora (the backend)..."
+( cd cfs-backend && NORA_SMS_BRIDGE=1 NORA_PUBLIC_URL="$URL" .venv/bin/uvicorn main:app --host 127.0.0.1 --port 8100 ) > "$LOG/agent.log" 2>&1 &
 pids+=($!)
 
 echo "4/4  Starting the shop..."
-npx next start -p $PORT > "$LOG/shop.log" 2>&1 &
+( cd cfs-frontend && npx next start -p $PORT ) > "$LOG/shop.log" 2>&1 &
 pids+=($!)
 
 for _ in $(seq 1 60); do curl -s -o /dev/null "localhost:$PORT/shop" && curl -s -o /dev/null localhost:8100/health && break; sleep 0.5; done

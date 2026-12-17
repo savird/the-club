@@ -1,4 +1,4 @@
-# Render Blueprint: Nora's agent (agent/main.py) on Render's free plan.
+# Render Blueprint: Nora's agent (cfs-backend/main.py) on Render's free plan.
 # Render > New > Blueprint > pick this repo. It asks for ANTHROPIC_KEY and generates NORA_AGENT_SECRET.
 # Texting (iMessage) is not hosted: it needs the Mac, so NORA_SMS_BRIDGE stays unset here.
 services:
@@ -6,8 +6,8 @@ services:
     name: nora-agent
     runtime: python
     plan: free
-    buildCommand: pip install -r agent/requirements.txt
-    startCommand: cd agent && uvicorn main:app --host 0.0.0.0 --port $PORT
+    buildCommand: pip install -r cfs-backend/requirements.txt
+    startCommand: cd cfs-backend && uvicorn main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     autoDeploy: true
     envVars:
