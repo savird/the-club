@@ -197,6 +197,7 @@ export function NoraChat() {
     // words type out as she says them. Everything shown goes through the queue then, so cards and
     // cart moves land in step with her voice. Typed chat shows text the moment it arrives.
     const speak = voiceOn.current;
+    const turnId = speak ? voice.turn() : 0; // talking over her works from now until her reply is over
     const split = sentenceSplitter({ keepSpace: true });
     const cutsBefore = voice.cuts();
     let spoke = false;
@@ -356,6 +357,7 @@ export function NoraChat() {
     // drop an empty trailing bubble (e.g. after an error with no text)
     setMsgs((ms) => (ms[ms.length - 1]?.from === "nora" && (ms[ms.length - 1] as { parts: Part[] }).parts.length === 0 ? ms.slice(0, -1) : ms));
     if (speak) await voice.finished();
+    if (speak) voice.endTurn(turnId);
     if (nextChips.length) setChips(nextChips);
     let plan = checkout as CheckoutPlan | null;
     // Only a member can be checked out by Nora; a guest is taken to checkout to join first.

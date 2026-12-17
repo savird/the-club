@@ -10,11 +10,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
  *   first bytes; the next ones are fetched ahead while she speaks. A sentence that fails is tried
  *   once more, then skipped (its words still show in the chat).
  * Loudness: her voice plays through gain + compressor + limiter, so it's louder and every sentence is
- *   the same level. On iPad/iPhone (where that chain could silence her) the mic is let go while she
- *   talks instead, since an open mic there turns playback down.
+ *   the same level. On iPad/iPhone (where that chain could silence her) the server boosts it instead
+ *   (/api/nora/tts ?loud=1, about -14 LUFS), and the mic is let go while she talks, since an open
+ *   mic there turns playback down.
  * Interrupting: while she talks, the mic listens for the member (barge-in, see watchBargeIn). Only
- *   sustained, speech-shaped sound clearly above her own echo cuts her off. Not on iPad/iPhone; the
- *   hand button does it there.
+ *   sustained, speech-shaped sound clearly above her own echo cuts her off. Everything she was going
+ *   to say still shows in the chat. On iPad/iPhone only with ?bargein (see iosBargeIn); the hand
+ *   button works everywhere.
  *
  * What makes it hold up over a whole conversation:
  *  - unlock() runs inside the member's first tap on the page (opening the chat), never the mic tap.
@@ -87,18 +89,22 @@ export function speechChunks(text: string): string[] {
   if (rest) out.push(rest);
   return out;
 }
-const ttsUrl = (text: string) => `/api/nora/tts?text=${encodeURIComponent(speakable(text))}`;
+/** iPad/iPhone get her voice pre-boosted by the server (see /api/nora/tts ?loud=1): the page can't boost it there. */
+const ttsUrl = (text: string) => `/api/nora/tts?text=${encodeURIComponent(speakable(text))}${isIOS() ? "&loud=1" : ""}`;
 /** About how long a sentence takes to say, when the audio can't tell us yet (streamed). */
 const estimateMs = (text: string) => Math.max(600, text.length * 55);
 
 /** Barge-in: how long the member must keep talking over Nora before she stops. */
-const BARGE_MS = 380;
+const BARGE_MS = 220;
 /** ...at least this loud (RMS of the echo-cancelled mic)... */
 const BARGE_MIN_RMS = 0.025;
 /** ...and this many times louder than what the mic hears of Nora herself. */
 const BARGE_OVER_ECHO = 3;
-/** Share of the sound that must sit in the speech band (250–3500 Hz): rules out thumps and hiss. */
+/** Share of the sound that must sit in the speech band (BARGE_LO_HZ–BARGE_HI_HZ): rules out thumps and hiss.
+ * The band starts low enough to include a deep voice's fundamental (about 85–180 Hz). */
 const BARGE_SPEECH_SHARE = 0.55;
+const BARGE_LO_HZ = 90;
+const BARGE_HI_HZ = 4000;
 /** Ignore the mic this long after each sentence starts, while echo cancellation catches up. */
 const BARGE_GUARD_MS = 250;
 
@@ -109,13 +115,25 @@ const isIOS = () => {
 };
 
 /**
+ * Talking over her on iPad/iPhone. Off by default: keeping the mic open while she talks makes iOS
+ * play her through its call mode, which is quieter. Try it with ?bargein in the address, or turn it
+ * on for everyone with NEXT_PUBLIC_NORA_IOS_BARGEIN=1.
+ */
+const iosBargeIn = () =>
+  process.env.NEXT_PUBLIC_NORA_IOS_BARGEIN === "1" || (typeof location !== "undefined" && /[?&]bargein\b/.test(location.search));
+/** Whether the mic listens for the member while Nora talks on this device. */
+const canBargeIn = () => !isIOS() || iosBargeIn();
+
+/**
  * How long a pause ends the member's turn. Long enough to take a breath and keep going; raise it if
  * people still get cut off mid-thought. Setting: NEXT_PUBLIC_NORA_PAUSE_MS (default 1800).
  */
 const PAUSE_MS = Number(process.env.NEXT_PUBLIC_NORA_PAUSE_MS) || 1800;
 
-/** Nora's voice goes through gain, compression and a limiter: louder, and even from sentence to sentence. */
-const BOOST = { pre: 2, threshold: -20, ratio: 4, post: 1.3, limit: -3 };
+/** Nora's voice goes through gain, compression and a limiter: louder, and even from sentence to sentence.
+ * Measured on Sienna: about -12.7 LUFS, the same as iPad/iPhone get from the server (/api/nora/tts ?loud=1),
+ * and as loud as before; the limiter now keeps peaks under 0 dBFS (they used to go slightly over). */
+const BOOST = { pre: 2, threshold: -20, ratio: 4, post: 1.3, limit: -6 };
 /** How long to wait for any speech before trying again. */
 const NOTHING_MS = 8000;
 /** Empty listens in a row before pausing (about half a minute of silence). */
@@ -152,7 +170,10 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
   const voiceSession = useRef(false); // listening has started and stopAll hasn't ended it
   const barge = useRef<number | null>(null); // the barge-in watcher's timer
   const clipStartedAt = useRef(0);
+  const turnOn = useRef(false); // a spoken reply is under way, pauses between her sentences included
+  const turnId = useRef(0); // which reply turnOn belongs to
   const boost = useRef<AudioContext | null>(null); // the loudness chain her voice plays through
+  const herLevel = useRef<AnalyserNode | null>(null); // how loud she is coming out right now (desktop)
 
   useEffect(() => setSupported(canRecord()), []);
 
@@ -211,6 +232,10 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
           limiter.attack.value = 0.001;
           limiter.release.value = 0.1;
           ctx.createMediaElementSource(el).connect(pre).connect(comp).connect(post).connect(limiter).connect(ctx.destination);
+          const tap = ctx.createAnalyser(); // lets barge-in tell her echo from the member (see watchBargeIn)
+          tap.fftSize = 1024;
+          limiter.connect(tap);
+          herLevel.current = tap;
         },
         () => (boost.current = null),
       );
@@ -233,7 +258,7 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
   const prep = (c: Clip | undefined) => {
     if (!c || c.audio) return;
     c.abort = new AbortController();
-    c.audio = fetch(`/api/nora/tts?text=${encodeURIComponent(c.text)}`, { signal: c.abort.signal })
+    c.audio = fetch(ttsUrl(c.text), { signal: c.abort.signal })
       .then((r) => (r.ok ? r.blob() : null))
       .then((b) => (b && b.size > 0 ? b : null))
       .catch(() => null);
@@ -263,24 +288,32 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
    * well above the echo of her own voice, held for BARGE_MS. Then listen to what they're saying.
    */
   const watchBargeIn = () => {
-    if (barge.current != null || isIOS() || !voiceSession.current || !canRecord()) return;
+    if (barge.current != null || !canBargeIn() || !voiceSession.current || !canRecord() || recording.current) return;
     barge.current = -1; // opening
     openMic().then(
       (m) => {
-        if (barge.current !== -1 || !running.current) return void (barge.current === -1 && (barge.current = null));
+        if (barge.current !== -1 || (!running.current && !turnOn.current) || recording.current)
+          return void (barge.current === -1 && (barge.current = null));
         const wave = new Float32Array(m.analyser.fftSize);
         const freq = new Float32Array(m.analyser.frequencyBinCount);
         const hz = m.ctx.sampleRate / m.analyser.fftSize;
-        const lo = Math.floor(250 / hz);
-        const hi = Math.ceil(3500 / hz);
+        const lo = Math.floor(BARGE_LO_HZ / hz);
+        const hi = Math.ceil(BARGE_HI_HZ / hz);
         const echo: number[] = []; // recent mic levels that weren't the member: her echo plus the room
+        // How much of her voice leaks into the mic (mic level / her output level), learned while it's
+        // only her. Expected echo then follows how loud she is at each moment, so a loud speaker or
+        // weak echo cancellation doesn't let her cut herself off.
+        const leak: number[] = [];
+        const outHist: number[] = []; // her level over the last 150 ms (the echo arrives a little late)
+        const outWave = new Float32Array(1024);
         let loud = 0; // ms of member-like sound in a row
         let quiet = 0;
         let peak = 0;
         const debugOn = typeof location !== "undefined" && location.search.includes("voicedebug");
         let lastDebug = 0;
         barge.current = window.setInterval(() => {
-          if (!running.current) return stopBargeIn();
+          // keeps watching through the pauses while she looks things up, until her turn is over
+          if ((!running.current && !turnOn.current) || recording.current) return stopBargeIn();
           const now = Date.now();
           m.analyser.getFloatTimeDomainData(wave);
           let sum = 0;
@@ -295,21 +328,56 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
             if (i >= lo && i <= hi) band += p;
           }
           const share = all > 0 ? band / all : 0;
-          const sorted = [...echo].sort((a, b) => a - b);
-          const echoLevel = sorted.length ? sorted[Math.floor(sorted.length * 0.9)] : 0.01;
-          const bar = Math.max(BARGE_MIN_RMS, echoLevel * BARGE_OVER_ECHO);
+          let out = 0;
+          const tap = herLevel.current;
+          if (tap) {
+            tap.getFloatTimeDomainData(outWave);
+            let o = 0;
+            for (let i = 0; i < outWave.length; i++) o += outWave[i] * outWave[i];
+            outHist.push(Math.sqrt(o / outWave.length));
+            if (outHist.length > 3) outHist.shift();
+            out = Math.max(...outHist);
+          }
+          const pct = (xs: number[], at: number, none: number) => {
+            if (!xs.length) return none;
+            const sorted = [...xs].sort((a, b) => a - b);
+            return sorted[Math.floor(sorted.length * at)];
+          };
+          // With her output to compare against (desktop), `echo` is just the room: sampled while she's
+          // silent, median, so it doesn't stay high into her pauses or soak up a member's first words.
+          // Without it (iPad/iPhone), it is everything that wasn't the member, as before.
+          const echoLevel = pct(echo, tap ? 0.5 : 0.9, 0.01);
+          // the median: a member speaking softly over her (below the bar) for a moment barely moves it
+          const herEcho = pct(leak, 0.5, 0) * out; // what the mic should hear of her right now
+          const bar = Math.max(BARGE_MIN_RMS, echoLevel * BARGE_OVER_ECHO, herEcho * BARGE_OVER_ECHO);
+          const notMember = () => {
+            if (!tap || out < 0.01) echo.push(rms);
+            if (echo.length > 30) echo.shift(); // the last 1.5 s
+            if (out > 0.02) {
+              leak.push(rms / out);
+              if (leak.length > 60) leak.shift();
+            }
+          };
           if (debugOn && now - lastDebug > 400) {
             lastDebug = now;
             setDebug(`barge · mic ${rms.toFixed(3)} · bar ${bar.toFixed(3)} · speech ${(share * 100) | 0}% · peak ${peak.toFixed(3)}`);
           }
-          if (now - clipStartedAt.current < BARGE_GUARD_MS) return;
+          // Still learning how much of her leaks into the mic (she's audible, too few samples yet): the
+          // same as her first moments below. Covers a sentence that opens with a breath of silence.
+          const learning = !!tap && out > 0.02 && leak.length < 4;
+          if ((learning || now - clipStartedAt.current < BARGE_GUARD_MS) && loud === 0) {
+            // her first moments: never a barge-in, but a sample of how loud her echo is, so a loud room
+            // or weak echo cancellation raises the bar from the start instead of cutting her off.
+            // Not if the member was already talking as she started (loud > 0): that's them, keep counting.
+            notMember();
+            return;
+          }
           if (rms > bar && share > BARGE_SPEECH_SHARE) {
             loud += 50;
             quiet = 0;
             peak = Math.max(peak, rms);
           } else {
-            echo.push(rms);
-            if (echo.length > 30) echo.shift(); // the last 1.5 s
+            notMember();
             quiet += 50;
             if (quiet > 150) loud = 0; // a word's gaps are fine, a real pause starts over
           }
@@ -331,7 +399,7 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
     if (running.current) return;
     running.current = true;
     // iPad/iPhone turn playback down while a mic is open: let go of it until she's done (listen reopens it)
-    if (isIOS()) mic.current?.stream.getTracks().forEach((t) => t.stop());
+    if (!canBargeIn()) mic.current?.stream.getTracks().forEach((t) => t.stop());
     while (queue.current.length) {
       const c = queue.current[0];
       prep(queue.current[1]); // fetch the next two while this one plays
@@ -340,7 +408,17 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
       // Fetched ahead and ready: play that. Otherwise stream it, so she starts on the first bytes.
       let src = "";
       let blob = false;
-      if (c.audio) {
+      // iPad/iPhone: the whole (boosted) sentence, played from memory. Safari can't stream WAV, and
+      // measured in WebKit a streamed MP3 didn't start any sooner than a whole clip anyway.
+      if (isIOS()) {
+        prep(c);
+        const whole = await c.audio;
+        if (queue.current[0] !== c) continue; // cut off while loading
+        if (whole) {
+          src = URL.createObjectURL(whole);
+          blob = true;
+        }
+      } else if (c.audio) {
         const ready = await Promise.race([c.audio, sleep(150).then(() => undefined)]);
         if (queue.current[0] !== c) continue; // cut off while loading
         if (ready) {
@@ -385,7 +463,7 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
       if (queue.current[0] === c) queue.current.shift();
     }
     running.current = false;
-    stopBargeIn();
+    if (!turnOn.current) stopBargeIn();
     setState((s) => (s === "speaking" ? "idle" : s));
     waiters.current.splice(0).forEach((f) => f());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers only touch refs
@@ -398,7 +476,8 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
   }, []);
 
   const stopSpeaking = useCallback(() => {
-    if (running.current || queue.current.length) cutCount.current++;
+    // a cut-off also counts in the pauses of a reply, so the rest of it isn't spoken after all
+    if (running.current || queue.current.length || turnOn.current) cutCount.current++;
     stopBargeIn();
     for (const c of queue.current) {
       c.abort?.abort();
@@ -582,8 +661,26 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
     [],
   );
 
+  /**
+   * The chat says when a spoken reply starts and ends, so talking over her also works in the pauses
+   * between her sentences (while she looks something up), not only while audio is playing.
+   */
+  const turn = useCallback(() => {
+    turnOn.current = true;
+    watchBargeIn();
+    return ++turnId.current;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers only touch refs
+  }, []);
+  /** Ends the reply `id` started; ignored if a newer reply has started since. */
+  const endTurn = useCallback((id: number) => {
+    if (id !== turnId.current) return;
+    turnOn.current = false;
+    if (!running.current) stopBargeIn();
+  }, []);
+
   const stopAll = useCallback(() => {
     voiceSession.current = false;
+    turnOn.current = false;
     stopListening();
     stopSpeaking();
     closeMic(); // voice mode is over: let go of the microphone
@@ -600,7 +697,7 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
   /** Talking (or about to, with sentences queued) right now? Read from refs, so it's never a render behind. */
   const isSpeaking = useCallback(() => running.current || queue.current.length > 0, []);
 
-  return { supported, state, notice, debug, explain, listen, stopListening, say, stopSpeaking, finished, stopAll, unlock, cuts, isListening, isSpeaking };
+  return { supported, state, notice, debug, explain, listen, stopListening, say, stopSpeaking, finished, stopAll, unlock, cuts, isListening, isSpeaking, turn, endTurn };
 }
 
 /**
