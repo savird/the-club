@@ -68,6 +68,8 @@ def update(oid: str, *, status: str | None = None, driver: dict | None = None, s
         return None
     now = time.time()
     if set_driver:
+        if (o.get("driver") or {}).get("id") != (driver or {}).get("id"):
+            o["driver_at"] = now if driver else None  # when this driver took the order (tracking page timeline)
         o["driver"] = driver
     if status and status != o["status"]:
         o["status"] = status
@@ -86,3 +88,19 @@ def note_text(oid: str, text: dict[str, Any]) -> dict[str, Any] | None:
     o["texts"] = [*(o.get("texts") or []), {**text, "at": time.time()}][-10:]
     kv.put(KEY, orders, TTL_S)
     return o
+
+
+def set_onfleet(oid: str, info: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Link an order to its Onfleet task ({task, short, tracking}), or record why it couldn't be sent ({error})."""
+    orders = all_orders()
+    o = next((x for x in orders if x["id"] == oid), None)
+    if not o:
+        return None
+    o["onfleet"] = info
+    kv.put(KEY, orders, TTL_S)
+    return o
+
+
+def by_task(task_id: str) -> dict[str, Any] | None:
+    """The order an Onfleet task belongs to."""
+    return next((o for o in all_orders() if (o.get("onfleet") or {}).get("task") == task_id), None)

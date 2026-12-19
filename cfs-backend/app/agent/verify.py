@@ -49,14 +49,24 @@ INSTRUCTIONS = (
 )
 
 
-def _image_block(data_url: str) -> dict:
+def _parse_data_url(data_url: str) -> tuple[str, str]:
+    """(media type, base64 data) of a photo sent as a data: URL, after checking type and size."""
     m = re.match(r"data:(image/[\w.+-]+);base64,(.+)", data_url, re.S)
     if not m or m[1] not in MEDIA:
         raise ValueError("Send a JPEG, PNG or WebP photo.")
     if len(m[2]) * 3 // 4 > MAX_BYTES:
         raise ValueError("That photo is too large. Try a smaller one.")
-    base64.b64decode(m[2], validate=True)
-    return {"type": "image", "source": {"type": "base64", "media_type": m[1], "data": m[2]}}
+    return m[1], m[2]
+
+
+def image_bytes(data_url: str) -> bytes:
+    return base64.b64decode(_parse_data_url(data_url)[1], validate=True)
+
+
+def _image_block(data_url: str) -> dict:
+    media, data = _parse_data_url(data_url)
+    base64.b64decode(data, validate=True)
+    return {"type": "image", "source": {"type": "base64", "media_type": media, "data": data}}
 
 
 async def read_document(client: Any, data_url: str, kind: Literal["id", "medical"]) -> dict:
@@ -119,7 +129,38 @@ def _last4(n: str | None) -> str:
     return f"••••{digits[-4:]}" if len(digits) >= 4 else "Not readable"
 
 
-def check_id(read: dict, name: str, dob: str, today: date | None = None) -> dict:
+def _same_number(a: str | None, b: str | None) -> bool:
+    # O/0 and I/1 look alike on a card, so a misread of the front doesn't count as a mismatch.
+    norm = lambda n: re.sub(r"[^A-Z0-9]", "", (n or "").upper()).translate(str.maketrans("OI", "01"))
+    return not norm(a) or not norm(b) or norm(a) == norm(b)
+
+
+def check_barcode(barcode: dict | None, back_sent: bool, kind: str | None, name: str,
+                  printed_dob: date | None, expires: date | None, number: str | None) -> tuple[list[str], str]:
+    """Compares the barcode on the back with the front. Returns (problems, a one-line summary)."""
+    if kind == "passport":
+        return [], "Not needed for a passport"
+    if not back_sent:
+        return ["Add a photo of the back of your ID. We check its barcode against the front."], "Missing"
+    if barcode is None:
+        return ["We couldn't read the barcode on the back. Retake it flat, in good light, with the whole barcode in the frame."], "Not readable"
+    differ = []
+    if not names_match(name, barcode["name"]):  # name: the one printed on the front, if it was readable
+        differ.append("name")
+    if printed_dob and barcode["dob"] and barcode["dob"] != printed_dob:
+        differ.append("date of birth")
+    if expires and barcode["expires"] and barcode["expires"] != expires:
+        differ.append("expiry date")
+    if not _same_number(number, barcode["number"]):
+        differ.append("ID number")
+    if differ:
+        return [f"The barcode on the back doesn't match the front ({', '.join(differ)}). Make sure both photos are of the same card."], "Doesn't match"
+    return [], "Matches the front"
+
+
+def check_id(read: dict, name: str, dob: str, today: date | None = None,
+             barcode: dict | None = None, back_sent: bool = False) -> dict:
+    """barcode: what barcode.parse found on the back photo (None if there was no readable barcode)."""
     today = today or date.today()
     problems: list[str] = []
     printed_dob, expires = _date(read.get("date_of_birth")), _date(read.get("expiration_date"))
@@ -136,6 +177,17 @@ def check_id(read: dict, name: str, dob: str, today: date | None = None) -> dict
             problems.append(f"The date of birth on the ID ({_pretty(printed_dob)}) doesn't match the one you entered.")
         if expires and expires < today:
             problems.append(f"This ID expired on {_pretty(expires)}.")
+    bc_status = None
+    if read.get("readable") and read.get("document_kind") in ID_KINDS:
+        bc_problems, bc_status = check_barcode(barcode, back_sent, read.get("document_kind"),
+                                               read.get("full_name") or name, printed_dob, expires, read.get("document_number"))
+        problems += bc_problems
+        if barcode and not bc_problems:
+            # The barcode is harder to fake than the printed front, so its dates win when they agree.
+            printed_dob = barcode["dob"] or printed_dob
+            expires = barcode["expires"] or expires
+            if expires and expires < today and f"This ID expired on {_pretty(expires)}." not in problems:
+                problems.append(f"This ID expired on {_pretty(expires)}.")
     age = _age(printed_dob, today) if printed_dob else None
     if age is not None and age < 21:
         problems.append(f"The ID shows you're {age}. Members must be 21 or older.")
@@ -147,6 +199,7 @@ def check_id(read: dict, name: str, dob: str, today: date | None = None) -> dict
             "name": read.get("full_name"), "date_of_birth": _pretty(printed_dob),
             "age": age, "number": _last4(read.get("document_number")), "expires": _pretty(expires),
             "issuer": read.get("issuer"), "marked_sample": bool(read.get("marked_sample")),
+            "barcode": bc_status,
         },
     }
 

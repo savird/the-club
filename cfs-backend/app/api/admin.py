@@ -3,6 +3,7 @@
 The shop checks the admin's sign-in (a signed cookie, cfs-frontend/src/lib/admin/auth.ts) and only
 then calls these, the same way it calls everything else here (x-nora-secret when hosted).
 """
+import asyncio
 import time
 from typing import Literal
 
@@ -11,18 +12,20 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agent import shop
-from app.channels import sms_bridge
+from app.channels import delivery, onfleet
 from app.core import config
 from app.store import call_log, cart_store, kv, orders
 
 router = APIRouter(prefix="/admin")
 
-TEXTED = ("packed", "out", "delivered", "canceled")  # the steps Nora texts the member about
 COMPLIANCE = config.load("compliance.json")
 
 
 def drivers() -> list[dict]:
-    """The delivery team the admin can assign: a demo roster from the fictional names and fleet."""
+    """The delivery team the admin can assign: the Onfleet drivers when Onfleet is connected,
+    otherwise a demo roster from the fictional names and fleet."""
+    if onfleet.ENABLED:
+        return onfleet.drivers()
     first, last, fleet = COMPLIANCE["drivers"]["first"], COMPLIANCE["drivers"]["last"], COMPLIANCE["fleet"]
     out = []
     for i, name in enumerate(first[:6]):
@@ -42,6 +45,7 @@ def overview():
         "orders": orders.all_orders(),
         "drivers": drivers(),
         "shared": kv.SHARED,  # False: carts and orders live in this process only (no Upstash)
+        "onfleet": onfleet.ENABLED,
     }
 
 
@@ -67,7 +71,7 @@ def change_cart(req: CartChange):
 
 class OrderChange(BaseModel):
     status: Literal["confirmed", "packed", "out", "delivered", "canceled"] | None = None
-    driver: str | None = Field(default=None, max_length=20)  # null unassigns; leave it out to keep the driver
+    driver: str | None = Field(default=None, max_length=40)  # null unassigns; leave it out to keep the driver
     notify: bool = True
 
 
@@ -81,13 +85,21 @@ async def change_order(oid: str, req: OrderChange):
         driver = next((d for d in drivers() if d["id"] == req.driver), None)
         if driver is None:
             return JSONResponse({"message": "Unknown driver."}, status_code=400)
-    before = (orders.get(oid) or {}).get("status")
-    o = orders.update(oid, status=req.status, driver=driver, set_driver=set_driver)
-    if not o:
+    current = orders.get(oid)
+    if not current:
         return JSONResponse({"message": "No such order."}, status_code=404)
-    if req.status and req.status != before and req.status in TEXTED and req.notify:
-        t = await sms_bridge.notify_order(o, req.status)
-        texted = {"status": req.status, "sent": bool(t.get("sent"))}
-        texted.update({"text": t.get("text")} if t.get("sent") else {"reason": t.get("reason") or "Nora couldn't send the text."})
-        o = orders.note_text(oid, texted) or o
+    task = (current.get("onfleet") or {}).get("task")
+    if task and set_driver:
+        # Onfleet first: if it refuses, nothing changes here either
+        try:
+            await asyncio.to_thread(onfleet.assign, task, driver["id"] if driver else None)
+        except onfleet.OnfleetError as e:
+            return JSONResponse({"message": f"Couldn't assign the driver in Onfleet. {e}"}, status_code=502)
+    o = await delivery.move(oid, status=req.status, driver=driver, set_driver=set_driver, notify=req.notify)
+    if task and req.status == "canceled":
+        try:
+            await asyncio.to_thread(onfleet.delete_task, task)
+            o = orders.set_onfleet(oid, None) or o
+        except onfleet.OnfleetError as e:  # e.g. the driver already started it; the team sorts it out in Onfleet
+            o = orders.set_onfleet(oid, {**(o.get("onfleet") or {}), "error": f"Couldn't cancel in Onfleet. {e}"}) or o
     return {"ok": True, "order": o}

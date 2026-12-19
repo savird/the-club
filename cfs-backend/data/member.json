@@ -132,12 +132,14 @@
       "id": "work",
       "label": "Work",
       "line": "1200 Mesquite Plaza, Suite 310, Phoenix, AZ 85016",
+      "location": [-112.018, 33.5092],
       "note": "Used last time"
     },
     {
       "id": "home",
       "label": "Home",
       "line": "418 Ocotillo Lane, Phoenix, AZ 85018",
+      "location": [-111.961, 33.487],
       "note": ""
     }
   ],

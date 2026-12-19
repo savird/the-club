@@ -26,14 +26,14 @@ function Field({ id, label, help, ...rest }: { id: string; label: string; help?:
   );
 }
 
-const ID_CHECKS = ["Reading your ID", "Finding your name and date of birth", "Matching them to what you entered", "Checking it hasn't expired", "Confirming your age"];
+const ID_CHECKS = ["Reading your ID", "Finding your name and date of birth", "Matching them to what you entered", "Checking the barcode on the back", "Checking it hasn't expired", "Confirming your age"];
 
 // What the sample documents say, for presenting without a real card.
 const SAMPLE_ID: DocResult = {
   ok: true, problems: [], sample: true,
-  fields: { name: "Scott Barker", date_of_birth: "April 18, 1991", age: 35, number: "••••4417", expires: "April 18, 2031" },
+  fields: { name: "Scott Barker", date_of_birth: "April 18, 1991", age: 35, number: "••••4417", expires: "April 18, 2031", barcode: "Matches the front" },
 };
-const READ_NOTE = "Read from your photo by AI and checked against what you entered. The photo isn't stored.";
+const READ_NOTE = "Read from your photos and checked against what you entered and the barcode on the back. The photos aren't stored.";
 const digits = (s: string) => s.replace(/\D/g, "").slice(-10);
 const pretty = (s: string) => {
   const d = digits(s);
@@ -66,7 +66,7 @@ export function MembershipFlow({
   const [idRun, setIdRun] = useState(false);
   const [idResult, setIdResult] = useState<DocResult | null>(null);
   const idCheck = useDocCheck(ID_CHECKS, idRun, idResult);
-  const idReady = idSample || !!idFront; // the front has the name and date of birth; the back is optional
+  const idReady = idSample || !!idFront; // the back is needed for a license or state ID (its barcode), not a passport
   // what the member typed, which the ID must match
   const [fullName, setFullName] = useState("Scott Barker");
   const [dob, setDob] = useState("1991-04-18");
@@ -95,7 +95,7 @@ export function MembershipFlow({
   const runId = async () => {
     setIdRun(true);
     setIdResult(null);
-    setIdResult(idSample || !idFront ? SAMPLE_ID : await verifyDocument("id", idFront, fullName, dob));
+    setIdResult(idSample || !idFront ? SAMPLE_ID : await verifyDocument("id", idFront, fullName, dob, idBack));
   };
   const resetId = () => { setIdRun(false); setIdResult(null); };
 
@@ -165,7 +165,7 @@ export function MembershipFlow({
                 />
                 <CaptureFrame
                   id="id-back"
-                  label="Back of your ID (optional)"
+                  label="Back of your ID (not needed for a passport)"
                   image={idBack}
                   onImage={(u) => { setIdBack(u); setIdSample(false); resetId(); }}
                   scanning={idRun && !idCheck.finished}
@@ -196,6 +196,7 @@ export function MembershipFlow({
                         ["Age", idResult.fields?.age != null ? `${idResult.fields.age} · 21+ confirmed` : "Not readable"],
                         ["ID number", idResult.fields?.number ?? "Not readable"],
                         ["Expires", idResult.fields?.expires ?? "Not readable"],
+                        ...(idResult.fields?.barcode ? [["Barcode", idResult.fields.barcode] as [string, string]] : []),
                       ]}
                       note={idResult.sample ? "Sample ID for the demo." : READ_NOTE}
                     />

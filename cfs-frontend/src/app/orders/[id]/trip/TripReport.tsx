@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { money } from "@/lib/data";
 import { useMember } from "@/lib/session";
-import { buildTrip, clock, COMPLIANCE, fallbackOrder, loadOrder, type Check, type Trip } from "@/lib/trip";
+import { buildTrip, clock, COMPLIANCE, fallbackOrder, fetchLiveOrder, loadOrder, snapshotFromLive, type Check, type LiveOrder, type Trip } from "@/lib/trip";
+import { memberById } from "@/lib/data";
 import { Monogram } from "@/components/brand";
 import { SiteFooter } from "@/components/SiteChrome";
 import { ShopHeader } from "@/components/shop/ShopHeader";
@@ -100,10 +101,27 @@ export function TripReport({ id }: { id: string }) {
   const me = useMember();
   const [trip, setTrip] = useState<Trip | null>(null);
   const [saved, setSaved] = useState(true);
+  const [live, setLive] = useState<LiveOrder | null>(null);
+  // The order as the Club has it (driver, times, status), refreshed while the trip is still open,
+  // so the report fills in as the order is packed, driven, handed off and the car comes back.
   useEffect(() => {
-    const o = loadOrder(id);
-    setSaved(!!o);
-    setTrip(buildTrip(o ?? fallbackOrder(id)));
+    let stop = false;
+    let timer: number | undefined;
+    const tick = async () => {
+      const l = await fetchLiveOrder(id);
+      if (stop) return;
+      const local = loadOrder(id);
+      setLive(l);
+      setSaved(!!local || !!l);
+      const t = buildTrip(local ?? (l ? snapshotFromLive(l) : fallbackOrder(id)), l);
+      setTrip(t);
+      if (t.phase !== "closed" && t.phase !== "canceled") timer = window.setTimeout(tick, 5000);
+    };
+    tick();
+    return () => {
+      stop = true;
+      window.clearTimeout(timer);
+    };
   }, [id]);
 
   if (!trip) {
@@ -116,7 +134,15 @@ export function TripReport({ id }: { id: string }) {
     );
   }
 
-  const { order, driver, vehicle, route, log } = trip;
+  const { order, driver, vehicle, route, log, actual, phase } = trip;
+  const consumer = live?.member ? memberById(live.member) : me;
+  const STATUS = {
+    planned: { title: "Cleared to depart", tone: "sage" },
+    transit: { title: `In transit since ${actual.depart != null ? clock(actual.depart) : ""}`, tone: "brass" },
+    delivered: { title: `Delivered at ${actual.arrive != null ? clock(actual.arrive) : ""}`, tone: "sage" },
+    closed: { title: "Trip closed", tone: "sage" },
+    canceled: { title: "Canceled before departure", tone: "clay" },
+  }[phase];
   const passed = trip.checks.filter((c) => c.status === "pass").length;
   const pending = trip.checks.filter((c) => c.status === "pending").length;
   const failed = trip.checks.some((c) => c.status === "fail");
@@ -177,7 +203,7 @@ export function TripReport({ id }: { id: string }) {
                     ["Order ref.", order.id],
                     ["Trip date", shortDate(trip.date)],
                     ["Generated", stamp(trip.generatedAt)],
-                    ["Revision", "1 · pre-departure"],
+                    ["Revision", trip.revision],
                   ].map(([k, v]) => (
                     <tr key={k}>
                       <th scope="row" className="py-0.5 pr-4 text-left font-normal text-[var(--color-muted)]">{k}</th>
@@ -197,10 +223,10 @@ export function TripReport({ id }: { id: string }) {
 
             {/* Status + key figures */}
             <div className="mt-7 grid border border-[var(--color-hairline-strong)] sm:grid-cols-[1.25fr_1fr_1fr_1fr]">
-              <div className={`p-4 ${failed ? "bg-[var(--color-clay)]/10" : "bg-[var(--color-sage)]/10"}`}>
+              <div className={`p-4 ${failed || STATUS.tone === "clay" ? "bg-[var(--color-clay)]/10" : STATUS.tone === "brass" ? "bg-[var(--color-brass)]/10" : "bg-[var(--color-sage)]/10"}`}>
                 <p className={`${label} text-[10px]`}>Status</p>
-                <p className={`mt-1.5 text-[16px] font-semibold ${failed ? "text-[var(--color-clay)]" : "text-[var(--color-sage)]"}`}>
-                  {failed ? "Hold: limit exceeded" : "Cleared to depart"}
+                <p className={`mt-1.5 text-[16px] font-semibold ${failed || STATUS.tone === "clay" ? "text-[var(--color-clay)]" : STATUS.tone === "brass" ? "text-[var(--color-brass)]" : "text-[var(--color-sage)]"}`}>
+                  {failed ? "Hold: limit exceeded" : STATUS.title}
                 </p>
                 <p className="tnum mt-0.5 text-[12px] text-[var(--color-muted)]">
                   {passed} passed · {pending} at hand-off{failed ? " · 1 failed" : ""}
@@ -234,14 +260,19 @@ export function TripReport({ id }: { id: string }) {
                 </thead>
                 <tbody className="divide-y divide-[var(--color-hairline)]">
                   {[
-                    { leg: "Depart premises", t: route.depart, a: "Logged at departure", loc: route.from },
-                    { leg: `Deliver (${route.toLabel})`, t: route.arrive, a: "Logged at hand-off", loc: `${route.to} · window ${order.slot}` },
-                    { leg: "Return to premises", t: route.returnAt, a: "Logged on return", loc: "Licensed premises (post-trip update)" },
+                    { leg: "Depart premises", t: route.depart, a: actual.depart != null ? clock(actual.depart) : "Logged at departure", loc: route.from },
+                    { leg: `Deliver (${route.toLabel})`, t: route.arrive, a: actual.arrive != null ? clock(actual.arrive) : "Logged at hand-off", loc: `${route.to} · window ${order.slot}` },
+                    {
+                      leg: "Return to premises",
+                      t: route.returnAt,
+                      a: actual.back != null ? clock(actual.back) : actual.expectedBack != null ? `Expected ${clock(actual.expectedBack)}` : "Logged on return",
+                      loc: "Licensed premises (post-trip update)",
+                    },
                   ].map((r) => (
                     <tr key={r.leg}>
                       <td className={`${td} pl-3 font-medium`}>{r.leg}</td>
                       <td className={td}>{clock(r.t)}</td>
-                      <td className={`${td} text-[var(--color-faint)]`}>{r.a}</td>
+                      <td className={`${td} ${/^\d/.test(r.a) ? "font-medium" : "text-[var(--color-faint)]"}`}>{r.a}</td>
                       <td className="py-2.5 pr-3 align-top text-[var(--color-muted)]">{r.loc}</td>
                     </tr>
                   ))}
@@ -252,6 +283,7 @@ export function TripReport({ id }: { id: string }) {
               <Field k="Trip date" v={longDate(trip.date)} />
               <Field k="Stops" v="1 (direct)" />
               <Field k="Anticipated route" v={`${route.miles} mi each way, ~${route.driveMin} min`} mono />
+              {actual.driveMin != null && <Field k="Actual drive out" v={`${actual.driveMin} min`} mono />}
               <Field k="Seal no." v={trip.seal} mono />
             </dl>
           </Section>
@@ -339,7 +371,7 @@ export function TripReport({ id }: { id: string }) {
           <Section n={4} title="Consumer order · copy attached to trip plan" k="order">
             <dl className="mb-6 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
               <Field k="Order no." v={order.id} mono />
-              <Field k="Consumer" v={`${me.first} ${me.last}`} />
+              <Field k="Consumer" v={`${consumer.first} ${consumer.last}`.trim()} />
               <Field k="Placed" v={stamp(new Date(order.placedAt))} mono />
               <Field k="Deliver to" v={route.to} />
             </dl>
@@ -455,9 +487,17 @@ export function TripReport({ id }: { id: string }) {
           {/* §7 Chain of custody */}
           <Section n={7} title="Chain of custody and sign-off" k="custody">
             <div className="grid gap-8 sm:grid-cols-3">
-              <Signature role="Loaded and sealed by" name="J. Ramos" note={`Dispensary agent · ${clock(route.depart - 10)}`} />
-              <Signature role="Received and transported by" name={driver.name} note={`Delivery agent ${driver.card} · ${clock(route.depart)}`} />
-              <Signature role="ID checked and received by" note="Consumer, 21+ · signed at hand-off" />
+              <Signature role="Loaded and sealed by" name="J. Ramos" note={`Dispensary agent · ${clock(actual.loaded ?? route.depart - 10)}`} />
+              <Signature
+                role="Received and transported by"
+                name={actual.depart != null || phase === "planned" ? driver.name : undefined}
+                note={`Delivery agent ${driver.card} · ${actual.depart != null ? clock(actual.depart) : `planned ${clock(route.depart)}`}`}
+              />
+              <Signature
+                role="ID checked and received by"
+                name={actual.arrive != null ? `${consumer.first} ${consumer.last}`.trim() : undefined}
+                note={actual.arrive != null ? `Consumer, 21+ · ID checked ${clock(actual.arrive)}` : "Consumer, 21+ · signed at hand-off"}
+              />
             </div>
           </Section>
 
@@ -489,7 +529,7 @@ export function TripReport({ id }: { id: string }) {
               {COMPLIANCE.records_retention_note} Inspection requests: {P.inspection_contact}.
             </p>
             <p className="mt-2 text-[11.5px] leading-relaxed text-[var(--color-faint)]">
-              Demo only. The licensee, license number, fleet, delivery agents and trips are fictional and randomly generated. Citations and margin notes
+              Demo only. The licensee, license number and fleet are fictional; {trip.live ? "this trip's driver and times come from the order, while earlier trips and card numbers" : "delivery agents and trips"} are randomly generated. Citations and margin notes
               follow the client&rsquo;s research summary and must be confirmed against the current ADHS rules by Arizona regulatory counsel before use.
             </p>
             <div className="tnum mt-5 flex flex-wrap justify-between gap-2 border-t border-[var(--color-hairline)] pt-3 text-[11px] text-[var(--color-faint)]">

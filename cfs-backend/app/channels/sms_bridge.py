@@ -49,6 +49,13 @@ WEBHOOK = {"twilio": twilio_sms, "sendblue": sendblue_sms}.get(PROVIDER)  # prov
 # Shown on the site: "Text Nora at ...". With Twilio or Sendblue it's that service's number.
 NORA_NUMBER = (WEBHOOK.FROM if WEBHOOK else "") or os.getenv("NORA_SMS_NUMBER", "").strip()
 DRY_RUN = os.getenv("NORA_SMS_DRY_RUN", "") == "1"
+# Testing guard: when set (comma-separated numbers), Nora texts these numbers and nobody else.
+# Every outgoing text and typing bubble checks it, whatever triggered the text.
+SEND_ONLY = {re.sub(r"\D", "", n)[-10:] for n in os.getenv("NORA_SMS_SEND_ONLY", "").split(",") if re.sub(r"\D", "", n)}
+
+
+def _may_text(handle: str) -> bool:
+    return not SEND_ONLY or re.sub(r"\D", "", handle)[-10:] in SEND_ONLY
 # With Sendblue, the live site owns texting so it works whether or not this Mac is running.
 # A local agent only answers texts (and takes over Sendblue's webhook) when this is set.
 LOCAL_TEXTING = os.getenv("NORA_LOCAL_TEXTING", "") == "1"
@@ -186,6 +193,8 @@ def _send(handle: str, text: str) -> None:
     text = text.strip()
     if not text:
         return
+    if not _may_text(handle):
+        raise RuntimeError("Not sent: testing is limited to NORA_SMS_SEND_ONLY.")
     if DRY_RUN:
         state["outbox"].append({"to": handle, "text": text})
         log.info("[dry run] to %s: %s", handle, text)
@@ -201,7 +210,7 @@ def _send(handle: str, text: str) -> None:
 async def _say(handle: str, text: str) -> None:
     if not text.strip():
         return
-    if PROVIDER == "sendblue" and not DRY_RUN:
+    if PROVIDER == "sendblue" and not DRY_RUN and _may_text(handle):
         await asyncio.to_thread(sendblue_sms.typing, handle)
     await asyncio.sleep(TYPING_SECONDS)
     await asyncio.to_thread(_send, handle, text)
@@ -265,7 +274,7 @@ def _trimmed(history: list[dict], keep: int = 240) -> list[dict]:
     return []
 
 
-def _place_order(mid: str, plan: dict) -> list[str]:
+async def _place_order(mid: str, plan: dict) -> list[str]:
     cart = cart_store.lines(mid)
     view = shop.cart_view(cart)
     total = shop.money(view["subtotal"] * (1 + SETTINGS["tax_rate"]))
@@ -277,8 +286,10 @@ def _place_order(mid: str, plan: dict) -> list[str]:
     n = view["item_count"]
     path = f"/orders/{oid}?window={quote(f'{day} {window}')}&to={quote(where['label'])}"
     if SOURCE == "sms":  # rehearsal orders never reach the delivery board
-        orders.add({"id": oid, "member": mid, "source": "sms", "day": day, "slot": window, "lines": cart,
-                    "address_label": where["label"], "address_line": where["line"], "total": total})
+        from app.channels import delivery  # imports this module
+
+        await delivery.dispatch(orders.add({"id": oid, "member": mid, "source": "sms", "day": day, "slot": window, "lines": cart,
+                                            "address_label": where["label"], "address_line": where["line"], "total": total}))
     cart_store.order_placed(
         mid,
         {"id": oid, "items": n, "total": total, "day": day, "window": window, "to": where["label"], "path": path},
@@ -370,7 +381,7 @@ async def _reply(handle: str, text: str) -> None:
             _save_thread(handle, thread)
             return
         await _say(handle, "All clear.")
-        for line in _place_order(mid, order_plan):
+        for line in await _place_order(mid, order_plan):
             await _say(handle, line)
 
 
@@ -558,8 +569,10 @@ async def admin_checkout(mid: str, day: str, window: str, address: str, notify: 
     view = shop.cart_view(cart)
     total = shop.money(view["subtotal"] * (1 + SETTINGS["tax_rate"]))
     n = view["item_count"]
-    o = orders.add({"member": mid, "source": "admin", "day": day, "slot": window, "lines": cart,
-                    "address_label": where["label"], "address_line": where["line"], "total": total})
+    from app.channels import delivery  # imports this module
+
+    o = await delivery.dispatch(orders.add({"member": mid, "source": "admin", "day": day, "slot": window, "lines": cart,
+                                            "address_label": where["label"], "address_line": where["line"], "total": total}))
     path = f"/orders/{o['id']}?window={quote(f'{day} {window}')}&to={quote(where['label'])}"
     cart_store.order_placed(
         mid, {"id": o["id"], "items": n, "total": total, "day": day, "window": window, "to": where["label"], "path": path}, source="admin",

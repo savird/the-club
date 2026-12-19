@@ -105,7 +105,7 @@ export type DocResult = {
   ok: boolean;
   problems: string[];
   under_21?: boolean;
-  fields?: { name?: string | null; date_of_birth?: string; age?: number | null; number?: string; expires?: string; issuer?: string | null; marked_sample?: boolean };
+  fields?: { name?: string | null; date_of_birth?: string; age?: number | null; number?: string; expires?: string; issuer?: string | null; marked_sample?: boolean; barcode?: string | null };
   sample?: boolean;
 };
 
@@ -122,13 +122,16 @@ async function toDataUrl(src: string, max = 1600): Promise<string> {
   return c.toDataURL("image/jpeg", 0.88);
 }
 
-export async function verifyDocument(kind: "id" | "medical", photo: string, name: string, dob = ""): Promise<DocResult> {
+/** Checks an ID or medical card. For an ID, `back` is the back photo: its barcode is checked against the front. */
+export async function verifyDocument(kind: "id" | "medical", photo: string, name: string, dob = "", backPhoto: string | null = null): Promise<DocResult> {
   try {
     const image = await toDataUrl(photo);
+    // the barcode needs more detail than the printed front
+    const back = backPhoto ? await toDataUrl(backPhoto, 2400) : "";
     const r = await fetch("/api/nora/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, image, name, dob }),
+      body: JSON.stringify({ kind, image, back, name, dob }),
     });
     const d = await r.json();
     return r.ok ? d : { ok: false, problems: [d.message || "The card couldn't be read right now. Try again."] };

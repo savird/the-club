@@ -52,7 +52,8 @@ export function SiteHeader({ variant = "public" }: { variant?: "public" | "membe
   );
 }
 
-const FOOTER_COLUMNS: { title: string; links: [string, string][] }[] = [
+// Built at render, not when this file loads: the catalog's categories arrive with the page data.
+const footerColumns = (): { title: string; links: [string, string][] }[] => [
   {
     title: "The shelf",
     links: [["Everything", "/shop"], ...CATEGORIES.slice(0, 5).map((c) => [c.name, `/shop?category=${encodeURIComponent(c.name)}`] as [string, string])],
@@ -94,7 +95,7 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
           </p>
         </div>
         <nav aria-label="Footer" className="grid grid-cols-2 gap-10 sm:grid-cols-3 md:col-span-6 md:col-start-7">
-          {FOOTER_COLUMNS.map((col) => (
+          {footerColumns().map((col) => (
             <div key={col.title}>
               <p className="text-[13px] text-[var(--color-muted)]">{col.title}</p>
               <ul className="mt-5 space-y-3 text-[14px]">

@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agent.turn import CartLine
-from app.channels import sms_bridge
+from app.channels import delivery, sms_bridge
 from app.store import orders
 
 router = APIRouter()
@@ -24,9 +24,10 @@ class OrderNew(BaseModel):
 
 
 @router.post("/orders")
-def orders_add(req: OrderNew):
-    """The website saves an order when a member places it, so the team can deliver it."""
+async def orders_add(req: OrderNew):
+    """The website saves an order when a member places it, so the team can deliver it (and Onfleet gets its task)."""
     o = orders.add({**req.model_dump(), "lines": [l.model_dump() for l in req.lines], "source": "web"})
+    await delivery.dispatch(o)
     return {"id": o["id"]}
 
 
@@ -36,7 +37,14 @@ def orders_get(oid: str):
     o = orders.get(oid)
     if not o:
         return JSONResponse({"message": "No such order."}, status_code=404)
-    return {k: o[k] for k in ("id", "status", "driver", "day", "slot", "address_label", "updated", "history")}
+    out = {k: o.get(k) for k in ("id", "member", "status", "driver", "driver_at", "day", "slot", "address_label", "placed_at", "updated", "history")}
+    out["items"] = sum(l["qty"] for l in o.get("lines", []))
+    # for the trip report's attached order copy
+    out["lines"] = [{"id": l["id"], "qty": l["qty"]} for l in o.get("lines", [])]
+    out["address_line"] = o.get("address_line") or ""
+    out["total"] = o.get("total") or 0
+    out["tracking"] = (o.get("onfleet") or {}).get("tracking")  # Onfleet's live driver map, once connected
+    return out
 
 
 class OrderNotify(BaseModel):
