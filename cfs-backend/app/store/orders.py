@@ -49,6 +49,7 @@ def add(order: dict[str, Any]) -> dict[str, Any]:
         "address_line": order.get("address_line") or "",
         "lines": lines,
         "total": round(float(order.get("total") or 0), 2),
+        "tip": round(float(order.get("tip") or 0), 2),
         "status": "confirmed",
         "driver": None,
         "updated": now,
@@ -70,10 +71,29 @@ def update(oid: str, *, status: str | None = None, driver: dict | None = None, s
     if set_driver:
         if (o.get("driver") or {}).get("id") != (driver or {}).get("id"):
             o["driver_at"] = now if driver else None  # when this driver took the order (tracking page timeline)
+            o["steps"], o["arrived_at"] = {}, None  # the new driver starts from the beginning
         o["driver"] = driver
     if status and status != o["status"]:
         o["status"] = status
         o["history"] = [*(o.get("history") or []), {"status": status, "at": now}]
+    o["updated"] = now
+    kv.put(KEY, orders, TTL_S)
+    return o
+
+
+def mark(oid: str, step: str, extra: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """A driver step that isn't a status change (accepted, at the store, arrived at the door, ID checked).
+    Saved as steps[step] = time; "arrived" also sets arrived_at for the tracking page."""
+    orders = all_orders()
+    o = next((x for x in orders if x["id"] == oid), None)
+    if not o:
+        return None
+    now = time.time()
+    o["steps"] = {**(o.get("steps") or {}), step: now}
+    if step == "arrived":
+        o["arrived_at"] = now
+    if extra:
+        o.update(extra)
     o["updated"] = now
     kv.put(KEY, orders, TTL_S)
     return o

@@ -21,6 +21,7 @@ class OrderNew(BaseModel):
     address_line: str = Field(default="", max_length=200)
     lines: list[CartLine] = Field(default_factory=list, max_length=60)
     total: float = Field(default=0, ge=0, le=100000)
+    tip: float = Field(default=0, ge=0, le=1000)  # the driver's tip (shown in the driver app)
 
 
 @router.post("/orders")
@@ -37,7 +38,7 @@ def orders_get(oid: str):
     o = orders.get(oid)
     if not o:
         return JSONResponse({"message": "No such order."}, status_code=404)
-    out = {k: o.get(k) for k in ("id", "member", "status", "driver", "driver_at", "day", "slot", "address_label", "placed_at", "updated", "history")}
+    out = {k: o.get(k) for k in ("id", "member", "status", "driver", "arrived_at", "driver_at", "day", "slot", "address_label", "placed_at", "updated", "history")}
     out["items"] = sum(l["qty"] for l in o.get("lines", []))
     # for the trip report's attached order copy
     out["lines"] = [{"id": l["id"], "qty": l["qty"]} for l in o.get("lines", [])]

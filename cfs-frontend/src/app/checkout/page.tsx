@@ -586,6 +586,7 @@ export default function Checkout() {
                       address_line: ADDRESSES.find((a) => a.id === address)?.line ?? "",
                       lines: lines.map((l) => ({ id: l.id, qty: l.qty })),
                       total: Math.round(total * 100) / 100,
+                      tip: Math.round(tipAmt * 100) / 100,
                     }),
                     keepalive: true,
                   }).catch(() => {});

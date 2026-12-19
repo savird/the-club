@@ -25,6 +25,7 @@ type LiveOrder = {
   status: Status;
   driver: Driver | null;
   driver_at?: number | null;
+  arrived_at?: number | null; // the driver tapped "Arrived" in the driver app
   placed_at?: number;
   history?: { status: Status; at: number }[];
   items?: number;
@@ -138,7 +139,7 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
   const stage: Stage =
     status === "canceled" ? "canceled"
     : status === "delivered" ? "delivered"
-    : status === "out" ? (progress >= ARRIVING ? "arriving" : "out")
+    : status === "out" ? (progress >= ARRIVING || order?.arrived_at ? "arriving" : "out")
     : driver ? "assigned"
     : status === "packed" ? "packing"
     : "confirmed";
@@ -153,7 +154,9 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
     packing: { title: "Your order is packed", sub: "Finding your driver now." },
     assigned: { title: `${first} is picking up your order`, sub: `${first} is heading to the Club and will be on the way shortly.` },
     out: { title: `Arriving in about ${eta} min`, sub: `${first} picked up your order and is on the way.` },
-    arriving: { title: `${first} is almost there`, sub: "Have your ID ready. Members 21+ only, name must match the order." },
+    arriving: order?.arrived_at
+      ? { title: `${first} is at your door`, sub: "Have your ID ready. Members 21+ only, name must match the order." }
+      : { title: `${first} is almost there`, sub: "Have your ID ready. Members 21+ only, name must match the order." },
     delivered: { title: deliveredAt ? `Delivered at ${clock(deliveredAt)}` : "Delivered", sub: `Enjoy. ${first} checked your ID at the door.` },
     canceled: { title: "This order was canceled", sub: "You haven't been charged. Text Nora if you'd like to place it again." },
   };

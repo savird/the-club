@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { NoraChat } from "@/components/shop/NoraChat";
 
 /** Pages that keep the screen to themselves: the team console, sign-in and joining, and checkout. */
-const HIDDEN = ["/admin", "/signin", "/join", "/checkout", "/come-back-later"];
+const HIDDEN = ["/admin", "/driver", "/signin", "/join", "/checkout", "/come-back-later"];
 
 /**
  * "Speak to someone" and "Ask Nora" at the bottom right of every member-facing page, the landing

@@ -1,0 +1,203 @@
+"""The driver app (the shop's /driver pages): go online, take an order, pick it up, check ID, hand it off.
+
+Works on the same orders as the admin's Deliveries board, so every step shows there, on the member's
+tracking page and in Onfleet (assignments), and Nora texts the member as the status moves.
+The shop only calls these for a signed-in team member (the admin cookie), like the admin API.
+Drivers never see a member's phone number or full surname.
+"""
+import asyncio
+import math
+import time
+from typing import Literal
+
+from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from app.agent import shop
+from app.api.admin import drivers
+from app.channels import delivery, onfleet
+from app.core import config
+from app.store import orders
+
+router = APIRouter(prefix="/driver")
+
+PREMISES = config.load("compliance.json")["premises"]
+PREMISES_AT = [-112.024, 33.4373]  # [lng, lat] of the Club (the Onfleet hub)
+ADDRESSES = config.load("member.json")["addresses"]
+
+# Demo pay: guaranteed base plus distance, plus the member's whole tip.
+BASE_PAY = 5.50
+PER_MILE = 0.65
+
+
+def _miles(a: list[float], b: list[float]) -> float:
+    """Driving distance, roughly: straight line (haversine) times 1.3 for streets."""
+    lng1, lat1, lng2, lat2 = map(math.radians, (*a, *b))
+    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lng2 - lng1) / 2) ** 2
+    return round(2 * 3958.8 * math.asin(math.sqrt(h)) * 1.3, 1)
+
+
+def _location(o: dict) -> list[float] | None:
+    for a in ADDRESSES:
+        if a.get("location") and (a["label"] == o.get("address_label") or a["line"] == o.get("address_line")):
+            return a["location"]
+    return None
+
+
+def _view(o: dict) -> dict:
+    """An order as a driver sees it."""
+    m = shop.MEMBERS.get(o.get("member") or "") or {}
+    first = m.get("first") or "Member"
+    last = (m.get("last") or "").strip()
+    where = _location(o)
+    miles = _miles(PREMISES_AT, where) if where else 4.2
+    tip = float(o.get("tip") or 0)
+    distance = round(miles * PER_MILE, 2)
+    items = [
+        {"id": l["id"], "qty": l["qty"], "name": shop.BY_ID[l["id"]]["name"], "brand": shop.BY_ID[l["id"]].get("brand", ""),
+         "category": shop.BY_ID[l["id"]].get("category", "")}
+        for l in o.get("lines", []) if l["id"] in shop.BY_ID
+    ]
+    return {
+        "id": o["id"],
+        "status": o["status"],
+        "steps": o.get("steps") or {},
+        "driver": (o.get("driver") or {}).get("id"),
+        # first name and initial, as on the bag
+        "customer": f"{first} {last[:1]}.".strip() if last else first,
+        "customer_full": f"{first} {last}".strip(),  # what the ID must say (shown only once accepted)
+        "address_label": o.get("address_label") or "",
+        "address_line": o.get("address_line") or "",
+        "location": where,
+        "pickup": {"name": "The Club", "address": PREMISES["address"], "location": PREMISES_AT},
+        "day": o.get("day") or "Today",
+        "slot": o.get("slot") or "",
+        "items": items,
+        "units": sum(i["qty"] for i in items),
+        "miles": miles,
+        "minutes": max(8, round(miles * 2.6 + 6)),  # pickup plus drive
+        "pay": {"base": BASE_PAY, "distance": distance, "tip": tip, "total": round(BASE_PAY + distance + tip, 2)},
+        "placed_at": o.get("placed_at"),
+        "history": o.get("history") or [],
+        "id_check": o.get("id_check"),
+        "problem": o.get("problem"),
+    }
+
+
+def _driver(did: str) -> dict | None:
+    return next((d for d in drivers() if d["id"] == did), None)
+
+
+@router.get("/roster")
+def roster():
+    """Who can drive (the Onfleet drivers when Onfleet is connected, otherwise the demo roster)."""
+    return {"drivers": drivers(), "onfleet": onfleet.ENABLED}
+
+
+@router.get("/{did}/board")
+def board(did: str):
+    """Everything the driver app shows: open offers, this driver's active order, today's finished ones."""
+    d = _driver(did)
+    if not d:
+        return JSONResponse({"message": "Unknown driver."}, status_code=404)
+    day_start = time.time() - 60 * 60 * 18
+    all_o = orders.all_orders()
+    offers = [o for o in all_o if o["status"] in ("confirmed", "packed") and not o.get("driver")]
+    mine = [o for o in all_o if (o.get("driver") or {}).get("id") == did]
+    active = [o for o in mine if o["status"] in ("confirmed", "packed", "out")]
+    done = [o for o in mine if o["status"] in ("delivered", "canceled") and (o.get("updated") or 0) > day_start]
+    return {
+        "at": int(time.time() * 1000),
+        "driver": d,
+        "offers": [_view(o) for o in sorted(offers, key=lambda o: o.get("placed_at") or 0)],
+        "active": [_view(o) for o in active],
+        "done": [{**_view(o), "finished_at": o.get("updated")} for o in sorted(done, key=lambda o: -(o.get("updated") or 0))],
+    }
+
+
+class IdCheck(BaseModel):
+    valid_id: bool = False  # a valid, unexpired government photo ID
+    age_21: bool = False  # 21 or older by the date of birth on it
+    name_match: bool = False  # the name matches the order
+    dob: str = Field(default="", max_length=10)  # what the driver typed from the ID (YYYY-MM-DD), for the trip record
+
+
+class Step(BaseModel):
+    action: Literal["accept", "drop", "at_store", "picked_up", "arrived", "delivered", "undeliverable"]
+    id_check: IdCheck | None = None
+    reason: Literal["no_id", "under_21", "name_mismatch", "no_answer", "refused"] | None = None
+
+
+PROBLEMS = {
+    "no_id": "No valid ID at the door",
+    "under_21": "Recipient under 21",
+    "name_mismatch": "Name on the ID didn't match the order",
+    "no_answer": "No one answered",
+    "refused": "Order refused",
+}
+
+
+@router.post("/{did}/orders/{oid}")
+async def step(did: str, oid: str, req: Step):
+    """One step of the delivery. Each moves the order the same way the admin's board would."""
+    d = _driver(did)
+    if not d:
+        return JSONResponse({"message": "Unknown driver."}, status_code=404)
+    o = orders.get(oid)
+    if not o:
+        return JSONResponse({"message": "That order is gone."}, status_code=404)
+    owner = (o.get("driver") or {}).get("id")
+    task = (o.get("onfleet") or {}).get("task")
+
+    if req.action == "accept":
+        if owner and owner != did:
+            return JSONResponse({"message": "Another driver took this order."}, status_code=409)
+        if o["status"] not in ("confirmed", "packed"):
+            return JSONResponse({"message": "This order isn't available any more."}, status_code=409)
+        if task:
+            try:
+                await asyncio.to_thread(onfleet.assign, task, did)
+            except onfleet.OnfleetError as e:
+                return JSONResponse({"message": f"Couldn't assign you in Onfleet. {e}"}, status_code=502)
+        o = await delivery.move(oid, driver=d, set_driver=True)
+        o = orders.mark(oid, "accepted") or o
+        return {"ok": True, "order": _view(o)}
+
+    if owner != did:
+        return JSONResponse({"message": "This isn't your order any more."}, status_code=409)
+
+    if req.action == "drop":
+        if o["status"] == "out":
+            return JSONResponse({"message": "You've picked this order up. Deliver it or return it to the Club."}, status_code=409)
+        if task:
+            try:
+                await asyncio.to_thread(onfleet.assign, task, None)
+            except onfleet.OnfleetError:
+                pass
+        o = await delivery.move(oid, driver=None, set_driver=True)
+        return {"ok": True, "order": _view(o)}
+
+    if req.action == "at_store":
+        o = orders.mark(oid, "at_store")
+    elif req.action == "picked_up":
+        if o["status"] == "confirmed":  # the team handed it over: it was packed
+            await delivery.move(oid, status="packed", notify=False)
+        o = await delivery.move(oid, status="out")
+        o = orders.mark(oid, "picked_up") or o
+    elif req.action == "arrived":
+        if o["status"] != "out":
+            return JSONResponse({"message": "Pick the order up first."}, status_code=409)
+        o = orders.mark(oid, "arrived")
+    elif req.action == "delivered":
+        c = req.id_check
+        if not c or not (c.valid_id and c.age_21 and c.name_match):
+            return JSONResponse({"message": "Check the ID first: valid, 21 or older, and the name matches."}, status_code=400)
+        orders.mark(oid, "id_checked", {"id_check": {**c.model_dump(), "at": time.time(), "by": d["name"]}})
+        o = await delivery.move(oid, status="delivered")
+    elif req.action == "undeliverable":
+        if not req.reason:
+            return JSONResponse({"message": "Say what went wrong."}, status_code=400)
+        orders.mark(oid, "returned", {"problem": {"reason": req.reason, "text": PROBLEMS[req.reason], "at": time.time(), "by": d["name"]}})
+        o = await delivery.move(oid, status="canceled")
+    return {"ok": True, "order": _view(o)} if o else JSONResponse({"message": "That order is gone."}, status_code=404)
