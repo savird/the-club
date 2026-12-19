@@ -11,12 +11,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
  *   once more, then skipped (its words still show in the chat).
  * Loudness: her voice plays through gain + compressor + limiter, so it's louder and every sentence is
  *   the same level. On iPad/iPhone (where that chain could silence her) the server boosts it instead
- *   (/api/nora/tts ?loud=1, about -14 LUFS), and the mic is let go while she talks, since an open
- *   mic there turns playback down.
+ *   (/api/nora/tts ?loud=1, about -14 LUFS), and the mic stays open while she talks so the
+ *   member can interrupt (iOS plays her a little quieter then; ?nobargein turns that off).
  * Interrupting: while she talks, the mic listens for the member (barge-in, see watchBargeIn). Only
  *   sustained, speech-shaped sound clearly above her own echo cuts her off. Everything she was going
- *   to say still shows in the chat. On iPad/iPhone only with ?bargein (see iosBargeIn); the hand
- *   button works everywhere.
+ *   to say still shows in the chat. Also on iPad/iPhone (see iosBargeIn); the hand button works
+ *   everywhere.
  *
  * What makes it hold up over a whole conversation:
  *  - unlock() runs inside the member's first tap on the page (opening the chat), never the mic tap.
@@ -115,12 +115,13 @@ const isIOS = () => {
 };
 
 /**
- * Talking over her on iPad/iPhone. Off by default: keeping the mic open while she talks makes iOS
- * play her through its call mode, which is quieter. Try it with ?bargein in the address, or turn it
- * on for everyone with NEXT_PUBLIC_NORA_IOS_BARGEIN=1.
+ * Talking over her on iPad/iPhone. On by default. The cost: keeping the mic open while she talks
+ * makes iOS play her through its call mode, which is a little quieter (the server boost, ?loud=1,
+ * makes up most of it). Turn it off with ?nobargein in the address, or for everyone with
+ * NEXT_PUBLIC_NORA_IOS_BARGEIN=0 (the hand button still interrupts).
  */
 const iosBargeIn = () =>
-  process.env.NEXT_PUBLIC_NORA_IOS_BARGEIN === "1" || (typeof location !== "undefined" && /[?&]bargein\b/.test(location.search));
+  process.env.NEXT_PUBLIC_NORA_IOS_BARGEIN !== "0" && !(typeof location !== "undefined" && /[?&]nobargein\b/.test(location.search));
 /** Whether the mic listens for the member while Nora talks on this device. */
 const canBargeIn = () => !isIOS() || iosBargeIn();
 
