@@ -62,13 +62,15 @@ function GuestCallDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[90] grid place-items-end bg-black/45 backdrop-blur-[2px] sm:place-items-center" onClick={onClose} data-call-dialog>
+    // grid-cols-[minmax(0,1fr)]: the column is the screen's width, never the content's, so nothing can push the
+    // dialog (and the page behind it) wider than a phone
+    <div className="fixed inset-0 z-[90] grid grid-cols-[minmax(0,1fr)] place-items-end overflow-hidden overscroll-contain bg-black/45 backdrop-blur-[2px] sm:place-items-center" onClick={onClose} data-call-dialog>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="call-dialog-title"
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full border border-[var(--color-hairline-strong)] bg-[var(--color-raised)] px-6 pt-7 pb-[max(24px,env(safe-area-inset-bottom))] text-[var(--color-ivory)] shadow-[var(--shadow-float)] sm:max-w-[420px] sm:pb-7"
+        className="relative w-full min-w-0 max-h-[100dvh] overflow-y-auto border border-[var(--color-hairline-strong)] bg-[var(--color-raised)] px-6 pt-7 pb-[max(24px,env(safe-area-inset-bottom))] text-[var(--color-ivory)] shadow-[var(--shadow-float)] sm:max-w-[420px] sm:pb-7"
       >
         <button type="button" onClick={onClose} className="icon-btn absolute top-3 right-3" aria-label="Close">
           <X size={18} />
@@ -91,7 +93,7 @@ function GuestCallDialog({ onClose }: { onClose: () => void }) {
           <>
             <p className="mt-2 text-[14px] text-[var(--color-muted)]">We’ll call you and connect you to a real person. How should we reach you?</p>
 
-            <Link href={`/signin?next=${encodeURIComponent(path)}`} onClick={onClose} className="btn btn-primary mt-6 w-full" data-call-signin>
+            <Link href={`/signin?next=${encodeURIComponent(path)}`} onClick={onClose} className="btn btn-primary mt-6 h-auto min-h-[46px] w-full px-4 py-3 text-center leading-snug whitespace-normal" data-call-signin>
               Sign in and we’ll call your number on file
             </Link>
 
