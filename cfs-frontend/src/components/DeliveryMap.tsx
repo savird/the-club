@@ -20,20 +20,26 @@ const dark = () => document.documentElement.dataset.theme === "dark";
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /**
- * A real street map of a delivery: the Club, the driver (a fixed demo spot near the Club) and each
- * member's address, with the road route driver -> Club (dashed) -> member (solid). No directions.
+ * Where the driver is shown. Demo: there's no live GPS, so the driver jumps with the order's steps:
+ * "start" a fixed spot near the Club (assigned, heading there), "club" at the Club (picked up),
+ * "member" next to the member's address (arrived or delivered), "none" before a driver is assigned.
+ */
+export type DriverSpot = "none" | "start" | "club" | "member";
+
+/**
+ * A real street map of a delivery: the Club, the driver and each member's address, with the road
+ * route driver -> Club (dashed, while heading to the Club) -> member (solid). No directions.
  */
 export function DeliveryMap({
   stops,
   label,
   className = "",
-  showDriver = true,
+  driver = "start",
 }: {
   stops: MapStop[];
   label: string;
   className?: string;
-  /** false until a driver is assigned: no driver pin and no route to the Club */
-  showDriver?: boolean;
+  driver?: DriverSpot;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
@@ -111,12 +117,14 @@ export function DeliveryMap({
     const css = getComputedStyle(document.documentElement);
     const ink = css.getPropertyValue("--color-ivory").trim() || "#111";
     const copper = css.getPropertyValue("--color-copper").trim() || "#b4532a";
-    const pin = (html: string, size: number) => L.divIcon({ html, className: "club-pin", iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
+    // nudge: shift a pin up and to the right (px) so it sits beside, not on top of, another pin
+    const pin = (html: string, size: number, nudge = 0) =>
+      L.divIcon({ html, className: "club-pin", iconSize: [size, size], iconAnchor: [size / 2 - nudge, size / 2 + nudge] });
 
     const all = Object.values(plans);
     const toClub = all[0]?.toClub;
-    if (showDriver && toClub?.length) L.polyline(toClub, { color: copper, weight: 4, dashArray: "2 8", lineCap: "round", opacity: 0.9 }).addTo(g);
-    const bounds = L.latLngBounds(showDriver ? [CLUB_AT, DRIVER_AT] : [CLUB_AT, CLUB_AT]);
+    if (driver === "start" && toClub?.length) L.polyline(toClub, { color: copper, weight: 4, dashArray: "2 8", lineCap: "round", opacity: 0.9 }).addTo(g);
+    const bounds = L.latLngBounds(driver === "start" ? [CLUB_AT, DRIVER_AT] : [CLUB_AT, CLUB_AT]);
     for (const s of latest.current) {
       const p = plans[s.key];
       if (!p?.dest) continue;
@@ -133,16 +141,20 @@ export function DeliveryMap({
     L.marker(CLUB_AT, { icon: pin(`<span class="club-pin-club">C</span>`, 26), title: "The Club", keyboard: false })
       .bindTooltip("The Club", { direction: "top", offset: [0, -12] })
       .addTo(g);
-    if (showDriver) L.marker(DRIVER_AT, { icon: pin(`<span class="club-pin-driver" style="--pin:${copper}"></span>`, 30), title: "Driver", keyboard: false, zIndexOffset: 500 })
-      .bindTooltip("Driver", { direction: "top", offset: [0, -14] })
-      .addTo(g);
+    const home = plans[latest.current[0]?.key ?? ""]?.dest;
+    const at = driver === "start" ? DRIVER_AT : driver === "club" ? CLUB_AT : driver === "member" ? home : null;
+    if (at) {
+      L.marker(at, { icon: pin(`<span class="club-pin-driver" style="--pin:${copper}"></span>`, 30, driver === "start" ? 0 : 18), title: "Driver", keyboard: false, zIndexOffset: 500 })
+        .bindTooltip("Driver", { direction: "top", offset: [driver === "start" ? 0 : 18, driver === "start" ? -14 : -32] })
+        .addTo(g);
+    }
     // re-frame when the routes or the driver change, not on every redraw (e.g. a theme switch)
-    const fit = `${Object.keys(plans).join()}|${Object.values(plans).map((p) => p.dest?.join()).join()}|${showDriver}`;
+    const fit = `${Object.keys(plans).join()}|${Object.values(plans).map((p) => p.dest?.join()).join()}|${driver}`;
     if (framed.current !== fit) {
       m.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
       framed.current = fit;
     }
-  }, [L, plans, theme, showDriver]);
+  }, [L, plans, theme, driver]);
 
   return <div ref={box} role="img" aria-label={label} className={`club-map relative z-0 ${className}`} />;
 }

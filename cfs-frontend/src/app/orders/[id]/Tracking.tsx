@@ -245,12 +245,17 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
             <figure className="relative overflow-hidden rounded-[var(--radius-panel)] border border-[var(--color-hairline)]">
               <DeliveryMap
                 stops={mapStops}
-                showDriver={showCar}
+                driver={
+                  !showCar ? "none"
+                  : stage === "assigned" ? "start"
+                  : stage === "delivered" || order?.arrived_at ? "member"
+                  : "club"
+                }
                 className="h-[320px] sm:h-[380px]"
                 label={showCar ? (stage === "assigned" ? `Map: ${first} is picking up at the Club` : `Map: ${first} is on the way to ${where}`) : "Map: your order is at the Club"}
               />
               <figcaption className="px-4 py-2 text-[12px] text-[var(--color-faint)]">
-                {showCar ? "Demo: the driver is shown at a fixed spot near the Club." : "Your driver appears here once one is assigned."}
+                {showCar ? "Demo: the driver’s spot is shown at each step, not live." : "Your driver appears here once one is assigned."}
               </figcaption>
               {live?.tracking && (stage === "out" || stage === "arriving") && (
                 <a href={live.tracking} target="_blank" rel="noreferrer" className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 bg-[var(--color-raised)] px-3 py-1.5 text-[12px] ring-1 ring-[var(--color-hairline-strong)]">
