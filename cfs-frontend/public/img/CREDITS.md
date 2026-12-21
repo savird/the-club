@@ -3,7 +3,7 @@
 The demo uses no photography.
 
 - Landing page: the MoltenMetal WebGL layer in light mode (src/components/LandingMotion.tsx).
-- Join page panel and Nora's avatar: the CSS aurora (src/components/Aurora.tsx, styles in globals.css).
+- Join page panel and Val's avatar: the CSS aurora (src/components/Aurora.tsx, styles in globals.css).
 - Products: authored SVG placeholders, one per category (src/components/ProductArt.tsx).
 
 ## Bank logos

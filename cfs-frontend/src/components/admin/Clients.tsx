@@ -21,7 +21,7 @@ export function Clients() {
 
   return (
     <>
-      <PageHeader title="Clients" sub={`${members.length} members · carts update live as they shop, text Nora or you change them`} />
+      <PageHeader title="Clients" sub={`${members.length} members · carts update live as they shop, text Val or you change them`} />
       <div className="grid gap-10 lg:grid-cols-[280px_1fr] lg:gap-12">
         <aside aria-label="Client list">
           <label htmlFor="client-q" className="sr-only">Find a client</label>

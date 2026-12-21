@@ -1,4 +1,4 @@
-"""Nora's web chat (POST /chat, proxied by the shop's /api/nora) and the health check."""
+"""Val's web chat (POST /chat, proxied by the shop's /api/val) and the health check."""
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 

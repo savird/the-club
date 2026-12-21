@@ -1,14 +1,14 @@
-"""Soft-edit showcase of Nora: stitches the full site walkthrough and the iMessage clip.
+"""Soft-edit showcase of Val: stitches the full site walkthrough and the iMessage clip.
 
-Still, full-frame footage until the conversation with Nora; a chat close-up with captions while
+Still, full-frame footage until the conversation with Val; a chat close-up with captions while
 you talk to her; on checkout the camera follows her cursor and eases out before Place order;
-a floating phone for iMessage, caption bubbles, crossfades, and Nora's voice kept wherever the
+a floating phone for iMessage, caption bubbles, crossfades, and Val's voice kept wherever the
 footage runs at normal speed. Silent waits are sped up.
 
 Usage:
   node scripts/edit-video/captions.mjs <caps-dir>
   python3 scripts/edit-video/build.py <source-dir> <caps-dir> <out.mp4> [--preview]
-<source-dir> holds full-demo.mp4 and nora-imessage.mp4. --preview renders at half size, quickly.
+<source-dir> holds full-demo.mp4 and val-imessage.mp4. --preview renders at half size, quickly.
 """
 import math
 import subprocess
@@ -24,7 +24,7 @@ PREVIEW = "--preview" in sys.argv
 W, H, FPS, SR = 1920, 1080, 25, 48000
 SPF = SR // FPS  # audio samples per frame
 XF = 15  # crossfade frames (0.6 s)
-DEMO, PHONE = SRC / "full-demo.mp4", SRC / "nora-imessage.mp4"
+DEMO, PHONE = SRC / "full-demo.mp4", SRC / "val-imessage.mp4"
 
 
 def ease(t: float) -> float:
@@ -174,7 +174,7 @@ LAYOUTS = {"full": layout_full, "chat": layout_chat, "phone": layout_phone, "car
 # ---------- the edit ----------
 STILL = [(0, 960, 540, 1.0)]  # no camera move
 
-# After "pay now": full frame while Nora confirms and opens the cart, then on checkout the camera
+# After "pay now": full frame while Val confirms and opens the cart, then on checkout the camera
 # follows her cursor (Home, 8-9 PM, Pay with) and eases back out before she clicks Place order.
 CHECKOUT_CAM = [
     (154.7, 960, 540, 1.0), (181.8, 960, 540, 1.0),

@@ -1,4 +1,4 @@
-# Render Blueprint: Nora's agent (cfs-backend/main.py) on Render's free plan.
+# Render Blueprint: Val's agent (cfs-backend/main.py) on Render's free plan.
 # Render > New > Blueprint > pick this repo. It asks for ANTHROPIC_KEY and generates NORA_AGENT_SECRET.
 # Texting (iMessage) is not hosted: it needs the Mac, so NORA_SMS_BRIDGE stays unset here.
 services:

@@ -188,7 +188,7 @@ export let PAST_ORDERS: PastOrder[] = [];
 export let USUAL = {} as PastOrder;
 /** What membership has saved the demo member so far: retail value minus what they paid, over every past order. */
 export let MEMBER_SAVED = 0;
-/** This week's picks Nora chose for the member (also what she texts on Fridays). */
+/** This week's picks Val chose for the member (also what she texts on Fridays). */
 export let WEEKLY_PICKS: { id: string; reason: string }[] = [];
 
 /** Subscribe & Save: any item repeats on its own schedule at an extra discount (replaces the monthly box). */

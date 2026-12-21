@@ -3,15 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /*
- * Voice mode for Nora. Deepgram only, no other voices or transcribers:
- * Listening: the page records what was said and /api/nora/stt has Deepgram transcribe it. A turn
+ * Voice mode for Val. Deepgram only, no other voices or transcribers:
+ * Listening: the page records what was said and /api/val/stt has Deepgram transcribe it. A turn
  *   ends after a pause (PAUSE_MS, long enough to take a breath mid-thought).
- * Speaking: /api/nora/tts, Deepgram's Sienna voice. The first sentence streams so she starts on the
+ * Speaking: /api/val/tts, Deepgram's Sienna voice. The first sentence streams so she starts on the
  *   first bytes; the next ones are fetched ahead while she speaks. A sentence that fails is tried
  *   once more, then skipped (its words still show in the chat).
  * Loudness: her voice plays through gain + compressor + limiter, so it's louder and every sentence is
  *   the same level. On iPad/iPhone (where that chain could silence her) the server boosts it instead
- *   (/api/nora/tts ?loud=1, about -14 LUFS), and the mic stays open while she talks so the
+ *   (/api/val/tts ?loud=1, about -14 LUFS), and the mic stays open while she talks so the
  *   member can interrupt (iOS plays her a little quieter then; ?nobargein turns that off).
  * Interrupting: while she talks, the mic listens for the member (barge-in, see watchBargeIn). Only
  *   sustained, speech-shaped sound clearly above her own echo cuts her off. Everything she was going
@@ -27,7 +27,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
  *  - Errors are reported in plain words (mic blocked, no microphone).
  */
 
-/** Recording plus Deepgram transcription: the only way Nora listens. */
+/** Recording plus Deepgram transcription: the only way Val listens. */
 const canRecord = () =>
   typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof window !== "undefined" && typeof window.MediaRecorder !== "undefined";
 
@@ -89,16 +89,16 @@ export function speechChunks(text: string): string[] {
   if (rest) out.push(rest);
   return out;
 }
-/** iPad/iPhone get her voice pre-boosted by the server (see /api/nora/tts ?loud=1): the page can't boost it there. */
-const ttsUrl = (text: string) => `/api/nora/tts?text=${encodeURIComponent(speakable(text))}${isIOS() ? "&loud=1" : ""}`;
+/** iPad/iPhone get her voice pre-boosted by the server (see /api/val/tts ?loud=1): the page can't boost it there. */
+const ttsUrl = (text: string) => `/api/val/tts?text=${encodeURIComponent(speakable(text))}${isIOS() ? "&loud=1" : ""}`;
 /** About how long a sentence takes to say, when the audio can't tell us yet (streamed). */
 const estimateMs = (text: string) => Math.max(600, text.length * 55);
 
-/** Barge-in: how long the member must keep talking over Nora before she stops. */
+/** Barge-in: how long the member must keep talking over Val before she stops. */
 const BARGE_MS = 220;
 /** ...at least this loud (RMS of the echo-cancelled mic)... */
 const BARGE_MIN_RMS = 0.025;
-/** ...and this many times louder than what the mic hears of Nora herself. */
+/** ...and this many times louder than what the mic hears of Val herself. */
 const BARGE_OVER_ECHO = 3;
 /** Share of the sound that must sit in the speech band (BARGE_LO_HZ–BARGE_HI_HZ): rules out thumps and hiss.
  * The band starts low enough to include a deep voice's fundamental (about 85–180 Hz). */
@@ -122,7 +122,7 @@ const isIOS = () => {
  */
 const iosBargeIn = () =>
   process.env.NEXT_PUBLIC_NORA_IOS_BARGEIN !== "0" && !(typeof location !== "undefined" && /[?&]nobargein\b/.test(location.search));
-/** Whether the mic listens for the member while Nora talks on this device. */
+/** Whether the mic listens for the member while Val talks on this device. */
 const canBargeIn = () => !isIOS() || iosBargeIn();
 
 /**
@@ -131,8 +131,8 @@ const canBargeIn = () => !isIOS() || iosBargeIn();
  */
 const PAUSE_MS = Number(process.env.NEXT_PUBLIC_NORA_PAUSE_MS) || 1800;
 
-/** Nora's voice goes through gain, compression and a limiter: louder, and even from sentence to sentence.
- * Measured on Sienna: about -12.7 LUFS, the same as iPad/iPhone get from the server (/api/nora/tts ?loud=1),
+/** Val's voice goes through gain, compression and a limiter: louder, and even from sentence to sentence.
+ * Measured on Sienna: about -12.7 LUFS, the same as iPad/iPhone get from the server (/api/val/tts ?loud=1),
  * and as loud as before; the limiter now keeps peaks under 0 dBFS (they used to go slightly over). */
 const BOOST = { pre: 2, threshold: -20, ratio: 4, post: 1.3, limit: -6 };
 /** How long to wait for any speech before trying again. */
@@ -285,7 +285,7 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
   };
 
   /**
-   * While Nora talks, cut her off only when it's clearly the member talking: speech-shaped sound,
+   * While Val talks, cut her off only when it's clearly the member talking: speech-shaped sound,
    * well above the echo of her own voice, held for BARGE_MS. Then listen to what they're saying.
    */
   const watchBargeIn = () => {
@@ -567,7 +567,7 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
               cb.current.onInterim("…");
               const blob = new Blob(chunks, { type: (recorder.mimeType || type || "audio/webm").split(";")[0] });
               try {
-                const r = await fetch("/api/nora/stt", { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
+                const r = await fetch("/api/val/stt", { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
                 const body = (await r.json().catch(() => ({}))) as { text?: string; message?: string };
                 if (!r.ok) {
                   cb.current.onInterim("");

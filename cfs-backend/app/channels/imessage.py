@@ -1,4 +1,4 @@
-"""Scripted iMessages from Nora, sent through this Mac's Messages app.
+"""Scripted iMessages from Val, sent through this Mac's Messages app.
 
 Demo only. Texts go to one number (NORA_IMESSAGE_TO) and come from whichever Apple ID is
 signed in to Messages. Replies are read from Messages' local database, limited to that one
@@ -17,7 +17,7 @@ from pathlib import Path
 from app.core import config
 from app.agent import shop
 
-log = logging.getLogger("nora.imessage")
+log = logging.getLogger("val.imessage")
 
 TO = os.getenv("NORA_IMESSAGE_TO", "").strip()
 CHAT_DB = Path.home() / "Library/Messages/chat.db"
@@ -90,7 +90,7 @@ def _norm(t: str) -> str:
 
 
 def _is_echo(msg: str) -> bool:
-    """When the Mac and the phone share an Apple ID, Nora's own texts come back as incoming ones."""
+    """When the Mac and the phone share an Apple ID, Val's own texts come back as incoming ones."""
     return _norm(msg) in {_norm(t) for t in state["sent"]}
 
 
@@ -152,7 +152,7 @@ async def _watch(values: dict) -> None:
                 await _say(_fill(SCRIPT["after"], values))
                 state["active"] = False  # one courtesy reply after the order, then stop listening
                 break
-            # skip anything that arrived while Nora was texting (her own echoes included)
+            # skip anything that arrived while Val was texting (her own echoes included)
             await asyncio.sleep(1.5)
             await asyncio.to_thread(_new_replies)
     except Exception as e:  # e.g. no Full Disk Access: sending still worked, replies can't be read

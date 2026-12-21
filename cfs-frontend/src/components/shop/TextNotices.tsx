@@ -4,12 +4,12 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { Headset, MessageCircle, X } from "lucide-react";
 import { PRODUCTS, PERSONA } from "@/lib/data";
-import { NoraAvatar } from "@/components/brand";
+import { ValAvatar } from "@/components/brand";
 import { ProductArt } from "@/components/ProductArt";
 import { useShop, type TextNotice } from "./ShopState";
 
 /**
- * Cards for changes to the member's cart made somewhere else: by texting Nora (an item added or
+ * Cards for changes to the member's cart made somewhere else: by texting Val (an item added or
  * removed, or an order placed; never for rehearsal texts), or by the Club team in the admin.
  */
 export function TextNotices() {
@@ -45,7 +45,7 @@ function Notice({ n, dismiss, openCart }: { n: TextNotice; dismiss: (key: string
             <Headset size={14} strokeWidth={1.6} aria-hidden />
           </span>
         ) : (
-          <NoraAvatar size={28} />
+          <ValAvatar size={28} />
         )}
         <p className="flex-1 text-[12px] text-[var(--color-muted)]">
           {n.via === "admin" ? (

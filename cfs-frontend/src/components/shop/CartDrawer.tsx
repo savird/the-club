@@ -73,7 +73,7 @@ export function CartDrawer() {
                   setChatOpen(true);
                 }}
               >
-                Ask Nora to fill it
+                Ask Val to fill it
               </button>
             </div>
           </div>

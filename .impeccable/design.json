@@ -314,7 +314,7 @@
       {
         "name": "caret",
         "value": "1s steps(1) infinite",
-        "purpose": "Streaming caret in Nora's message, motion-safe only."
+        "purpose": "Streaming caret in Val's message, motion-safe only."
       },
       {
         "name": "reduced-motion",
@@ -392,7 +392,7 @@
       "name": "Recommendation Card",
       "kind": "card",
       "refersTo": "rec-card",
-      "description": "Product suggestion inside the chat: placeholder vessel art, spec line, Nora's reason, ledger and an outline Add.",
+      "description": "Product suggestion inside the chat: placeholder vessel art, spec line, Val's reason, ledger and an outline Add.",
       "html": "<article class=\"ds-rec\"><div class=\"ds-art\"></div><div class=\"ds-body\"><p class=\"ds-meta\">Brand B</p><p class=\"ds-name\">Mesa Citrus Gummies</p><p class=\"ds-meta\">Hybrid · 5 mg per piece · 20 pieces</p><p class=\"ds-reason\">5 mg pieces, so first-timers can start small and share.</p><div class=\"ds-foot\"><span><s class=\"ds-retail\">$22.00</s> <span class=\"ds-price\">$19.80</span></span><button class=\"ds-add\">Add</button></div></div></article>",
       "css": ".ds-rec{display:grid;grid-template-columns:104px 1fr;gap:16px;max-width:600px;padding:12px;border-radius:14px;border:1px solid rgb(43 38 31/.12);background:#f7f2ea;color:#2b261f;font-family:Inter,system-ui,sans-serif;transition:border-color 160ms}.ds-rec:hover{border-color:rgb(43 38 31/.2)}.ds-art{aspect-ratio:1;border-radius:10px;background:radial-gradient(circle at 50% 35%,#24362b,#fffdf9 70%);box-shadow:inset 0 -28px 0 #132019}.ds-meta{margin:0;font-size:12px;color:#6c6457}.ds-name{margin:0;font-size:16px;font-weight:500}.ds-reason{margin:8px 0 0;font-size:14px;color:rgb(43 38 31/.85)}.ds-foot{display:flex;align-items:flex-end;justify-content:space-between;margin-top:12px}.ds-retail{font-size:13px;color:#6c6457}.ds-price{font:600 18px/1 'Cormorant Garamond',Georgia,serif;color:#8d6b3d}.ds-add{height:36px;padding:0 13.6px;border-radius:10px;border:1px solid rgb(43 38 31/.2);background:transparent;color:#2b261f;font:500 14px Inter,sans-serif;cursor:pointer}.ds-add:hover{border-color:rgb(43 38 31/.42);background:rgb(43 38 31/.04)}.ds-add:focus-visible{outline:2px solid #8d6b3d;outline-offset:3px}"
     },
@@ -408,9 +408,9 @@
       "name": "Member Chat Bubble",
       "kind": "custom",
       "refersTo": "bubble-member",
-      "description": "Member message, right-aligned in Raised Two with a 4px speaker corner; Nora replies unbubbled.",
-      "html": "<div class=\"ds-chat\"><p class=\"ds-me\">Six of us. A couple have, most haven't.</p><p class=\"ds-nora\">Then I'd keep it gentle.</p></div>",
-      "css": ".ds-chat{display:flex;flex-direction:column;gap:20px;max-width:560px;padding:20px;background:#f7f2ea;font:15px/1.625 Inter,system-ui,sans-serif}.ds-me{align-self:flex-end;max-width:78%;margin:0;padding:12px 16px;border-radius:16px 16px 4px 16px;background:#efe6d8;color:#2b261f}.ds-nora{margin:0;max-width:60ch;color:rgb(43 38 31/.92)}"
+      "description": "Member message, right-aligned in Raised Two with a 4px speaker corner; Val replies unbubbled.",
+      "html": "<div class=\"ds-chat\"><p class=\"ds-me\">Six of us. A couple have, most haven't.</p><p class=\"ds-val\">Then I'd keep it gentle.</p></div>",
+      "css": ".ds-chat{display:flex;flex-direction:column;gap:20px;max-width:560px;padding:20px;background:#f7f2ea;font:15px/1.625 Inter,system-ui,sans-serif}.ds-me{align-self:flex-end;max-width:78%;margin:0;padding:12px 16px;border-radius:16px 16px 4px 16px;background:#efe6d8;color:#2b261f}.ds-val{margin:0;max-width:60ch;color:rgb(43 38 31/.92)}"
     }
   ],
   "narrative": {
@@ -465,7 +465,7 @@
     ],
     "donts": [
       "**Don't** build a storefront grid of product tiles; products appear as recommendations inside the conversation, in the cart and in the drawer.",
-      "**Don't** style the concierge like a SaaS support widget (floating launcher bubble, bot avatars, boxed agent messages); Nora speaks unbubbled beside her avatar.",
+      "**Don't** style the concierge like a SaaS support widget (floating launcher bubble, bot avatars, boxed agent messages); Val speaks unbubbled beside her avatar.",
       "**Don't** use photographs of cannabis, leaf clip art, smoke, cartoons or people using cannabis.",
       "**Don't** put shadows on cards, panels or buttons at rest.",
       "**Don't** use photography or stock images anywhere; imagery is generated moving light.",

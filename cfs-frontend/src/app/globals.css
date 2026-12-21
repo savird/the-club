@@ -487,9 +487,9 @@ html { transition: background-color 240ms; scroll-behavior: smooth; }
   }
 }
 
-/* The member shop hero sits on the tan backdrop of Nora's box photo (#bea586), in both themes,
+/* The member shop hero sits on the tan backdrop of Val's box photo (#bea586), in both themes,
    so its text, buttons and links take the light theme's ink */
-.nora-hero {
+.val-hero {
   background: #bea586;
   --color-ivory: #111111;
   --color-canvas: #faf9f6;
@@ -589,7 +589,7 @@ html.reveal-ready .reveal-pending.is-in [data-reveal-child] { opacity: 1; transf
 }
 
 /* ---------------------------------------------------------------
-   Nora chat window — springs out of the launcher, folds back into it
+   Val chat window — springs out of the launcher, folds back into it
    --------------------------------------------------------------- */
 @keyframes chat-in {
   0% { opacity: 0; transform: translate(10px, 18px) scale(0.42); border-radius: 48px; }
@@ -662,7 +662,7 @@ html.reveal-ready .reveal-pending.is-in [data-reveal-child] { opacity: 1; transf
 }
 .scan-line { animation: scan 1.6s ease-in-out infinite; }
 
-/* Voice mode: a soft ring breathes around the mic while Nora is listening. */
+/* Voice mode: a soft ring breathes around the mic while Val is listening. */
 .voice-ring { box-shadow: 0 0 0 0 rgb(17 17 17 / 0.4); animation: voice-ring 1.4s var(--ease-out) infinite; }
 @keyframes voice-ring {
   0% { box-shadow: 0 0 0 0 rgb(17 17 17 / 0.4); }
@@ -670,20 +670,20 @@ html.reveal-ready .reveal-pending.is-in [data-reveal-child] { opacity: 1; transf
 }
 @media (prefers-reduced-motion: reduce) { .voice-ring { animation: none; box-shadow: 0 0 0 3px rgb(17 17 17 / 0.3); } }
 
-/* Nora's cursor: the ring on what she's about to click, and the click ripple */
-.nora-target {
+/* Val's cursor: the ring on what she's about to click, and the click ripple */
+.val-target {
   outline: 1px solid #111111 !important;
   outline-offset: 3px;
   box-shadow: 0 0 0 6px rgb(181 174 163 / 0.35) !important;
   transition: outline-offset 200ms, box-shadow 200ms;
   border-radius: 0;
 }
-.nora-ripple {
+.val-ripple {
   position: fixed; z-index: 94; width: 44px; height: 44px; border-radius: 999px;
   border: 1px solid #111111; pointer-events: none;
-  animation: nora-ripple 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: val-ripple 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
-@keyframes nora-ripple { from { transform: scale(0.3); opacity: 0.9; } to { transform: scale(1.8); opacity: 0; } }
+@keyframes val-ripple { from { transform: scale(0.3); opacity: 0.9; } to { transform: scale(1.8); opacity: 0; } }
 
 /* ---------------------------------------------------------------
    Store chrome: a quiet off-white bar with a hairline beneath.

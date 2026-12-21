@@ -254,7 +254,7 @@ function Header() {
             ))}
             <Link href="/account/subscriptions" className="nav-link shrink-0">Subscribe &amp; Save</Link>
           </div>
-          {/* Nora is the launcher at the bottom right on every page; one way in is enough */}
+          {/* Val is the launcher at the bottom right on every page; one way in is enough */}
           <span className="hidden 2xl:block 2xl:w-[260px]" aria-hidden />
         </nav>
       </div>

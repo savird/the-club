@@ -1,10 +1,10 @@
-"""Nora's texting through Sendblue (NORA_SMS_PROVIDER=sendblue): iMessage from a hosted number,
+"""Val's texting through Sendblue (NORA_SMS_PROVIDER=sendblue): iMessage from a hosted number,
 so it works without Messages on this Mac and needs no 10DLC or toll-free registration.
 
 Out: each bubble is one Sendblue message from SENDBLUE_FROM_NUMBER, with a typing indicator first.
 In:  Sendblue posts each incoming message to the shop's public address,
      /api/nora/sms/sendblue?key=..., which passes it here. The key is derived from the API secret,
-     so only Sendblue (which we told the URL) can reach Nora this way.
+     so only Sendblue (which we told the URL) can reach Val this way.
 The webhook is registered with Sendblue automatically once the public address is known.
 
 Free Sendblue accounts can only message contacts verified in the Sendblue dashboard.
@@ -20,7 +20,7 @@ import urllib.request
 
 from app.core import config  # noqa: F401  (loads .env files)
 
-log = logging.getLogger("nora.sendblue")
+log = logging.getLogger("val.sendblue")
 
 KEY_ID = os.getenv("SENDBLUE_API_KEY_ID", "").strip()
 SECRET = os.getenv("SENDBLUE_API_SECRET", "").strip()
@@ -75,7 +75,7 @@ def send(to: str, content: str) -> str:
 
 
 def recent_inbound(limit: int = 25) -> list[dict]:
-    """The newest messages people sent to Nora's line, newest first (one-to-one only).
+    """The newest messages people sent to Val's line, newest first (one-to-one only).
     Polled as well as the webhook, because Sendblue doesn't always deliver the webhook."""
     q = urllib.parse.urlencode({"limit": limit, "is_outbound": "false"})
     r = _call(f"/api/v2/messages?{q}")
@@ -96,7 +96,7 @@ def typing(to: str) -> None:
 
 
 def point_webhook(public_url: str) -> None:
-    """Have Sendblue send incoming messages to the shop at `public_url` (and drop old Nora URLs)."""
+    """Have Sendblue send incoming messages to the shop at `public_url` (and drop old Val URLs)."""
     global _registered
     url = f"{public_url.rstrip('/')}{WEBHOOK_PATH}?key={webhook_key()}"
     if _registered == url:
@@ -109,7 +109,7 @@ def point_webhook(public_url: str) -> None:
             _call("/api/account/webhooks", {"webhooks": stale, "type": "receive"}, "DELETE")
         if url not in urls:
             _call("/api/account/webhooks", {"webhooks": [url], "type": "receive"}, "POST")
-        inbound.update(webhook=f"{public_url.rstrip('/')}{WEBHOOK_PATH}", note="incoming messages reach Nora")
+        inbound.update(webhook=f"{public_url.rstrip('/')}{WEBHOOK_PATH}", note="incoming messages reach Val")
         _registered = url
         log.warning("Sendblue sends messages to %s on to %s%s", FROM, public_url.rstrip("/"), WEBHOOK_PATH)
     except Exception as e:

@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { NoraAvatar } from "./brand";
+import { ValAvatar } from "./brand";
 
 /*
- * Nora's own cursor. When she acts on the page for the member (checking out, picking a
+ * Val's own cursor. When she acts on the page for the member (checking out, picking a
  * delivery window, paying) a brass pointer with her name tag glides to each control,
  * rings it, says what she's doing, and clicks it for real.
  */
@@ -14,7 +14,7 @@ const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export type NoraPointerApi = {
+export type ValPointerApi = {
   /** Glide to an element (scrolling it into view first) and show a caption. */
   moveTo: (el: Element | null, caption?: string) => Promise<void>;
   /** Ring the element, press, and click it for real. */
@@ -24,7 +24,7 @@ export type NoraPointerApi = {
   hide: () => void;
 };
 
-export function useNoraPointer(start?: () => { x: number; y: number }) {
+export function useValPointer(start?: () => { x: number; y: number }) {
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
   const [caption, setCaption] = useState("");
@@ -73,12 +73,12 @@ export function useNoraPointer(start?: () => { x: number; y: number }) {
   const click = useCallback(async (el: Element | null) => {
     if (!el) return;
     const target = el as HTMLElement;
-    target.classList.add("nora-target");
+    target.classList.add("val-target");
     await sleep(reduced() ? 0 : 420);
     const p = pos.current;
     if (p && !reduced()) {
       const ripple = document.createElement("span");
-      ripple.className = "nora-ripple";
+      ripple.className = "val-ripple";
       Object.assign(ripple.style, { left: `${p.x - 22}px`, top: `${p.y - 22}px` });
       document.body.appendChild(ripple);
       setTimeout(() => ripple.remove(), 700);
@@ -86,7 +86,7 @@ export function useNoraPointer(start?: () => { x: number; y: number }) {
     }
     target.click();
     await sleep(reduced() ? 50 : 380);
-    target.classList.remove("nora-target");
+    target.classList.remove("val-target");
   }, []);
 
   const say = useCallback((text: string) => setCaption(text), []);
@@ -95,7 +95,7 @@ export function useNoraPointer(start?: () => { x: number; y: number }) {
     pos.current = null;
   }, []);
 
-  const api = useMemo<NoraPointerApi>(() => ({ moveTo, click, say, hide }), [moveTo, click, say, hide]);
+  const api = useMemo<ValPointerApi>(() => ({ moveTo, click, say, hide }), [moveTo, click, say, hide]);
 
   const node = mounted
     ? createPortal(
@@ -110,9 +110,9 @@ export function useNoraPointer(start?: () => { x: number; y: number }) {
           </svg>
           <div className="mt-0.5 ml-4 flex w-max max-w-[300px] items-center gap-1.5 bg-[#111111] py-1 pr-3 pl-1 text-[12px] leading-none text-white shadow-[0_8px_20px_-6px_rgb(60_44_20/0.5)]">
             <span className="overflow-hidden rounded-full ring-1 ring-white/60">
-              <NoraAvatar size={20} />
+              <ValAvatar size={20} />
             </span>
-            <span className="font-medium">Nora</span>
+            <span className="font-medium">Val</span>
             {caption && <span className="truncate text-white/85">· {caption}</span>}
           </div>
         </div>,

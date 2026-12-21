@@ -4,11 +4,11 @@ When ONFLEET_API_KEY is set:
   - each placed order becomes an Onfleet task (the destination, the member, what to check at the door),
   - the admin's driver list is the organization's Onfleet drivers, and assigning one in the admin
     assigns the task in Onfleet,
-  - Onfleet's webhooks (driver started, delivered, failed, assigned) move the order along, and Nora
+  - Onfleet's webhooks (driver started, delivered, failed, assigned) move the order along, and Val
     texts the member just as when the team moves it by hand (see app/api/onfleet.py).
 Without the key, nothing here runs and the admin uses the demo roster.
 
-Onfleet never texts our members: every recipient has skipSMSNotifications, because Nora does the
+Onfleet never texts our members: every recipient has skipSMSNotifications, because Val does the
 texting. With ONFLEET_TEST_MODE on (the default), recipients also get a fake 555 number instead of
 the member's real one, so test tasks never carry real numbers.
 """
@@ -26,7 +26,7 @@ from typing import Any
 
 from app.core import config
 
-log = logging.getLogger("nora")
+log = logging.getLogger("val")
 
 API = "https://onfleet.com/api/v2"
 KEY = os.getenv("ONFLEET_API_KEY", "")

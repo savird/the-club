@@ -1,6 +1,6 @@
 """Every attempt to reach a person by phone, for the admin's call queue (shared through kv).
 
-A call is logged when it's placed ("Speak to someone", Nora, a call-back) or when someone dials
+A call is logged when it's placed ("Speak to someone", Val, a call-back) or when someone dials
 the club's number. The phone service then reports what happened:
   ringing      placed, waiting for an answer
   connected    the member got through to the representative

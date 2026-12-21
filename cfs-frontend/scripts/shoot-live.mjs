@@ -1,4 +1,4 @@
-// End-to-end against the live Python agent: open the chat, let Nora greet, ask her to buy and check out.
+// End-to-end against the live Python agent: open the chat, let Val greet, ask her to buy and check out.
 import { chromium } from "playwright";
 const OUT = ".impeccable/review/shop";
 const ASK = process.argv[2] ?? "Add the Desert Bloom Balm and check out";

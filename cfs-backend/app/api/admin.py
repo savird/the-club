@@ -78,7 +78,7 @@ class OrderChange(BaseModel):
 @router.patch("/orders/{oid}")
 async def change_order(oid: str, req: OrderChange):
     """Move a delivery along (confirmed, packed, out, delivered, or canceled) and assign its driver.
-    Nora texts the member about each step unless the team turns that off for this change."""
+    Val texts the member about each step unless the team turns that off for this change."""
     set_driver = "driver" in req.model_fields_set
     driver = None
     if set_driver and req.driver is not None:

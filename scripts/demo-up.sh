@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# One command for demo day, on the Mac that plays Nora:
+# One command for demo day, on the Mac that plays Val:
 #   npm run demo
 # Builds the shop, opens a public https address for it (works on any wifi, and phones can open
-# the links Nora texts), then starts the shop and Nora (web chat, voice and texting).
+# the links Val texts), then starts the shop and Val (web chat, voice and texting).
 # Ctrl-C stops everything.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -42,7 +42,7 @@ if [ -z "$URL" ]; then
   echo "     Continuing on this network only; links in texts won't open on phones."
 fi
 
-echo "3/4  Starting Nora (the backend)..."
+echo "3/4  Starting Val (the backend)..."
 ( cd cfs-backend && NORA_SMS_BRIDGE=1 NORA_PUBLIC_URL="$URL" .venv/bin/uvicorn main:app --host 127.0.0.1 --port 8100 ) > "$LOG/agent.log" 2>&1 &
 pids+=($!)
 
@@ -61,14 +61,14 @@ echo "  ────────────────────────
 echo "  On this Mac:         http://localhost:$PORT/shop"
 if echo "$TEXTING" | grep -q '"active":true'; then
   if echo "$TEXTING" | grep -q '"provider":"twilio"'; then
-    echo "  Texting Nora:        on, through Twilio (check: curl localhost:8100/sms/status)"
+    echo "  Texting Val:        on, through Twilio (check: curl localhost:8100/sms/status)"
   elif echo "$TEXTING" | grep -q '"provider":"sendblue"'; then
-    echo "  Texting Nora:        on, through Sendblue (check: curl localhost:8100/sms/status)"
+    echo "  Texting Val:        on, through Sendblue (check: curl localhost:8100/sms/status)"
   else
-    echo "  Texting Nora:        on (people who join with their mobile can text this Mac)"
+    echo "  Texting Val:        on (people who join with their mobile can text this Mac)"
   fi
 else
-  echo "  Texting Nora:        OFF. Check $LOG/agent.log (Full Disk Access for this terminal, or the Twilio/Sendblue settings?)"
+  echo "  Texting Val:        OFF. Check $LOG/agent.log (Full Disk Access for this terminal, or the Twilio/Sendblue settings?)"
 fi
 echo "  Reset between runs:  curl -X POST localhost:8100/sms/reset"
 echo "  Logs:                $LOG/"

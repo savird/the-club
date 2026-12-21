@@ -129,9 +129,9 @@ function GuestCallDialog({ onClose }: { onClose: () => void }) {
 }
 
 /**
- * "Speak to someone": a copper button that sits beside Ask Nora at the bottom right. For a signed-in
+ * "Speak to someone": a copper button that sits beside Ask Val at the bottom right. For a signed-in
  * member, /api/call-rep calls their phone and connects them to a representative; a guest is asked
- * to sign in or give a number to be called on. On phones it's a half-width bar like Nora's.
+ * to sign in or give a number to be called on. On phones it's a half-width bar like Val's.
  */
 export function CallRepButton({ hidden = false }: { hidden?: boolean }) {
   const [state, setState] = useState<CallState>("idle");

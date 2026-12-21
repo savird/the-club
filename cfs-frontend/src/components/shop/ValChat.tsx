@@ -7,20 +7,20 @@ import { ArrowUp, Check, Hand, Mic, Minus, RotateCcw } from "lucide-react";
 import { CallRepButton } from "@/components/CallRepButton";
 import { sentenceSplitter, speechChunks, useVoice, type Spoken } from "./voice";
 import { PERSONA, bundleFor, byId, money } from "@/lib/data";
-import type { NoraEvent, Pick } from "@/lib/agent/events";
-import { NoraAvatar } from "@/components/brand";
+import type { ValEvent, Pick } from "@/lib/agent/events";
+import { ValAvatar } from "@/components/brand";
 import { ProductArt } from "@/components/ProductArt";
 import { ProductPrice } from "./Price";
 import { useShop } from "./ShopState";
 import { useSession, useMember } from "@/lib/session";
 import { bumpCart, flyToCart, press, reducedMotion, sleep } from "./motion";
-import { useNoraPointer } from "@/components/NoraPointer";
+import { useValPointer } from "@/components/ValPointer";
 
-type CheckoutPlan = Omit<Extract<NoraEvent, { t: "checkout" }>, "t">;
+type CheckoutPlan = Omit<Extract<ValEvent, { t: "checkout" }>, "t">;
 
 
 type Part = { k: "text"; text: string } | { k: "products"; picks: Pick[] } | { k: "status"; id: string; text: string };
-type UiMsg = { from: "member"; text: string } | { from: "nora"; parts: Part[] };
+type UiMsg = { from: "member"; text: string } | { from: "val"; parts: Part[] };
 
 /** Strips the odd bit of markdown the model may still send; the window shows plain text. */
 const plain = (s: string) => s.replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/gm, "");
@@ -87,7 +87,7 @@ function StatusLine({ id, text }: { id: string; text: string }) {
 
 /* ---------------------------------------------------------------- window */
 
-export function NoraChat() {
+export function ValChat() {
   const me = useMember();
   const { chatOpen, setChatOpen, lines, add, setQty, remove, setCartOpen } = useShop();
   const router = useRouter();
@@ -110,16 +110,16 @@ export function NoraChat() {
   const started = useRef(false);
   const abort = useRef<AbortController | null>(null);
   const linesRef = useRef(lines);
-  // Voice mode: the member talks, Nora answers out loud and then listens again.
+  // Voice mode: the member talks, Val answers out loud and then listens again.
   const [voiceMode, setVoiceMode] = useState(false);
   const voiceOn = useRef(false);
-  // Nora's own cursor, for the clicks she makes on the member's behalf
-  const pointer = useNoraPointer(() => {
+  // Val's own cursor, for the clicks she makes on the member's behalf
+  const pointer = useValPointer(() => {
     const s = sendBtn.current?.getBoundingClientRect();
     return s ? { x: s.left - 160, y: s.top - 40 } : { x: window.innerWidth - 200, y: window.innerHeight - 160 };
   });
   const sendRef = useRef<(input: { message: string; channel?: "chat" | "voice" }) => void>(() => {});
-  // What the member said while Nora was still mid-reply (they talked over her): sent when her turn ends.
+  // What the member said while Val was still mid-reply (they talked over her): sent when her turn ends.
   const [pendingVoice, setPendingVoice] = useState<string | null>(null);
   const voice = useVoice({
     onInterim: (t) => setDraft(t),
@@ -162,11 +162,11 @@ export function NoraChat() {
 
   useEffect(() => () => abort.current?.abort(), []);
 
-  /** Edits the Nora message currently being written (always the last one while streaming). */
-  const patchNora = useCallback((fn: (parts: Part[]) => Part[]) => {
+  /** Edits the Val message currently being written (always the last one while streaming). */
+  const patchVal = useCallback((fn: (parts: Part[]) => Part[]) => {
     setMsgs((ms) => {
       const last = ms[ms.length - 1];
-      if (last?.from !== "nora") return ms;
+      if (last?.from !== "val") return ms;
       return [...ms.slice(0, -1), { ...last, parts: fn(last.parts) }];
     });
   }, []);
@@ -183,7 +183,7 @@ export function NoraChat() {
     setBusy(true);
     setDraft("");
     setChips([]);
-    setMsgs((m) => [...m, ...(said ? [{ from: "member" as const, text: said }] : []), { from: "nora", parts: [] }]);
+    setMsgs((m) => [...m, ...(said ? [{ from: "member" as const, text: said }] : []), { from: "val", parts: [] }]);
 
     // Animations run one after another, in the order the agent acted.
     let queue = Promise.resolve();
@@ -201,14 +201,14 @@ export function NoraChat() {
     const split = sentenceSplitter({ keepSpace: true });
     const cutsBefore = voice.cuts();
     let spoke = false;
-    let lastAction = ""; // spoken if Nora acts without saying anything
+    let lastAction = ""; // spoken if Val acts without saying anything
     let newPara = true;
     const show = (fn: () => void) => (speak ? later(fn) : fn());
     const appendText = (t: string) => {
       if (!t) return;
       const fresh = newPara;
       newPara = false;
-      patchNora((parts) => {
+      patchVal((parts) => {
         const last = parts[parts.length - 1];
         if (!fresh && last?.k === "text") return [...parts.slice(0, -1), { k: "text", text: last.text + t }];
         return [...parts, { k: "text", text: t.trimStart() }];
@@ -242,7 +242,7 @@ export function NoraChat() {
       show(() => (newPara = true));
     };
 
-    const handle = (e: NoraEvent) => {
+    const handle = (e: ValEvent) => {
       switch (e.t) {
         case "turn":
           breakPara();
@@ -255,13 +255,13 @@ export function NoraChat() {
           break;
         case "products":
           breakPara();
-          show(() => patchNora((parts) => [...parts, { k: "products", picks: e.picks }]));
+          show(() => patchVal((parts) => [...parts, { k: "products", picks: e.picks }]));
           break;
         case "cart": {
           const name = byId(e.id).name;
           const label = e.op === "add" ? `Added ${name}${e.qty > 1 ? ` × ${e.qty}` : ""}` : e.op === "set" ? `${name} set to ${e.qty}` : `Removed ${name}`;
           breakPara();
-          show(() => patchNora((parts) => [...parts, { k: "status", id: e.id, text: label }]));
+          show(() => patchVal((parts) => [...parts, { k: "status", id: e.id, text: label }]));
           lastAction = label;
           later(async () => {
             await sleep(60); // let the status line render before flying from it
@@ -302,14 +302,14 @@ export function NoraChat() {
             show(() => (newPara = true));
             sayLine(e.message);
             show(() => (newPara = true));
-          } else show(() => patchNora((parts) => [...parts, { k: "text", text: e.message }]));
+          } else show(() => patchVal((parts) => [...parts, { k: "text", text: e.message }]));
           break;
       }
     };
 
     try {
       abort.current = new AbortController();
-      const res = await fetch("/api/nora", {
+      const res = await fetch("/api/val", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -339,7 +339,7 @@ export function NoraChat() {
           while ((nl = buf.indexOf("\n")) >= 0) {
             const line = buf.slice(0, nl).trim();
             buf = buf.slice(nl + 1);
-            if (line) handle(JSON.parse(line) as NoraEvent);
+            if (line) handle(JSON.parse(line) as ValEvent);
           }
         }
       }
@@ -355,17 +355,17 @@ export function NoraChat() {
 
     await queue;
     // drop an empty trailing bubble (e.g. after an error with no text)
-    setMsgs((ms) => (ms[ms.length - 1]?.from === "nora" && (ms[ms.length - 1] as { parts: Part[] }).parts.length === 0 ? ms.slice(0, -1) : ms));
+    setMsgs((ms) => (ms[ms.length - 1]?.from === "val" && (ms[ms.length - 1] as { parts: Part[] }).parts.length === 0 ? ms.slice(0, -1) : ms));
     if (speak) await voice.finished();
     if (speak) voice.endTurn(turnId);
     if (nextChips.length) setChips(nextChips);
     let plan = checkout as CheckoutPlan | null;
-    // Only a member can be checked out by Nora; a guest is taken to checkout to join first.
+    // Only a member can be checked out by Val; a guest is taken to checkout to join first.
     if (plan && !memberRef.current) plan = { ...plan, pay: false };
     if (plan) {
-      // Let the member read (or hear) Nora's reply before she acts on it.
+      // Let the member read (or hear) Val's reply before she acts on it.
       await sleep(speak ? 500 : 1800);
-      // the checkout page picks this up and finishes the job with Nora's cursor
+      // the checkout page picks this up and finishes the job with Val's cursor
       try {
         sessionStorage.setItem("club-autopilot", JSON.stringify(plan));
       } catch {}
@@ -399,7 +399,7 @@ export function NoraChat() {
   };
   /**
    * Two separate buttons, so a tap always means one thing however fast they come:
-   * the mic by the message box turns voice mode on and off; the hand in the header cuts Nora off.
+   * the mic by the message box turns voice mode on and off; the hand in the header cuts Val off.
    */
   const toggleVoice = () => {
     if (!voice.supported) return voice.explain();
@@ -410,7 +410,7 @@ export function NoraChat() {
     if (!busy) voice.listen(true);
   };
   const lastInterrupt = useRef(0);
-  /** Stop Nora mid-sentence and listen. Does nothing unless she is actually talking; repeat taps are ignored. */
+  /** Stop Val mid-sentence and listen. Does nothing unless she is actually talking; repeat taps are ignored. */
   const interrupt = () => {
     const now = Date.now();
     if (now - lastInterrupt.current < 800) return;
@@ -422,7 +422,7 @@ export function NoraChat() {
   const resumeListening = () => {
     if (voiceOn.current && !busy && !voice.isListening()) voice.listen(true);
   };
-  // The first tap anywhere (opening the chat, usually) lets Nora's voice play later on iOS.
+  // The first tap anywhere (opening the chat, usually) lets Val's voice play later on iOS.
   // Taps that start the mic are skipped: audio starting with the mic stops it on iOS.
   const unlock = voice.unlock;
   useEffect(() => {
@@ -464,7 +464,7 @@ export function NoraChat() {
         { role: "user", content: "[chat opened]" },
         { role: "assistant", content: greeting },
       ];
-      setMsgs([{ from: "nora", parts: [{ k: "text", text: greeting }] }]);
+      setMsgs([{ from: "val", parts: [{ k: "text", text: greeting }] }]);
       setChips(["A calm night in", "Something for friends", "Help me sleep", "What's popular?"]);
     }
   }, [chatOpen, busy, greeting]);
@@ -472,13 +472,13 @@ export function NoraChat() {
   const micLabel = !voice.supported ? "Voice isn't available in this browser" : voiceMode ? "Turn voice off" : "Talk by voice";
   const canInterrupt = voiceMode && voice.state === "speaking";
   const last = msgs[msgs.length - 1];
-  const thinking = busy && last?.from === "nora" && last.parts.length === 0;
+  const thinking = busy && last?.from === "val" && last.parts.length === 0;
 
   return (
     <>
       {pointer.node}
 
-      {/* Bottom right: a real person stacked above Nora. Both step aside while the chat is open. */}
+      {/* Bottom right: a real person stacked above Val. Both step aside while the chat is open. */}
       <div className={`fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex flex-row gap-2 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:flex-col sm:items-stretch sm:gap-3 ${mounted ? "pointer-events-none" : ""}`}>
       <CallRepButton hidden={mounted} />
       <button
@@ -491,11 +491,11 @@ export function NoraChat() {
         aria-label={`Ask ${PERSONA.name}, your concierge`}
       >
         <span className="sm:hidden" aria-hidden>
-          <NoraAvatar size={30} status />
+          <ValAvatar size={30} status />
         </span>
         <span className="text-[14px] font-medium sm:hidden">Ask {PERSONA.name}</span>
         <span className="hidden sm:block">
-          <NoraAvatar size={44} status />
+          <ValAvatar size={44} status />
         </span>
         <span className="hidden text-left sm:block">
           <span className="display block text-[19px] leading-none">Ask {PERSONA.name}</span>
@@ -515,7 +515,7 @@ export function NoraChat() {
           <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-hairline)] px-4 py-3">
             <div className="flex items-center gap-3">
               <span className="avatar-pop">
-                <NoraAvatar size={40} status />
+                <ValAvatar size={40} status />
               </span>
               <div className="chat-part" style={{ animationDelay: "160ms" }}>
                 <h2 className="display text-[22px] leading-none">{PERSONA.name}</h2>
@@ -550,7 +550,7 @@ export function NoraChat() {
             <li className="text-center text-[12px] text-[var(--color-faint)]">Today</li>
             {msgs.map((m, i) => {
               const style = { animationDelay: "0ms" };
-              if (m.from === "nora" && m.parts.length === 0) return null;
+              if (m.from === "val" && m.parts.length === 0) return null;
               if (m.from === "member") {
                 return (
                   <li key={i} className="chat-part flex justify-end" style={style}>
@@ -561,7 +561,7 @@ export function NoraChat() {
               if (m.parts.length === 0) return null;
               return (
                 <li key={i} className="chat-part flex gap-2.5" style={style}>
-                  <NoraAvatar size={26} />
+                  <ValAvatar size={26} />
                   <div className="min-w-0 flex-1">
                     <p className="sr-only">{PERSONA.name} says</p>
                     {m.parts.map((part, j) =>
@@ -585,7 +585,7 @@ export function NoraChat() {
             })}
             {thinking && (
               <li className="chat-part flex items-center gap-2.5">
-                <NoraAvatar size={26} />
+                <ValAvatar size={26} />
                 <span className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--color-raised-2)] px-3" aria-label={`${PERSONA.name} is typing`}>
                   {[0, 1, 2].map((d) => (
                     <span key={d} className="typing-dot size-1.5 rounded-full bg-[var(--color-muted)]" style={{ animationDelay: `${d * 160}ms` }} />

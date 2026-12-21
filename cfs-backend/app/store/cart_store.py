@@ -6,7 +6,7 @@ version and appends an event, so the site can show what changed and where it cam
 
 Where carts live:
   - Upstash Redis when KV_REST_API_URL / KV_REST_API_TOKEN (or UPSTASH_REDIS_REST_URL / _TOKEN)
-    are set. Then the Nora on Vercel (which the website talks to) and the Nora on this Mac (which
+    are set. Then the Val on Vercel (which the website talks to) and the Val on this Mac (which
     answers texts) see the same carts.
   - Otherwise in memory, which only works when the website and the texting bridge are the same
     process (the local demo). Restarting clears it.
@@ -58,7 +58,7 @@ def replace(mid: str | None, new_lines: list[dict], source: str) -> int:
 
 
 def apply(mid: str | None, op: str, pid: str, qty: int, source: str) -> None:
-    """One change from Nora (add / set / remove), mirrored from her tool calls."""
+    """One change from Val (add / set / remove), mirrored from her tool calls."""
     state = _load(mid)
     line = next((l for l in state["lines"] if l["id"] == pid), None)
     if op == "add":

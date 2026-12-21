@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from app.agent import barcode, verify
 from app.agent.turn import client
 
-log = logging.getLogger("nora")
+log = logging.getLogger("val")
 
 router = APIRouter()
 

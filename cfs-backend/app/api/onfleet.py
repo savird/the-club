@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from app.channels import delivery, onfleet
 from app.store import orders
 
-log = logging.getLogger("nora")
+log = logging.getLogger("val")
 
 router = APIRouter(prefix="/onfleet")
 

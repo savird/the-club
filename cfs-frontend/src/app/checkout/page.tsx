@@ -9,17 +9,17 @@ import { isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
 import { newOrderId, saveOrder } from "@/lib/trip";
 import { loadOtherAddress, saveOtherAddress } from "@/lib/otherAddress";
 import { AddressSearch } from "@/components/shop/AddressSearch";
-import { Monogram, NoraAvatar, Wordmark } from "@/components/brand";
+import { Monogram, ValAvatar, Wordmark } from "@/components/brand";
 import { useSession, useMember } from "@/lib/session";
 import { useShop } from "@/components/shop/ShopState";
 import { MembershipFlow } from "@/components/membership/MembershipFlow";
-import { useNoraPointer } from "@/components/NoraPointer";
+import { useValPointer } from "@/components/ValPointer";
 import { ProductArt } from "@/components/ProductArt";
 import { LinePrice, SavingsBreakdown, Stepper, totals } from "@/components/cart";
 import { SiteFooter } from "@/components/SiteChrome";
 import { ThemeSync } from "@/components/shop/ThemeToggle";
 
-/** What Nora was asked to do at checkout, handed over from the chat (see NoraChat). */
+/** What Val was asked to do at checkout, handed over from the chat (see ValChat). */
 type Autopilot = { day?: string | null; window?: string | null; address?: string | null; pay?: boolean };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const TIPS = [15, 18, 20] as const;
@@ -134,8 +134,8 @@ export default function Checkout() {
   // gate: not a member yet, so joining comes first · welcome: the membership turn · order: delivery and payment
   const [phase, setPhase] = useState<"loading" | "gate" | "welcome" | "order">("loading");
   const plan = useRef<Autopilot | null>(null);
-  const [noraNote, setNoraNote] = useState<string | null>(null);
-  // A member arriving from Nora gets her cursor; a shopper who just joined does not.
+  const [valNote, setValNote] = useState<string | null>(null);
+  // A member arriving from Val gets her cursor; a shopper who just joined does not.
   const runAutopilot = useRef(true);
   const [day, setDay] = useState<keyof typeof DELIVERY_SLOTS>("Today");
   const [slot, setSlot] = useState("7:00–8:00 PM");
@@ -162,11 +162,11 @@ export default function Checkout() {
   }, []);
   const choices = other ? [...ADDRESSES, other] : ADDRESSES;
   const chosen = choices.find((a) => a.id === address) ?? ADDRESSES[0];
-  const [nora, setNora] = useState<string | null>(null); // banner while Nora is checking out
+  const [val, setVal] = useState<string | null>(null); // banner while Val is checking out
   const stopped = useRef(false);
-  const pointer = useNoraPointer(() => ({ x: window.innerWidth - 160, y: window.innerHeight * 0.35 }));
+  const pointer = useValPointer(() => ({ x: window.innerWidth - 160, y: window.innerHeight * 0.35 }));
 
-  // Read Nora's hand-off once, then decide whether this shopper has to join first.
+  // Read Val's hand-off once, then decide whether this shopper has to join first.
   useEffect(() => {
     if (!session.ready || phase !== "loading") return;
     try {
@@ -178,13 +178,13 @@ export default function Checkout() {
     if (session.member) {
       setPhase("order");
     } else {
-      // Nora can bring a guest here, but only members can be checked out by her.
-      if (plan.current) setNoraNote(`Join the Club to check out. Once you're a member, I can place orders for you.`);
+      // Val can bring a guest here, but only members can be checked out by her.
+      if (plan.current) setValNote(`Join the Club to check out. Once you're a member, I can place orders for you.`);
       setPhase("gate");
     }
   }, [session.ready, session.member, phase]);
 
-  // Delivery choices Nora was given carry over after joining (she doesn't pay for a new member).
+  // Delivery choices Val was given carry over after joining (she doesn't pay for a new member).
   const applyChoices = (p: Autopilot) => {
     if (p.address && ADDRESSES.some((a) => a.id === p.address)) setAddress(p.address);
     const d = (p.day && p.day in DELIVERY_SLOTS ? p.day : null) as keyof typeof DELIVERY_SLOTS | null;
@@ -192,7 +192,7 @@ export default function Checkout() {
     if (p.window && DELIVERY_SLOTS[d ?? day].includes(p.window)) setSlot(p.window);
   };
 
-  // Nora checks out for a member: each step is a real click by her cursor, so the member can watch and stop it.
+  // Val checks out for a member: each step is a real click by her cursor, so the member can watch and stop it.
   useEffect(() => {
     if (phase !== "order" || !plan.current) return;
     const auto = plan.current;
@@ -203,7 +203,7 @@ export default function Checkout() {
     }
     const go = async () => {
       const p = pointer.api;
-      const q = (key: string) => document.querySelector(`[data-nora="${CSS.escape(key)}"]`);
+      const q = (key: string) => document.querySelector(`[data-val="${CSS.escape(key)}"]`);
       const step = async (key: string, caption: string) => {
         if (stopped.current) throw new Error("stopped");
         await p.moveTo(q(key), caption);
@@ -211,7 +211,7 @@ export default function Checkout() {
         await p.click(q(key));
         await sleep(350);
       };
-      setNora("Nora is checking out for you");
+      setVal("Val is checking out for you");
       await sleep(900);
       try {
         if (auto.address) {
@@ -227,17 +227,17 @@ export default function Checkout() {
         if (auto.pay) {
           await p.moveTo(q("pay-with"), `Paying with ${me.bank}`);
           await sleep(700);
-          setNora("Nora is placing your order");
+          setVal("Val is placing your order");
           await step("place-order", "Placing your order");
         } else {
           p.say("Ready when you are");
-          setNora(null);
+          setVal(null);
           await sleep(1600);
           p.hide();
         }
       } catch {
         p.hide();
-        setNora(null);
+        setVal(null);
       }
     };
     go();
@@ -257,15 +257,15 @@ export default function Checkout() {
     <div className="min-h-dvh">
       <ThemeSync />
       {pointer.node}
-      {nora && (
+      {val && (
         <div role="status" className="fixed bottom-5 left-1/2 z-[96] flex -translate-x-1/2 animate-[fade-up_260ms_var(--ease-out)_both] items-center gap-3 border border-[var(--color-hairline-strong)] bg-[var(--color-raised)] py-2 pr-4 pl-2 shadow-[var(--shadow-float)]">
-          <NoraAvatar size={30} status />
-          <span className="text-[14px]">{nora}</span>
+          <ValAvatar size={30} status />
+          <span className="text-[14px]">{val}</span>
           <button
             className="btn btn-sm btn-outline h-8 px-3 text-[13px]"
             onClick={() => {
               stopped.current = true;
-              setNora(null);
+              setVal(null);
             }}
           >
             Stop
@@ -320,13 +320,13 @@ export default function Checkout() {
           <div className="min-w-0">
             {phase === "gate" && (
               <>
-                {noraNote && (
+                {valNote && (
                   <div className="mb-8 flex items-start gap-3 rounded-none bg-[var(--color-raised)] p-4 ring-1 ring-[var(--color-hairline)]">
-                    <NoraAvatar size={36} status />
+                    <ValAvatar size={36} status />
                     <p className="text-[14px] leading-relaxed">
                       <span className="font-medium">{PERSONA.name}</span>
                       <span className="text-[var(--color-muted)]"> · </span>
-                      {noraNote}
+                      {valNote}
                     </p>
                   </div>
                 )}
@@ -338,7 +338,7 @@ export default function Checkout() {
                     onDone={() => {
                       session.join();
                       runAutopilot.current = false;
-                      setNoraNote(null);
+                      setValNote(null);
                       setPhase("welcome");
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
@@ -358,7 +358,7 @@ export default function Checkout() {
                   <label key={a.id} className="cursor-pointer">
                     <input type="radio" name="address" className="peer sr-only" checked={address === a.id} onChange={() => { setAddress(a.id); setFinding(false); }} />
                     <span
-                      data-nora={`address-${a.id}`}
+                      data-val={`address-${a.id}`}
                       className="flex h-full gap-3 rounded-none border border-[var(--color-hairline-strong)] p-4 transition-colors peer-checked:border-[var(--color-brass)] peer-checked:bg-[var(--color-brass)]/10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-brass)] hover:border-[var(--color-ivory)]/40"
                     >
                       <MapPin size={18} strokeWidth={1.4} className="mt-0.5 shrink-0 text-[var(--color-muted)]" aria-hidden />
@@ -406,7 +406,7 @@ export default function Checkout() {
                 {(Object.keys(DELIVERY_SLOTS) as (keyof typeof DELIVERY_SLOTS)[]).map((d) => (
                   <button
                     key={d}
-                    data-nora={`day-${d}`}
+                    data-val={`day-${d}`}
                     role="tab"
                     aria-selected={day === d}
                     onClick={() => {
@@ -425,7 +425,7 @@ export default function Checkout() {
                   {DELIVERY_SLOTS[day].map((s) => (
                     <label key={s} className="cursor-pointer">
                       <input type="radio" name="slot" className="peer sr-only" checked={slot === s} onChange={() => setSlot(s)} />
-                      <span data-nora={`slot-${s}`} className="tnum flex h-12 items-center justify-center rounded-none border border-[var(--color-hairline-strong)] text-[14px] transition-colors peer-checked:border-[var(--color-brass)] peer-checked:bg-[var(--color-brass)]/10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-brass)] hover:border-[var(--color-ivory)]/40">
+                      <span data-val={`slot-${s}`} className="tnum flex h-12 items-center justify-center rounded-none border border-[var(--color-hairline-strong)] text-[14px] transition-colors peer-checked:border-[var(--color-brass)] peer-checked:bg-[var(--color-brass)]/10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-brass)] hover:border-[var(--color-ivory)]/40">
                         {s}
                       </span>
                     </label>
@@ -435,7 +435,7 @@ export default function Checkout() {
             </Section>
 
             <Section title="Pay with" action={<button className="btn-text text-[14px]">Change</button>}>
-              <div className="flex items-center gap-3" data-nora="pay-with">
+              <div className="flex items-center gap-3" data-val="pay-with">
                 <span className="grid size-10 place-items-center rounded-none border border-[var(--color-hairline-strong)] text-[var(--color-muted)]">
                   <Landmark size={18} strokeWidth={1.4} aria-hidden />
                 </span>
@@ -579,7 +579,7 @@ export default function Checkout() {
               </dl>
 
               <button
-                data-nora="place-order"
+                data-val="place-order"
                 className="btn btn-lg btn-primary mt-6 w-full"
                 disabled={placing || lines.length === 0}
                 onClick={() => {

@@ -9,7 +9,7 @@ import {
 } from "@/lib/data";
 import { BoxMeter } from "@/components/cart";
 import { useSession, useMember } from "@/lib/session";
-import { NoraAvatar } from "@/components/brand";
+import { ValAvatar } from "@/components/brand";
 import { ProductArt } from "@/components/ProductArt";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { ClubSeal } from "@/components/shop/Price";
@@ -53,7 +53,7 @@ function Thumb({ id }: { id: string }) {
   );
 }
 
-/** Members: the usual in one tap, this week's picks from Nora, and what the membership has saved them. */
+/** Members: the usual in one tap, this week's picks from Val, and what the membership has saved them. */
 function ForYou() {
   const me = useMember();
   const { add, setCartOpen } = useShop();
@@ -61,7 +61,7 @@ function ForYou() {
   const [sent, setSent] = useState<"idle" | "busy" | "sent" | string>("idle");
 
   useEffect(() => {
-    fetch("/api/nora/sms/info", { cache: "no-store" })
+    fetch("/api/val/sms/info", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setTexting(!!d.texting))
       .catch(() => {});
@@ -75,7 +75,7 @@ function ForYou() {
   const textPicks = async () => {
     setSent("busy");
     try {
-      const r = await fetch("/api/nora/sms/weekly", { method: "POST" });
+      const r = await fetch("/api/val/sms/weekly", { method: "POST" });
       const d = await r.json();
       setSent(r.ok ? "sent" : d.message || "Couldn't text right now.");
     } catch {
@@ -113,7 +113,7 @@ function ForYou() {
 
       <div className={panel} data-weekly>
         <div className="flex items-center gap-3">
-          <NoraAvatar size={34} />
+          <ValAvatar size={34} />
           <div>
             <h2 className={panelTitle}>This week from {PERSONA.name}</h2>
             <p className="text-[13px] text-[var(--color-muted)]">Chosen for you, from what you like</p>
@@ -180,7 +180,7 @@ function BoxBand() {
   );
 }
 
-/** The box Nora put together for the signed-in member this week: the four items in the hero photo. */
+/** The box Val put together for the signed-in member this week: the four items in the hero photo. */
 const NORA_BOX = ["pre-002", "vap-004", "top-002", "edb-005"];
 /** What guests see in the hero: a still life of the house range, chosen by hand (not the best-seller list).
  *  x is the centre across the picture, h the height as a share of it; later items stand in front. */
@@ -201,8 +201,8 @@ function houseMix() {
   return out;
 }
 
-/** Signed-in members: the photo of the box Nora curated, with one tap to put all of it in the cart. */
-function NoraBoxPlate() {
+/** Signed-in members: the photo of the box Val curated, with one tap to put all of it in the cart. */
+function ValBoxPlate() {
   const { add, setCartOpen, setChatOpen } = useShop();
   const items = NORA_BOX.map(byId);
   const total = items.reduce((s, p) => s + p.member_price, 0);
@@ -214,14 +214,14 @@ function NoraBoxPlate() {
     <figure className="relative min-h-[440px] overflow-hidden sm:min-h-[600px]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/img/hero/nora-box.webp"
+        src="/img/hero/val-box.webp"
         alt={`A basket ${PERSONA.name} curated for you: ${items.map((p) => p.name).join(", ")}`}
         className="absolute inset-0 size-full animate-[fade-in_1400ms_var(--ease-out)_both] object-cover object-[52%_50%] lg:[mask-image:linear-gradient(to_right,transparent,#000_22%)]"
       />
       <figcaption className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 bg-gradient-to-t from-[#bea586] via-[#bea586]/85 to-transparent p-6 pt-16 text-[#111111] sm:p-8 sm:pt-24 lg:pr-[max(2rem,calc(50vw-800px+3rem))]">
         <span className="min-w-0">
           <span className="flex items-center gap-2 text-[12px] text-[#111111]/75">
-            <NoraAvatar size={22} /> Curated by {PERSONA.name} for you
+            <ValAvatar size={22} /> Curated by {PERSONA.name} for you
           </span>
           <span className="display mt-2 block text-[26px] leading-tight sm:text-[30px]">Your box this week</span>
           <span className="mt-1 block text-[13px] text-[#111111]/75">
@@ -291,9 +291,9 @@ export function Storefront() {
   return (
     <div className="pb-32">
       <RevealOnScroll />
-      {/* The hero takes the tan backdrop of Nora's box photo, for members and guests alike. The picture
+      {/* The hero takes the tan backdrop of Val's box photo, for members and guests alike. The picture
           runs to the right edge of the screen; the words stay on the page's 1600px column. */}
-      <section className="nora-hero">
+      <section className="val-hero">
         <div className="grid items-stretch lg:grid-cols-[1.1fr_1fr]">
           {/* the same height signed in or out: sized for the guest copy, which runs a line longer */}
           <div className="flex min-h-[520px] flex-col justify-center px-5 py-12 sm:min-h-[670px] sm:px-12 sm:py-24 lg:min-h-[720px] lg:pr-16 lg:pl-[max(4rem,calc(50vw-800px+4rem))] xl:pr-24 xl:pl-[max(6rem,calc(50vw-800px+6rem))]">
@@ -324,7 +324,7 @@ export function Storefront() {
           </div>
 
           {member ? (
-            <NoraBoxPlate />
+            <ValBoxPlate />
           ) : (
             <GuestStill />
           )}
@@ -368,9 +368,9 @@ export function Storefront() {
 
         <Rail id="rail-house" title="From the Copperstate house" note="Grown and made in Arizona" href="/shop?q=Copperstate" items={house} limit={4} />
 
-        {/* Nora: one quiet line, not a widget */}
+        {/* Val: one quiet line, not a widget */}
         <section aria-label={`Ask ${PERSONA.name}`} data-reveal className="border-y border-[var(--color-hairline)] py-16 text-center sm:py-24">
-          <div className="flex justify-center"><NoraAvatar size={56} status /></div>
+          <div className="flex justify-center"><ValAvatar size={56} status /></div>
           <p className="display mx-auto mt-7 max-w-[20ch] text-[34px] leading-[1.1] sm:text-[48px]">Not sure where to start?</p>
           <p className="mx-auto mt-4 max-w-[46ch] text-[15px] text-[var(--color-muted)]">
             Tell {PERSONA.name} the occasion. She&rsquo;ll pick a few, explain them plainly and fill your cart.

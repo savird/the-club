@@ -1,13 +1,13 @@
 // Speech to text for voice mode: the page records what the member said and posts it here, and
 // Deepgram transcribes it, and only Deepgram. The key stays on the server (DEEPGRAM_API_KEY).
-// Low-confidence results (noise, Nora's own voice leaking in) count as silence.
+// Low-confidence results (noise, Val's own voice leaking in) count as silence.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_BYTES = 3_000_000; // ~30s of compressed speech; Vercel's request limit is 4.5 MB
 const MODEL = process.env.NORA_DEEPGRAM_STT_MODEL || "nova-3";
 // Shop words Deepgram should listen for and spell the way the catalog does (bias only, never inserted).
-const KEYTERMS = ["pre-roll", "pre-rolls", "vape", "vapes", "edibles", "gummy", "gummies", "concentrates", "topicals", "indica", "sativa", "THC", "CBD", "CBN", "Copperstate", "Nora"];
+const KEYTERMS = ["pre-roll", "pre-rolls", "vape", "vapes", "edibles", "gummy", "gummies", "concentrates", "topicals", "indica", "sativa", "THC", "CBD", "CBN", "Copperstate", "Val"];
 /** Below this, Deepgram is guessing. */
 const MIN_CONFIDENCE = 0.55;
 

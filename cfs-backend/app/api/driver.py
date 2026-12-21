@@ -1,7 +1,7 @@
 """The driver app (the shop's /driver pages): go online, take an order, pick it up, check ID, hand it off.
 
 Works on the same orders as the admin's Deliveries board, so every step shows there, on the member's
-tracking page and in Onfleet (assignments), and Nora texts the member as the status moves.
+tracking page and in Onfleet (assignments), and Val texts the member as the status moves.
 The shop only calls these for a signed-in team member (the admin cookie), like the admin API.
 Drivers never see a member's phone number or full surname.
 """

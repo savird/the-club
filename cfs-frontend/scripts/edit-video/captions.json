@@ -11,7 +11,7 @@
   "id": "c_welcome",
   "k": "The Club",
   "t": "A members-only cannabis concierge",
-  "s": "Phoenix delivery, member pricing on everything, and a concierge named Nora."
+  "s": "Phoenix delivery, member pricing on everything, and a concierge named Val."
  },
  {
   "id": "c_join",
@@ -45,9 +45,9 @@
  },
  {
   "id": "c_voice",
-  "k": "Meet Nora",
+  "k": "Meet Val",
   "t": "Tap the mic and just talk",
-  "s": "Voice mode: Nora listens, answers out loud, and keeps the chat on screen.",
+  "s": "Voice mode: Val listens, answers out loud, and keeps the chat on screen.",
   "w": 640
  },
  {
@@ -92,13 +92,13 @@
   "id": "c_pay",
   "k": "Pay now",
   "q": "Deliver it to my home address at 8 p.m.",
-  "s": "Nora confirms the plan out loud, then takes over checkout.",
+  "s": "Val confirms the plan out loud, then takes over checkout.",
   "w": 640,
   "who": "me"
  },
  {
   "id": "c_cursor",
-  "k": "Nora's cursor",
+  "k": "Val's cursor",
   "t": "She checks out for you, in front of you",
   "s": "Home address, the 8–9 PM window, pay by bank. Every click is real, and you can stop her anytime."
  },
@@ -110,9 +110,9 @@
  },
  {
   "id": "c_text",
-  "k": "Nora by text",
+  "k": "Val by text",
   "t": "Or just text her",
-  "s": "The same Nora over iMessage. Products arrive as tappable links.",
+  "s": "The same Val over iMessage. Products arrive as tappable links.",
   "w": 640
  },
  {

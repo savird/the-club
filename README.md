@@ -1,13 +1,13 @@
 # The Club — demo (visual pass)
 
-Members-only cannabis concierge demo. This pass covers the design and every page in the brief. Nora, the concierge, is a live Claude agent (`claude-sonnet-5-5`, streamed, with tool use) behind `/api/nora`. Put `ANTHROPIC_API_KEY` in `.env.local` (see `.env.example`); without a key the chat falls back to a scripted offline demo.
+Members-only cannabis concierge demo. This pass covers the design and every page in the brief. Val, the concierge, is a live Claude agent (`claude-sonnet-5-5`, streamed, with tool use) behind `/api/val`. Put `ANTHROPIC_API_KEY` in `.env.local` (see `.env.example`); without a key the chat falls back to a scripted offline demo.
 
 ## Layout
 
 | Folder | What's in it |
 |---|---|
-| `cfs-frontend/` | The Next.js site: pages, components, the voice routes (`/api/nora/tts`, `/api/nora/stt`, Deepgram) and thin API routes that proxy to the backend. Also the Playwright scripts in `cfs-frontend/scripts/`. |
-| `cfs-backend/` | The Python (FastAPI) backend: Nora the agent, orders, carts, calls, texting, ID checks, and the shop's data (`cfs-backend/data/`), served at `GET /data`. |
+| `cfs-frontend/` | The Next.js site: pages, components, the voice routes (`/api/val/tts`, `/api/val/stt`, Deepgram) and thin API routes that proxy to the backend. Also the Playwright scripts in `cfs-frontend/scripts/`. |
+| `cfs-backend/` | The Python (FastAPI) backend: Val the agent, orders, carts, calls, texting, ID checks, and the shop's data (`cfs-backend/data/`), served at `GET /data`. |
 | repo root | Shared config: one `.env.local` for both sides, `vercel.json`, `render.yaml`, `scripts/demo-up.sh`, and a `package.json` with the commands below. |
 
 The site gets its catalog, members, settings and compliance data from the backend (`GET /data`) on each request (kept in memory for a minute), so **the backend must be running for the site to load**.
@@ -29,12 +29,12 @@ The age gate shows on first visit. Add `?gate` to any URL to show it again, or `
 |---|---|
 | `/` | Age gate, hero, how it works, member benefits, image break, plans |
 | `/come-back-later` | Where "No" on the age gate goes |
-| `/join` | Five steps: Account, Age and ID, Medical card (upload or telehealth), Bank, Plan, then Nora's welcome |
-| `/shop` | Product grid (20 products) with category tabs, search, filters and sort. Cart drawer from the header, "Show phone" simulated text panel, floating "Ask Nora" chat window |
+| `/join` | Five steps: Account, Age and ID, Medical card (upload or telehealth), Bank, Plan, then Val's welcome |
+| `/shop` | Product grid (20 products) with category tabs, search, filters and sort. Cart drawer from the header, "Show phone" simulated text panel, floating "Ask Val" chat window |
 | `/shop/[id]` | Product page: gallery, specs, about this item, buy box (quantity, add to cart, buy now), members also bought, member reviews |
 | `/checkout` | One-page checkout: address, delivery window, bank, items, Make this monthly, tip selector, totals |
 | `/orders/[id]` | Status steps, mock map with a moving dot, driver card, tip editor |
-| `/account` | Profile, past orders, the likes and dislikes Nora reads |
+| `/account` | Profile, past orders, the likes and dislikes Val reads |
 | `/account/subscriptions` | Monthly box with bundle pricing, next delivery, Edit / Skip a month / Pause |
 
 ## Where things live
@@ -49,26 +49,26 @@ The age gate shows on first visit. Add `?gate` to any URL to show it again, or `
 
 ## The concierge agent (Python)
 
-Nora runs in the Python backend, `cfs-backend/`. The site's `/api/nora` route only proxies to it (see Run above).
+Val runs in the Python backend, `cfs-backend/`. The site's `/api/val` route only proxies to it (see Run above).
 
 The key is read from the environment (`ANTHROPIC_API_KEY` or `ANTHROPIC_KEY`), loaded from the repo root's `.env.local` or `.env`. See `.env.example`.
 
 - `cfs-backend/main.py`: the entry point (`uvicorn main:app`, and Vercel's). The app is built in `app/main.py`.
 - `cfs-backend/app/api/`: the HTTP routes, one file per area: `chat.py` (`POST /chat`, `GET /health`), `data.py` (`GET /data` and one route per data file), `cart.py`, `orders.py`, `calls.py`, `sms.py` (texting controls and webhooks), `verify.py` (ID checks) and `admin.py` (`/admin/overview`, `/admin/cart`, `/admin/orders/{id}`, which the shop calls after checking the admin's sign-in).
-- `cfs-backend/app/agent/`: Nora. `turn.py` runs the streaming tool-use loop on `claude-sonnet-5-5` and yields newline-delimited JSON events (`cfs-frontend/src/lib/agent/events.ts`). `tools.py` holds the brief's tools (`search_catalog`, `get_product`, `add_to_cart`, `remove_from_cart`, `update_quantity`, `view_cart`, `get_member_profile`, `get_bundles`) plus `show_products`, `go_to_checkout`, `send_text` and `suggest_replies`. `shop.py` does catalog search, cart totals, bundles and purchase limits (the model never does the maths), `prompt.py` the persona and rules, and `verify.py` the ID and medical card reads.
-- `cfs-backend/app/channels/`: texting (`sms_bridge.py`, with iMessage, Twilio and Sendblue) and Nora's calls to the representative (`rep_call.py`).
+- `cfs-backend/app/agent/`: Val. `turn.py` runs the streaming tool-use loop on `claude-sonnet-5-5` and yields newline-delimited JSON events (`cfs-frontend/src/lib/agent/events.ts`). `tools.py` holds the brief's tools (`search_catalog`, `get_product`, `add_to_cart`, `remove_from_cart`, `update_quantity`, `view_cart`, `get_member_profile`, `get_bundles`) plus `show_products`, `go_to_checkout`, `send_text` and `suggest_replies`. `shop.py` does catalog search, cart totals, bundles and purchase limits (the model never does the maths), `prompt.py` the persona and rules, and `verify.py` the ID and medical card reads.
+- `cfs-backend/app/channels/`: texting (`sms_bridge.py`, with iMessage, Twilio and Sendblue) and Val's calls to the representative (`rep_call.py`).
 - `cfs-backend/app/store/`: carts, orders and the call log, in Upstash Redis when `KV_REST_API_URL` / `KV_REST_API_TOKEN` are set, otherwise in memory. Only the backend touches the store; the admin goes through it too.
 - `cfs-backend/app/core/config.py`: settings, loaded from the repo root's `.env.local`.
 - `cfs-backend/data/*.json`: the catalog, bundles, members, persona, purchase limits, tax rate and delivery compliance data. The backend owns them and serves them at `GET /data`; the site fetches them from there.
 
-Nothing Nora says is written into the site: the greeting, every reply and the suggestion chips all come from the agent. The browser keeps the transcript and sends it back unchanged each turn, with the current cart.
+Nothing Val says is written into the site: the greeting, every reply and the suggestion chips all come from the agent. The browser keeps the transcript and sends it back unchanged each turn, with the current cart.
 
 ## Voice mode
 
-Tap the mic in Nora's chat header. You talk, Nora answers out loud, then listens again.
+Tap the mic in Val's chat header. You talk, Val answers out loud, then listens again.
 
-- **Listening:** the page records what the member says and posts it to `/api/nora/stt` (in `cfs-frontend`), which transcribes it with Deepgram (`nova-3`, `DEEPGRAM_API_KEY`).
-- **Speaking:** `/api/nora/tts?text=` (in `cfs-frontend`) streams Deepgram's Flux "Sienna" voice, and only that voice. On iPad/iPhone it adds `&loud=1`, and the server boosts the audio, since the page can't there.
-- Replies are spoken a sentence at a time while Nora is still writing. Talk over her (barge-in), or use the hand button, to cut her off.
+- **Listening:** the page records what the member says and posts it to `/api/val/stt` (in `cfs-frontend`), which transcribes it with Deepgram (`nova-3`, `DEEPGRAM_API_KEY`).
+- **Speaking:** `/api/val/tts?text=` (in `cfs-frontend`) streams Deepgram's Flux "Sienna" voice, and only that voice. On iPad/iPhone it adds `&loud=1`, and the server boosts the audio, since the page can't there.
+- Replies are spoken a sentence at a time while Val is still writing. Talk over her (barge-in), or use the hand button, to cut her off.
 - Both voice routes stay in the frontend: they only talk to Deepgram, and an extra hop through the backend would delay her first word.
-- Spoken messages reach the agent prefixed `[spoken]`, so Nora keeps those replies short and easy to listen to.
+- Spoken messages reach the agent prefixed `[spoken]`, so Val keeps those replies short and easy to listen to.

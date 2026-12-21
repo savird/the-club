@@ -1,7 +1,7 @@
 // Proxies the chat window to the Python concierge agent (agent/main.py) and streams its events back.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60; // Nora's replies and ID reading can take a while
+export const maxDuration = 60; // Val's replies and ID reading can take a while
 
 import { agentFetch } from "@/lib/agent/upstream";
 

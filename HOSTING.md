@@ -1,11 +1,11 @@
 # Putting The Club online (free)
 
-The shop and Nora (web chat, voice and ID reading) run as **one Vercel project** on the free
+The shop and Val (web chat, voice and ID reading) run as **one Vercel project** on the free
 Hobby plan. Anyone with the link and password can use it, with this Mac turned off.
 
-**Texting Nora is not part of the hosted version.** iMessage only works from a Mac, so the online
+**Texting Val is not part of the hosted version.** iMessage only works from a Mac, so the online
 site hides everything to do with texting. For live texting, run the demo from the Mac
-([NORA-SMS-SETUP.md](NORA-SMS-SETUP.md)).
+([VAL-SMS-SETUP.md](VAL-SMS-SETUP.md)).
 
 ## How it's arranged
 
@@ -14,7 +14,7 @@ site hides everything to do with texting. For live texting, run the demo from th
 | Service | Folder | Reachable from the internet? |
 |---|---|---|
 | `shop` (Next.js) | `cfs-frontend/` | Yes, every path |
-| `agent` (Nora, FastAPI) | `cfs-backend/` | No. Only the shop can call it. |
+| `agent` (Val, FastAPI) | `cfs-backend/` | No. Only the shop can call it. |
 
 Vercel gives the shop the agent's private address in `NORA_AGENT_URL`, so there's nothing to
 copy between services.
@@ -31,7 +31,7 @@ copy between services.
    | `ANTHROPIC_KEY` | the Anthropic key |
    | `SITE_PASSWORD` | a password for the demo (the username is `club`) |
 
-   Optional, for **Speak to someone** (the header link, and Nora when someone asks for a person).
+   Optional, for **Speak to someone** (the header link, and Val when someone asks for a person).
    Without these the link says calling isn't set up.
 
    | Name | Value |
@@ -55,5 +55,5 @@ Every push to `main` redeploys automatically.
   client project, move to Vercel Pro.
 - **Without a password:** delete `SITE_PASSWORD` and redeploy. Anyone with the link can then use
   it, and their chats use your Anthropic credit.
-- **Alternative host for Nora:** `render.yaml` runs the agent on Render instead. Then set
+- **Alternative host for Val:** `render.yaml` runs the agent on Render instead. Then set
   `NORA_AGENT_URL` and the same `NORA_AGENT_SECRET` on both sides.

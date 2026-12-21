@@ -1,5 +1,5 @@
 // Retention features: the Box, the usual, this week's picks (site and text), savings, members' drop.
-// Agent started with NORA_SMS_BRIDGE=1 NORA_SMS_DRY_RUN=1 (npm run nora-sms:dry).
+// Agent started with NORA_SMS_BRIDGE=1 NORA_SMS_DRY_RUN=1 (npm run val-sms:dry).
 import { chromium } from "playwright";
 import fs from "fs";
 const OUT = ".impeccable/review/retention";
@@ -63,9 +63,9 @@ ok(await p.locator("[data-saved]").getByText("$39.20").isVisible(), "account sho
 await p.screenshot({ path: `${OUT}/06-account.png` });
 
 // texting: weekly picks, then "2" and "the usual"
-// Only against a rehearsal agent (npm run nora-sms:dry): a live one would send real texts.
+// Only against a rehearsal agent (npm run val-sms:dry): a live one would send real texts.
 if (!(await json(`${A}/sms/status`)).dry_run) {
-  console.log("skip texting checks: Nora is live (real iMessage). Run `npm run nora-sms:dry` to rehearse them.");
+  console.log("skip texting checks: Val is live (real iMessage). Run `npm run val-sms:dry` to rehearse them.");
   await b.close();
   process.exit(0);
 }
@@ -89,7 +89,7 @@ await post(`${A}/sms/inject`, { handle: HANDLE, text: "also add the usual" });
 ok(await until(async () => { const c = await cartIds(); return c.includes("vap-001") && c.includes("edb-003"); }), "'the usual' added the last order");
 await new Promise((r) => setTimeout(r, 6000));
 const out2 = (await json(`${A}/sms/status`)).outbox.map((o) => o.text);
-console.log("     Nora:", JSON.stringify(out2.slice(out1.length)));
+console.log("     Val:", JSON.stringify(out2.slice(out1.length)));
 await p.waitForTimeout(1500);
 await p.screenshot({ path: `${OUT}/08-usual-by-text.png` });
 await b.close();

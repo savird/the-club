@@ -1,8 +1,8 @@
 """Shared storage for carts and the call log: Upstash Redis when it's configured, else memory.
 
-With KV_REST_API_URL / KV_REST_API_TOKEN (or UPSTASH_REDIS_REST_URL / _TOKEN) set, the Nora on
-Vercel (which the website and admin talk to) and the Nora on this Mac (which answers texts and
-places Nora's calls) share the same data. Without them, data lives in this process only.
+With KV_REST_API_URL / KV_REST_API_TOKEN (or UPSTASH_REDIS_REST_URL / _TOKEN) set, the Val on
+Vercel (which the website and admin talk to) and the Val on this Mac (which answers texts and
+places Val's calls) share the same data. Without them, data lives in this process only.
 """
 import json
 import logging
@@ -12,7 +12,7 @@ from typing import Any
 
 from app.core import config  # noqa: F401  (loads .env files)
 
-log = logging.getLogger("nora.kv")
+log = logging.getLogger("val.kv")
 
 URL = (os.getenv("KV_REST_API_URL") or os.getenv("UPSTASH_REDIS_REST_URL") or "").rstrip("/")
 TOKEN = os.getenv("KV_REST_API_TOKEN") or os.getenv("UPSTASH_REDIS_REST_TOKEN") or ""

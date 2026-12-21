@@ -17,7 +17,7 @@ for env_file in (ROOT_DIR / ".env.local", ROOT_DIR / ".env"):
 API_KEY = os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_KEY")
 MODEL = os.getenv("NORA_MODEL", "claude-sonnet-5-5")  # the model named in the demo brief
 EFFORT = os.getenv("NORA_EFFORT", "medium")
-# Spoken turns favor speed: less deliberation before Nora answers out loud.
+# Spoken turns favor speed: less deliberation before Val answers out loud.
 VOICE_EFFORT = os.getenv("NORA_VOICE_EFFORT", "low")
 MAX_STEPS = int(os.getenv("NORA_MAX_STEPS", "8"))
 PORT = int(os.getenv("NORA_AGENT_PORT", "8100"))

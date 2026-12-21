@@ -1,8 +1,8 @@
 {
-  "_about": "Scripted iMessages from Nora, sent from this Mac's Messages app to NORA_IMESSAGE_TO. {first}, {count}, {total}, {order}, {driver} and {eta} are filled in when the texts are sent.",
+  "_about": "Scripted iMessages from Val, sent from this Mac's Messages app to NORA_IMESSAGE_TO. {first}, {count}, {total}, {order}, {driver} and {eta} are filled in when the texts are sent.",
   "gap_seconds": 2.2,
   "start": [
-    "Hi {first}, it's Nora from The Club. You stepped away with {count} in your cart, {total} with free delivery tonight.",
+    "Hi {first}, it's Val from The Club. You stepped away with {count} in your cart, {total} with free delivery tonight.",
     "Reply YES and I'll send it, or tell me what you'd like to change."
   ],
   "confirmed": [

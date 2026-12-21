@@ -1,5 +1,5 @@
 """Moving a delivery along, wherever the change comes from: the admin's Deliveries board, or a
-driver in the Onfleet app (through Onfleet's webhooks). Nora texts the member either way."""
+driver in the Onfleet app (through Onfleet's webhooks). Val texts the member either way."""
 import asyncio
 import logging
 from typing import Any
@@ -8,9 +8,9 @@ from app.agent import shop
 from app.channels import onfleet, sms_bridge
 from app.store import orders
 
-log = logging.getLogger("nora")
+log = logging.getLogger("val")
 
-TEXTED = ("packed", "out", "delivered", "canceled")  # the steps Nora texts the member about
+TEXTED = ("packed", "out", "delivered", "canceled")  # the steps Val texts the member about
 
 
 def _items(o: dict) -> list[str]:
@@ -39,6 +39,6 @@ async def move(oid: str, *, status: str | None = None, driver: dict | None = Non
     if status and status != before and status in TEXTED and notify:
         t = await sms_bridge.notify_order(o, status)
         texted = {"status": status, "sent": bool(t.get("sent"))}
-        texted.update({"text": t.get("text")} if t.get("sent") else {"reason": t.get("reason") or "Nora couldn't send the text."})
+        texted.update({"text": t.get("text")} if t.get("sent") else {"reason": t.get("reason") or "Val couldn't send the text."})
         o = orders.note_text(oid, texted) or o
     return o

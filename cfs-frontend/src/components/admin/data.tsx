@@ -101,7 +101,7 @@ export function eventText(e: CartEvent) {
 }
 
 export const SOURCE_LABEL: Record<string, string> = {
-  sms: "by text with Nora",
+  sms: "by text with Val",
   web: "on the website",
   admin: "by the Club team",
   system: "reset during testing",

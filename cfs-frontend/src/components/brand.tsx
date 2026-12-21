@@ -33,11 +33,11 @@ export function Wordmark({ href = "/", className = "" }: { href?: string; classN
   );
 }
 
-export function NoraAvatar({ size = 40, status = false }: { size?: number; status?: boolean }) {
+export function ValAvatar({ size = 40, status = false }: { size?: number; status?: boolean }) {
   return (
     <span className="relative inline-block shrink-0" style={{ width: size, height: size }}>
       <span className="absolute inset-0 overflow-hidden rounded-full ring-1 ring-[var(--color-hairline-strong)]">
-        <NoraFace />
+        <ValFace />
       </span>
       {status && (
         <span
@@ -49,10 +49,10 @@ export function NoraAvatar({ size = 40, status = false }: { size?: number; statu
   );
 }
 
-/** Nora's face: her full portrait in the round frame, not zoomed. */
-function NoraFace() {
+/** Val's face: her full portrait in the round frame, not zoomed. */
+function ValFace() {
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src="/img/nora/nora.jpg" alt="" className="size-full object-cover grayscale-[35%]" draggable={false} aria-hidden />
+    <img src="/img/val/val.jpg" alt="" className="size-full object-cover grayscale-[35%]" draggable={false} aria-hidden />
   );
 }

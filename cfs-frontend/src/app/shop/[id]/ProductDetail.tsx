@@ -9,7 +9,7 @@ import { PERSONA, PRODUCTS, SUBSCRIBE, byId, everyLabel, money, plateAlt, plateI
 import { arrives, isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
 import { ProductArt } from "@/components/ProductArt";
 import { Aurora } from "@/components/Aurora";
-import { NoraAvatar } from "@/components/brand";
+import { ValAvatar } from "@/components/brand";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { Stars } from "@/components/shop/Stars";
 import { useShop } from "@/components/shop/ShopState";
@@ -37,7 +37,7 @@ function reviewsFor(p: Product) {
   return [
     { stars: 5, title: "Exactly what the label says", body: `Consistent from one order to the next. I'd describe it as ${fx}.${p.flavor[0] ? ` The ${p.flavor[0]} note is real, not a gimmick.` : ""}` },
     { stars: Math.round(p.rating) >= 5 ? 5 : 4, title: "Good value at the member price", body: `Cheaper than the shop down the road once you count the free delivery. Arrived in about an hour and the driver checked ID at the door.` },
-    { stars: 4, title: p.category === "Edibles" ? "Go slow the first time" : "Nice, but know your dose", body: p.category === "Edibles" ? "I took one and waited like the label says. Glad I did. Easy to share with friends who are new to this." : "Stronger than I expected for the size. Nora suggested starting small and that was the right call." },
+    { stars: 4, title: p.category === "Edibles" ? "Go slow the first time" : "Nice, but know your dose", body: p.category === "Edibles" ? "I took one and waited like the label says. Glad I did. Easy to share with friends who are new to this." : "Stronger than I expected for the size. Val suggested starting small and that was the right call." },
   ];
 }
 
@@ -358,7 +358,7 @@ export function ProductDetail({ id }: { id: string }) {
             onClick={() => setChatOpen(true)}
             className="group mt-8 flex w-full items-center gap-4 border-t border-[var(--color-hairline)] pt-6 text-left"
           >
-            <NoraAvatar size={36} />
+            <ValAvatar size={36} />
             <span className="flex-1">
               <span className="display block text-[20px]">Questions about this?</span>
               <span className="block text-[13px] text-[var(--color-muted)]">Ask {PERSONA.name}, she knows the shelf.</span>

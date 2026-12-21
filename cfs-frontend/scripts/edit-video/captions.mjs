@@ -39,7 +39,7 @@ const b = await chromium.launch({ channel: "chrome" });
 const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
 for (const c of CAPS) {
   let html;
-  if (c.card === "title") html = `<div class="card"><div class="mono">C</div><div class="h1" style="margin-top:44px">Meet Nora</div><div class="h2">The members-only cannabis concierge for The Club</div><div class="foot">Product walkthrough · demo build</div></div>`;
+  if (c.card === "title") html = `<div class="card"><div class="mono">C</div><div class="h1" style="margin-top:44px">Meet Val</div><div class="h2">The members-only cannabis concierge for The Club</div><div class="foot">Product walkthrough · demo build</div></div>`;
   else if (c.card === "end") html = `<div class="card"><div class="big">${face}</div><div class="h1" style="font-size:92px">Tell us what you want.</div><div class="h1" style="font-size:92px;color:#8d6b3d;margin-top:12px">We bring it to your door.</div><div class="foot">The Club · Demo only · 21+ or 18+ with a valid Arizona medical marijuana card</div></div>`;
   else if (c.card === "bg") html = `<div class="card"></div>`;
   else html = `<div class="b" style="max-width:${c.w ?? 760}px">${c.who === "me" ? `<div class="me">D</div>` : `<div class="av">${face}</div>`}<div>${c.k ? `<div class="k">${c.k}</div>` : ""}${c.t ? `<div class="t">${c.t}</div>` : ""}${c.q ? `<div class="q">${c.q}</div>` : ""}${c.s ? `<div class="s">${c.s}</div>` : ""}</div></div>`;

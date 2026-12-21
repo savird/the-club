@@ -1,11 +1,11 @@
-// Each member's shared cart lives on the agent (?member=<id>), so a text to Nora shows up here in real time.
+// Each member's shared cart lives on the agent (?member=<id>), so a text to Val shows up here in real time.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { agentFetch } from "@/lib/agent/upstream";
 
 
-/** The address people reach the site at (e.g. the demo tunnel), so links Nora texts open on a phone. */
+/** The address people reach the site at (e.g. the demo tunnel), so links Val texts open on a phone. */
 function origin(req: Request) {
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
   const proto = req.headers.get("x-forwarded-proto") ?? "http";

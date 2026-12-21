@@ -18,7 +18,7 @@ type ShopState = {
   dismissNotice: (key: string) => void;
 };
 
-/** A change to the member's cart made somewhere else: by texting Nora (only real texts, source "sms")
+/** A change to the member's cart made somewhere else: by texting Val (only real texts, source "sms")
  *  or by the Club team in the admin (source "admin"). */
 export type TextNotice = { via: "sms" | "admin" } & (
   | { key: string; kind: "add" | "remove" | "set"; id: string; qty: number }
@@ -27,7 +27,7 @@ export type TextNotice = { via: "sms" | "admin" } & (
 
 const Ctx = createContext<ShopState | null>(null);
 
-// Shoppers arrive with an empty cart; it fills as they browse or ask Nora.
+// Shoppers arrive with an empty cart; it fills as they browse or ask Val.
 const START: Line[] = [];
 const KEY = "club-cart";
 const POLL_MS = 1200;
@@ -53,10 +53,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [notices, setNotices] = useState<TextNotice[]>([]);
   const dismissNotice = useCallback((key: string) => setNotices((ns) => ns.filter((n) => n.key !== key)), []);
 
-  // Wake Nora's agent as soon as the shop opens. A free host puts it to sleep when idle, and waking
+  // Wake Val's agent as soon as the shop opens. A free host puts it to sleep when idle, and waking
   // takes a moment, so it's ready by the time someone opens the chat.
   useEffect(() => {
-    fetch("/api/nora/sms/info", { cache: "no-store" }).catch(() => {});
+    fetch("/api/val/sms/info", { cache: "no-store" }).catch(() => {});
   }, []);
 
   // per-tab convenience only: the cart survives moving between grid and product pages
@@ -73,8 +73,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, [lines]);
 
   /*
-   * Members share one cart with Nora's text thread. The site sends its own changes to the agent
-   * and polls for changes made by real texts to Nora, which show up in the cart.
+   * Members share one cart with Val's text thread. The site sends its own changes to the agent
+   * and polls for changes made by real texts to Val, which show up in the cart.
    * Guests keep a cart in this tab only.
    */
   const linesRef = useRef(lines);
@@ -106,13 +106,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     let timer: number | undefined;
 
     const push = async (ls: Line[]) => {
-      const r = await fetch(`/api/nora/cart?${who}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: plain(ls) }) });
+      const r = await fetch(`/api/val/cart?${who}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: plain(ls) }) });
       if (r.ok) version.current = Math.max(version.current, (await r.json()).v);
     };
 
     const poll = async () => {
       try {
-        const r = await fetch(`/api/nora/cart?since=${version.current}&${who}`, { cache: "no-store" });
+        const r = await fetch(`/api/val/cart?since=${version.current}&${who}`, { cache: "no-store" });
         if (r.ok) {
           const d: { v: number; lines: Line[]; events: CartEvent[] } = await r.json();
           if (d.v < version.current) version.current = 0; // the agent restarted
@@ -140,7 +140,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
     (async () => {
       try {
-        const r = await fetch(`/api/nora/cart?since=0&${who}`, { cache: "no-store" });
+        const r = await fetch(`/api/val/cart?since=0&${who}`, { cache: "no-store" });
         if (!r.ok) throw new Error();
         const d: { v: number; lines: Line[] } = await r.json();
         version.current = d.v;
@@ -169,7 +169,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     if (remote.current && same(remote.current, lines)) return;
     remote.current = null;
     const t = window.setTimeout(() => {
-      fetch(`/api/nora/cart?${who}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: plain(lines) }) })
+      fetch(`/api/val/cart?${who}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: plain(lines) }) })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => d && (version.current = Math.max(version.current, d.v)))
         .catch(() => {});

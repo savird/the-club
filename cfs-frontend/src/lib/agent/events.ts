@@ -1,7 +1,7 @@
 // Wire protocol from the Python agent (agent/main.py) to the chat window: one JSON object per line.
 export type Pick = { id: string; reason: string };
 
-export type NoraEvent =
+export type ValEvent =
   | { t: "turn" } // a new model step begins; following text starts a new paragraph
   | { t: "text"; d: string }
   | { t: "products"; picks: Pick[] }

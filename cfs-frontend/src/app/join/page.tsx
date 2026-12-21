@@ -5,7 +5,7 @@ import Link from "next/link";
 import { JoinArrival } from "@/components/JoinTransition";
 import { PERSONA } from "@/lib/data";
 import { useSession, useMember } from "@/lib/session";
-import { NoraAvatar, Wordmark } from "@/components/brand";
+import { ValAvatar, Wordmark } from "@/components/brand";
 import { MembershipFlow } from "@/components/membership/MembershipFlow";
 
 export default function Join() {
@@ -52,7 +52,7 @@ export default function Join() {
             />
           ) : (
             <div className="max-w-[560px] animate-[fade-up_300ms_var(--ease-out)_both] pt-4">
-              <NoraAvatar size={88} status />
+              <ValAvatar size={88} status />
               <h1 className="display mt-8 text-[48px] sm:text-[60px]">Welcome to the Club, {me.first}.</h1>
               <div className="mt-6 max-w-[52ch] space-y-4 text-[17px] leading-relaxed text-[var(--color-ivory)]/90">
                 <p>

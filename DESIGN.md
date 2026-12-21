@@ -159,7 +159,7 @@ components:
 
 **Creative North Star: "The Members' Desk in Daylight"**
 
-The Club is a private members' desk in warm daylight: a cream and white room, dark umber type, and a little brass where a hand would touch. It is quiet, editorial and discreet. The shop is the store: a filterable grid of product cards (member price, retail struck, rating, add to cart) and a full product page per item with gallery, specs, a sticky buy box, related products and member reviews. Nora, the concierge, is a side door, not the stage: a floating launcher bottom-right opens a chat window over the shop without replacing it. Density is low on public pages (96–128px between sections, generous measure) and calm but working on member surfaces.
+The Club is a private members' desk in warm daylight: a cream and white room, dark umber type, and a little brass where a hand would touch. It is quiet, editorial and discreet. The shop is the store: a filterable grid of product cards (member price, retail struck, rating, add to cart) and a full product page per item with gallery, specs, a sticky buy box, related products and member reviews. Val, the concierge, is a side door, not the stage: a floating launcher bottom-right opens a chat window over the shop without replacing it. Density is low on public pages (96–128px between sections, generous measure) and calm but working on member surfaces.
 
 Hierarchy comes from type, hairlines and slight tonal steps, not from boxes or shadows. Manrope carries every headline and every price numeral, so money reads in the same voice as the brand. Inter does all the interface work. Brass is rare and always means one of three things: the primary action, a selected state, or the member price. There is no photography: where an image would sit, soft moving light does the work (a WebGL molten flow on the landing page, a drifting CSS aurora elsewhere); products are drawn vessels, never photographs of cannabis.
 
@@ -194,7 +194,7 @@ A cream, white and warm-beige palette with dark umber type and one metal accent,
 - **Deep Beige** (#ebe1cf, token `light`) with **Ink** (#2b261f): the full-bleed benefits band on the home page, a deeper beige among cream sections. Ink text there steps down by opacity (70% body, 60–65% meta, 10–20% rules).
 
 ### Semantic
-- **Sage** (#6f8a68): the "available now" status dot on Nora's avatar.
+- **Sage** (#6f8a68): the "available now" status dot on Val's avatar.
 - **Clay** (#b4593f): invalid field border. The only error color.
 
 ### Named Rules
@@ -213,9 +213,9 @@ A cream, white and warm-beige palette with dark umber type and one metal accent,
 - **Headline** (500, 44px / 52px at sm and up): page titles on join, checkout, orders, account and subscriptions. The join welcome step goes to 48/60px.
 - **Section** (500, 38px / 48px): home section headings.
 - **Pull line** (600 upright, 44–88px): one line over the aurora or the landing motion ("Membership is by request" on the join panel, the landing interlude). Manrope has no italic; never synthesize one.
-- **Title** (500, 24–30px, line-height 1.1–1.15): card headings, panel titles ("Your cart", "Summary"), plan names, step titles, Nora's name (24px), drawer product name (36px).
+- **Title** (500, 24–30px, line-height 1.1–1.15): card headings, panel titles ("Your cart", "Summary"), plan names, step titles, Val's name (24px), drawer product name (36px).
 - **Body** (400, 16px / 1.5): default reading text, measure 34–52ch.
-- **Chat body** (400, 15px, relaxed 1.625): Nora's and the member's messages, max 60ch.
+- **Chat body** (400, 15px, relaxed 1.625): Val's and the member's messages, max 60ch.
 - **Label** (500, 14px): field labels, nav links, button text (15px standard, 16px large, 14px small).
 - **Meta** (400, 12–13px, Muted or Faint): brand line, strain/potency/size line, timestamps, legal footers.
 
@@ -282,7 +282,7 @@ Quiet, firm, and few: one primary and one secondary per section.
 24px tall, 6px corners, 1px Hairline Strong, 12px medium Muted text (primary text for effect tags in the drawer). Used only for real attributes or status, never decoration.
 
 ### Cards / Containers
-- **Recommendation card (in the chat):** Canvas inside the chat column, 14px corners, 1px Hairline, 12px padding; product art 88–104px square at 10px; brand meta, 16px medium name, spec line, Nora's one-line reason, then the ledger and a small outline Add button. Hover strengthens the border and scales the art to 1.03 over 300ms. In-cart state replaces Add with a brass check and "In cart".
+- **Recommendation card (in the chat):** Canvas inside the chat column, 14px corners, 1px Hairline, 12px padding; product art 88–104px square at 10px; brand meta, 16px medium name, spec line, Val's one-line reason, then the ledger and a small outline Add button. Hover strengthens the border and scales the art to 1.03 over 300ms. In-cart state replaces Add with a brass check and "In cart".
 - **Bundle card:** as above with a 40% brass border and two stacked thumbnails; the ledger shows the bundle tier.
 - **Panels:** Raised, 16px corners, 1px Hairline, 24–28px padding (checkout summary); featured plan card swaps to a 55% brass border on Raised.
 - **Radio cards (join):** 14px corners, Hairline Strong; hover 40% umber border; checked brass border with an 8% brass wash.
@@ -298,10 +298,10 @@ Quiet, firm, and few: one primary and one secondary per section.
 Low weight. Wordmark (Monogram + "The Club" in 22px Manrope) on the left. Public: text-button Sign in and a small brass Request membership on the right; over the landing motion the header is transparent. Member: 14px Muted links that go to primary text on hover, an initials disc for the account. Global focus is a 2px brass outline at 3px offset with 6px corners.
 
 ### Chat
-Member messages right-aligned in Raised Two bubbles (max 78%); Nora's messages unbubbled at the left with a 30px avatar, primary text at 92%. The streaming caret is a 2px brass bar blinking in 1s steps. Nora's avatar is a small calm CSS aurora with a Manrope initial and a 60% brass ring; the header version carries the sage status dot.
+Member messages right-aligned in Raised Two bubbles (max 78%); Val's messages unbubbled at the left with a 30px avatar, primary text at 92%. The streaming caret is a 2px brass bar blinking in 1s steps. Val's avatar is a small calm CSS aurora with a Manrope initial and a 60% brass ring; the header version carries the sage status dot.
 
 ### Cart line and stepper
-Cart rows are 56px thumbnail + details in a 10px-cornered row: 14px medium name, meta line, a 32px stepper (8px corners, Hairline Strong, Muted minus/plus going to primary text on hover, minus disabled at 1) and the line ledger right-aligned. The summary lists retail (struck), member savings in brass with a minus sign, delivery Free, then a hairline and the subtotal as a 26px Manrope numeral. Empty state: a faint bag icon and a one-line nudge to ask Nora.
+Cart rows are 56px thumbnail + details in a 10px-cornered row: 14px medium name, meta line, a 32px stepper (8px corners, Hairline Strong, Muted minus/plus going to primary text on hover, minus disabled at 1) and the line ledger right-aligned. The summary lists retail (struck), member savings in brass with a minus sign, delivery Free, then a hairline and the subtotal as a 26px Manrope numeral. Empty state: a faint bag icon and a one-line nudge to ask Val.
 
 ### Member Ledger (signature)
 The price block is one component everywhere a price appears (recommendation and bundle cards, cart lines, checkout lines, the drawer, subscriptions, the phone SMS, the home example):
@@ -325,7 +325,7 @@ Ease-out (`cubic-bezier(0.16, 1, 0.3, 1)`) for all entry. State changes 160ms; b
 ### Imagery
 No photography anywhere. Where an image would sit, generated moving light carries it.
 - **Landing:** a fixed MoltenMetal WebGL layer (`cfs-frontend/src/components/LandingMotion.tsx`, landing page only) in light mode, flowing through beige #efe4d2, sand #d9bf95, #b8925a and Club Brass #8d6b3d with cream #fffaf0 cores, under a cream centre vignette (Canvas at 72% fading out) that keeps the headline calm. As the visitor scrolls, the hero copy lifts and fades, the flow turns, drifts and dims, and a Canvas veil rises. Blocks below the fold fade up once on entry. Without a GPU (software WebGL renderer detected) or with reduced motion, the flow renders once and holds still.
-- **Aurora:** the join panel and Nora's avatar use a CSS aurora (`cfs-frontend/src/components/Aurora.tsx`, `.aurora` rules in globals.css): a #fbf7f0 to #e8dbc4 gradient ground with four soft radial lights (sand, peach, cream, brass) drifting on 16–27s alternating loops; a calm variant slows them to 34s.
+- **Aurora:** the join panel and Val's avatar use a CSS aurora (`cfs-frontend/src/components/Aurora.tsx`, `.aurora` rules in globals.css): a #fbf7f0 to #e8dbc4 gradient ground with four soft radial lights (sand, peach, cream, brass) drifting on 16–27s alternating loops; a calm variant slows them to 34s.
 - **Product art** is authored SVG (above); the order tracking map is drawn light in the same palette.
 Decorative layers take empty alt text or aria-hidden.
 
@@ -345,7 +345,7 @@ Decorative layers take empty alt text or aria-hidden.
 
 ### Don't:
 - **Don't** build a storefront grid of product tiles; products appear as recommendations inside the conversation, in the cart and in the drawer.
-- **Don't** style the concierge like a SaaS support widget (floating launcher bubble, bot avatars, boxed agent messages); Nora speaks unbubbled beside her avatar.
+- **Don't** style the concierge like a SaaS support widget (floating launcher bubble, bot avatars, boxed agent messages); Val speaks unbubbled beside her avatar.
 - **Don't** use photographs of cannabis, leaf clip art, smoke, cartoons or people using cannabis.
 - **Don't** put shadows on cards, panels or buttons at rest.
 - **Don't** use photography or stock images anywhere; imagery is generated moving light.

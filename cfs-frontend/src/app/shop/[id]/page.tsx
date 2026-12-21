@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   await loadData();
   const p = findProduct((await params).id);
   if (!p) return { title: "Not found · The Club" };
-  // Link previews (iMessage, Slack): when Nora texts this page, the phone shows the photo and price.
+  // Link previews (iMessage, Slack): when Val texts this page, the phone shows the photo and price.
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3100";
   const proto = (h.get("x-forwarded-proto") ?? "http").split(",")[0];

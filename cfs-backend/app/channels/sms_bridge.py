@@ -1,12 +1,12 @@
-"""Live texting bridge: people text Nora, and she answers as herself.
+"""Live texting bridge: people text Val, and she answers as herself.
 
 Two ways to carry the texts (NORA_SMS_PROVIDER):
   imessage (default)  Messages on this Mac; it reads chat.db and sends with AppleScript.
   twilio              Twilio SMS (twilio_sms.py); incoming texts arrive on a webhook.
   sendblue            iMessage through Sendblue (sendblue_sms.py); incoming messages arrive on a webhook.
 
-Run on the Mac that plays Nora (Messages signed in, Full Disk Access for the terminal):
-    npm run nora-sms
+Run on the Mac that plays Val (Messages signed in, Full Disk Access for the terminal):
+    npm run val-sms
 
 Who can text: each demo member's mobile (members.json), numbers in NORA_SMS_ALLOW, and any number
 a member registers when they join on the website. A text from a member's mobile shops as that
@@ -36,7 +36,7 @@ from app.channels import sendblue_sms
 from app.channels import twilio_sms
 from app.channels.imessage import CHAT_DB, SEND, _decode_body, _query
 
-log = logging.getLogger("nora.sms")
+log = logging.getLogger("val.sms")
 
 ALLOW = [n.strip() for n in os.getenv("NORA_SMS_ALLOW", "").split(",") if n.strip()]
 _p = os.getenv("NORA_SMS_PROVIDER", "").strip().lower()
@@ -46,10 +46,10 @@ PROVIDER = _p if _p in ("twilio", "sendblue") else "imessage"
 # "already answered" markers live in the shared store, so every instance sees the same threads.
 HOSTED = os.getenv("VERCEL") == "1" and _p == "sendblue"
 WEBHOOK = {"twilio": twilio_sms, "sendblue": sendblue_sms}.get(PROVIDER)  # providers that deliver by webhook
-# Shown on the site: "Text Nora at ...". With Twilio or Sendblue it's that service's number.
+# Shown on the site: "Text Val at ...". With Twilio or Sendblue it's that service's number.
 NORA_NUMBER = (WEBHOOK.FROM if WEBHOOK else "") or os.getenv("NORA_SMS_NUMBER", "").strip()
 DRY_RUN = os.getenv("NORA_SMS_DRY_RUN", "") == "1"
-# Testing guard: when set (comma-separated numbers), Nora texts these numbers and nobody else.
+# Testing guard: when set (comma-separated numbers), Val texts these numbers and nobody else.
 # Every outgoing text and typing bubble checks it, whatever triggered the text.
 SEND_ONLY = {re.sub(r"\D", "", n)[-10:] for n in os.getenv("NORA_SMS_SEND_ONLY", "").split(",") if re.sub(r"\D", "", n)}
 
@@ -142,7 +142,7 @@ def _allowed(handle: str) -> bool:
 
 
 def register(phone: str) -> dict:
-    """A member gave this number when joining: let it text Nora as them."""
+    """A member gave this number when joining: let it text Val as them."""
     d = _digits(phone)
     if len(d) != 10:
         raise ValueError("Enter a 10-digit US mobile number.")
@@ -153,7 +153,7 @@ def register(phone: str) -> dict:
         reg.append(f"+1{d}")
         if HOSTED:
             kv.put(REG_KEY, reg, 60 * 60 * 24 * 90)
-        log.warning("registered %s to text Nora", f"+1{d}")
+        log.warning("registered %s to text Val", f"+1{d}")
     return status()
 
 
@@ -317,11 +317,11 @@ async def _reply(handle: str, text: str) -> None:
 
     mid = _member_of(handle)
     thread = _load_thread(handle)
-    sent_first = thread.pop("sent_first", None)  # a text Nora sent first (weekly picks), so "1" or "2" makes sense
+    sent_first = thread.pop("sent_first", None)  # a text Val sent first (weekly picks), so "1" or "2" makes sense
     if sent_first:
         text = f"(Earlier you texted them first: {sent_first}) {text}"
     if _link_base():
-        # Links aren't typed by Nora: show_products sends one tappable link (with photo) per pick.
+        # Links aren't typed by Val: show_products sends one tappable link (with photo) per pick.
         text = (
             "(Product links work by text: every show_products pick is followed by its own link with a photo. "
             "If they ask for links, call show_products with the items they mean; don't type URLs yourself.) " + text
@@ -331,7 +331,7 @@ async def _reply(handle: str, text: str) -> None:
         message=text[:2000], channel="phone", cart=cart_store.lines(mid), account="member", member_id=mid,
     )
     buf: list[str] = []
-    picks: list[dict] = []  # sent right after Nora's next line, so the list follows her intro
+    picks: list[dict] = []  # sent right after Val's next line, so the list follows her intro
     order_plan: dict | None = None
 
     async def flush(final: bool = False) -> None:
@@ -432,7 +432,7 @@ async def _loop() -> None:
             while _inbox and not _inbox.empty():
                 handle, msg = _inbox.get_nowait()
                 batch.setdefault(handle, []).append(msg)
-            # Several texts that arrive while Nora is thinking get one answer, not one each.
+            # Several texts that arrive while Val is thinking get one answer, not one each.
             for handle, texts in batch.items():
                 log.info("from %s: %s", handle, " / ".join(texts))
                 try:
@@ -511,7 +511,7 @@ def reset() -> dict:
 
 
 def _order_text(o: dict, status: str, first: str) -> str | None:
-    """What Nora texts when the Club team moves a delivery along. None: nothing to say for this step."""
+    """What Val texts when the Club team moves a delivery along. None: nothing to say for this step."""
     oid, d = o["id"], o.get("driver") or {}
     where = (o.get("address_label") or "your address").lower()
     link = f" Track it here: {_link_base()}/orders/{oid}" if _link_base() else ""
@@ -543,7 +543,7 @@ async def notify_order(o: dict, status: str) -> dict:
     except Exception as ex:
         log.warning("couldn't text %s about %s: %s", handle, o["id"], ex)
         return {"sent": False, "reason": str(ex)[:200], "to": m["phone"]}
-    # so a reply like "where is it?" makes sense to Nora
+    # so a reply like "where is it?" makes sense to Val
     thread = _load_thread(handle)
     thread["sent_first"] = f'a delivery update for order {o["id"]}: "{text}"'
     _save_thread(handle, thread)
@@ -599,7 +599,7 @@ async def admin_checkout(mid: str, day: str, window: str, address: str, notify: 
 
 
 async def send_weekly() -> dict:
-    """Nora texts this week's picks to every registered number (the Friday routine, on demand)."""
+    """Val texts this week's picks to every registered number (the Friday routine, on demand)."""
     if not state["active"]:
         raise RuntimeError("Texting isn't on.")
     handles = _registered() or ALLOW
@@ -620,7 +620,7 @@ async def send_weekly() -> dict:
 
 async def handle_incoming(turn: TurnFn, handle: str, text: str, message_id: str = "") -> bool:
     """Hosted: answer one incoming text in this request. Each text is answered once (webhook and
-    catch-up both mark it), and texts that arrive while Nora is answering the same person are
+    catch-up both mark it), and texts that arrive while Val is answering the same person are
     queued and answered together by whoever holds that person's lock."""
     global _turn
     _turn = turn
@@ -674,7 +674,7 @@ async def catch_up(turn: TurnFn, max_age_s: int = 30 * 60) -> int:
 
 
 def receive_webhook(provider: str, handle: str, text: str, message_id: str = "") -> bool:
-    """A text that arrived on the Twilio or Sendblue webhook. Only allowed numbers reach Nora."""
+    """A text that arrived on the Twilio or Sendblue webhook. Only allowed numbers reach Val."""
     if PROVIDER != provider or not state["active"] or not _inbox or not text.strip():
         return False
     if message_id:
@@ -693,7 +693,7 @@ def inject(handle: str, text: str) -> None:
     if not DRY_RUN:
         raise RuntimeError("inject works only with NORA_SMS_DRY_RUN=1")
     if not _allowed(handle):
-        raise RuntimeError(f"{handle} is not allowed to text Nora (not in NORA_SMS_ALLOW or registered)")
+        raise RuntimeError(f"{handle} is not allowed to text Val (not in NORA_SMS_ALLOW or registered)")
     if not state["active"]:
         raise RuntimeError("The bridge isn't running.")
     _inbox.put_nowait((handle, text))

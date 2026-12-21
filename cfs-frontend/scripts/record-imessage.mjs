@@ -1,4 +1,4 @@
-// Records the simulated iMessage thread (src/app/demo/imessage) with the real Nora answering.
+// Records the simulated iMessage thread (src/app/demo/imessage) with the real Val answering.
 // Usage: node scripts/record-imessage.mjs <out-dir>   (needs npm run dev on :3100 and npm run agent)
 import { chromium } from "playwright";
 import fs from "fs";

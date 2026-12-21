@@ -54,7 +54,7 @@ class OrderNotify(BaseModel):
 
 @router.post("/orders/{oid}/notify")
 async def orders_notify(oid: str, req: OrderNotify):
-    """The admin moved a delivery along: Nora texts the member about it."""
+    """The admin moved a delivery along: Val texts the member about it."""
     o = orders.get(oid)
     if not o:
         return JSONResponse({"message": "No such order."}, status_code=404)

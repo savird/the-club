@@ -1,4 +1,4 @@
-"""Nora's texting through Twilio (NORA_SMS_PROVIDER=twilio) instead of iMessage on this Mac.
+"""Val's texting through Twilio (NORA_SMS_PROVIDER=twilio) instead of iMessage on this Mac.
 
 Out: each bubble is one Twilio message from TWILIO_FROM_NUMBER.
 In:  Twilio posts each incoming text to the shop's public address, /api/nora/sms/twilio, which
@@ -6,7 +6,7 @@ In:  Twilio posts each incoming text to the shop's public address, /api/nora/sms
 The webhook is pointed at the shop automatically once the public address is known, when
 TWILIO_FROM_NUMBER is a number this account owns (a trial "try it" sender cannot receive).
 
-Trial accounts can't text for Nora: they may only send Twilio's predefined templates (error 572006),
+Trial accounts can't text for Val: they may only send Twilio's predefined templates (error 572006),
 so this needs an upgraded account (and US A2P 10DLC or toll-free verification to reach any number).
 """
 import base64
@@ -21,7 +21,7 @@ import urllib.request
 
 from app.core import config  # noqa: F401  (loads .env files)
 
-log = logging.getLogger("nora.twilio")
+log = logging.getLogger("val.twilio")
 
 SID = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
 TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
@@ -84,13 +84,13 @@ def point_webhook(public_url: str) -> None:
         found = _call("/IncomingPhoneNumbers.json", {"PhoneNumber": FROM}).get("incoming_phone_numbers", [])
         if not found:
             inbound.update(webhook=None, note=(
-                f"{FROM} isn't a number this Twilio account owns, so replies can't reach Nora. "
+                f"{FROM} isn't a number this Twilio account owns, so replies can't reach Val. "
                 "Get a number in the Twilio console and set TWILIO_FROM_NUMBER to it."
             ))
             log.warning(inbound["note"])
             return
         _call(f"/IncomingPhoneNumbers/{found[0]['sid']}.json", {"SmsUrl": url, "SmsMethod": "POST"}, "POST")
-        inbound.update(webhook=url, note="incoming texts reach Nora")
+        inbound.update(webhook=url, note="incoming texts reach Val")
         log.warning("Twilio sends texts to %s on to %s", FROM, url)
     except Exception as e:
         inbound.update(webhook=None, note=f"couldn't set the webhook: {e}")

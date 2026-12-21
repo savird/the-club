@@ -1,4 +1,4 @@
-"""One turn of Nora's conversation: the streaming tool-use loop on Claude, as NDJSON events.
+"""One turn of Val's conversation: the streaming tool-use loop on Claude, as NDJSON events.
 
 Used by the web chat (POST /chat) and by the texting bridge (channels/sms_bridge.py).
 """
@@ -15,7 +15,7 @@ from app.agent.prompt import CHAT_OPENED, PHONE_PREFIX, REFUSAL_TEXT, SYSTEM_PRO
 from app.agent.tools import TOOLS, run_tool
 from app.core import config
 
-log = logging.getLogger("nora")
+log = logging.getLogger("val")
 
 client = anthropic.AsyncAnthropic(api_key=config.API_KEY) if config.API_KEY else None
 
@@ -34,7 +34,7 @@ class ChatRequest(BaseModel):
     channel: Literal["chat", "voice", "phone"] = "chat"
     cart: list[CartLine] = Field(default_factory=list)
     # Who is shopping. Guests can browse, chat and fill a cart; only members check out, and only
-    # members can have Nora place an order for them.
+    # members can have Val place an order for them.
     account: Literal["guest", "member"] = "guest"
     # Which demo member is signed in (members.json); ignored for guests.
     member_id: str | None = Field(default=None, max_length=40)
@@ -117,7 +117,7 @@ async def run_turn(req: ChatRequest, request: Request) -> AsyncIterator[str]:
             # All results for one assistant turn go back in a single user message.
             produced.append({"role": "user", "content": results})
 
-            # Setting the reply chips is the last act of a turn: once Nora has spoken, stop here
+            # Setting the reply chips is the last act of a turn: once Val has spoken, stop here
             # (the tool results stay in the transcript, so the next turn continues cleanly).
             spoke = any(
                 b.get("type") == "text" and b.get("text", "").strip()

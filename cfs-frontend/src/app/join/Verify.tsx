@@ -128,7 +128,7 @@ export async function verifyDocument(kind: "id" | "medical", photo: string, name
     const image = await toDataUrl(photo);
     // the barcode needs more detail than the printed front
     const back = backPhoto ? await toDataUrl(backPhoto, 2400) : "";
-    const r = await fetch("/api/nora/verify", {
+    const r = await fetch("/api/val/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kind, image, back, name, dob }),

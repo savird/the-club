@@ -1,5 +1,5 @@
-// One sentence of Nora's reply as MP3, streamed so the <audio> element starts on the first bytes.
-// Nora's voice is Deepgram's Flux "Sienna" (v2), and only that: no other voice fills in. If
+// One sentence of Val's reply as MP3, streamed so the <audio> element starts on the first bytes.
+// Val's voice is Deepgram's Flux "Sienna" (v2), and only that: no other voice fills in. If
 // Deepgram fails twice the sentence is skipped (its words still show in the chat).
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -136,7 +136,7 @@ export async function GET(req: Request) {
   const loud = params.get("loud") === "1";
   if (!text) return new Response(null, { status: 204 });
   const key = process.env.DEEPGRAM_API_KEY;
-  if (!key) return Response.json({ message: "Nora's voice isn't set up (DEEPGRAM_API_KEY)." }, { status: 503 });
+  if (!key) return Response.json({ message: "Val's voice isn't set up (DEEPGRAM_API_KEY)." }, { status: 503 });
 
   const first = await speak(text, key, req.signal, loud);
   let res = first.res;
@@ -144,7 +144,7 @@ export async function GET(req: Request) {
     await new Promise((r) => setTimeout(r, 300));
     ({ res } = await speak(text, key, req.signal, loud));
   }
-  if (!res) return Response.json({ message: "Nora's voice is unavailable right now." }, { status: 502 });
+  if (!res) return Response.json({ message: "Val's voice is unavailable right now." }, { status: 502 });
   if (loud) return new Response(res.body!.pipeThrough(louder()), { headers: { "Content-Type": "audio/wav", "Cache-Control": "no-store" } });
   return new Response(res.body, { headers: audioHeaders });
 }

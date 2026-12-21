@@ -29,7 +29,7 @@ const STEP_TEXT: Partial<Record<OrderStatus, string>> = {
 export function Deliveries() {
   const { data } = useAdmin();
   const [showOld, setShowOld] = useState(false);
-  const [notify, setNotify] = useState(true); // Nora texts the member at each step
+  const [notify, setNotify] = useState(true); // Val texts the member at each step
   if (!data) return null;
   // the board: everything still moving, plus today's deliveries; older ones on request
   const board = data.orders.filter((o) => o.status !== "canceled" && (o.status !== "delivered" || showOld || isToday(o.updated)));
@@ -39,7 +39,7 @@ export function Deliveries() {
     <>
       <PageHeader
         title="Deliveries"
-        sub="Orders from the website and by text. Move them along and the member’s tracking page follows within seconds. Nora texts the member when it’s packed, out for delivery, delivered or canceled."
+        sub="Orders from the website and by text. Move them along and the member’s tracking page follows within seconds. Val texts the member when it’s packed, out for delivery, delivered or canceled."
       >
         <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[var(--color-muted)]">
           <input type="checkbox" className="accent-[var(--color-ink)]" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
@@ -53,7 +53,7 @@ export function Deliveries() {
 
       {data.orders.length === 0 ? (
         <Empty>
-          No orders yet. When a member checks out on the website, or asks Nora by text to place an order, it lands here as
+          No orders yet. When a member checks out on the website, or asks Val by text to place an order, it lands here as
           Confirmed.
         </Empty>
       ) : (
@@ -200,7 +200,7 @@ function OrderCard({ o, notify }: { o: Order; notify: boolean }) {
             aria-label={`Cancel ${o.id}`}
             title="Cancel order"
             disabled={busy}
-            onClick={() => confirm(`Cancel order ${o.id}? The member’s tracking page will say it was canceled${notify ? ", and Nora will text them" : ""}.`) && act({ status: "canceled" })}
+            onClick={() => confirm(`Cancel order ${o.id}? The member’s tracking page will say it was canceled${notify ? ", and Val will text them" : ""}.`) && act({ status: "canceled" })}
           >
             <X size={15} aria-hidden />
           </button>

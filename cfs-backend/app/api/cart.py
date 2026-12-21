@@ -24,6 +24,6 @@ def cart_get(request: Request, since: int = 0, member: str = ""):
 
 @router.put("/cart")
 def cart_put(req: CartPut, member: str = ""):
-    """The site's own changes (adds, quantity, Nora in the web chat)."""
+    """The site's own changes (adds, quantity, Val in the web chat)."""
     v = cart_store.replace(member, [l.model_dump() for l in req.lines], source="web")
     return {"v": v}

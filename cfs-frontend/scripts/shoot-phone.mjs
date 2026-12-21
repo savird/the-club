@@ -1,4 +1,4 @@
-// Live: switch on the simulated phone, let Nora text the cart, reply YES, land on tracking.
+// Live: switch on the simulated phone, let Val text the cart, reply YES, land on tracking.
 import { chromium } from "playwright";
 const OUT = ".impeccable/review/shop";
 const b = await chromium.launch({ channel: "chrome" });

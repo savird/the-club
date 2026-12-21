@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
-import { NoraAvatar } from "@/components/brand";
+import { ValAvatar } from "@/components/brand";
 import { money, PLANS, PRODUCTS } from "@/lib/data";
 import { loadData } from "@/lib/data-server";
 import { LandingBackground, RevealOnScroll } from "@/components/LandingMotion";
@@ -25,7 +25,7 @@ const BENEFITS = [
   { title: "Member pricing on every item", body: "Every product, every order, at the member price." },
   { title: "Free delivery", body: "No delivery fee on any order. Tip your driver if you like." },
   { title: "Subscribe & Save on your staples", body: "Put favorites on repeat, every 1 to 8 weeks, for up to 10% more off. Skip or cancel anytime." },
-  { title: "A concierge who knows your taste", body: "Nora remembers what you like and reorders in one message." },
+  { title: "A concierge who knows your taste", body: "Val remembers what you like and reorders in one message." },
 ];
 
 const ROMAN = ["I", "II", "III"];
@@ -134,7 +134,7 @@ export default async function Home() {
                   Something gentle for six friends on Saturday?
                 </p>
                 <div className="mt-6 flex gap-4">
-                  <NoraAvatar size={32} />
+                  <ValAvatar size={32} />
                   <div className="min-w-0 flex-1">
                     <p className="display text-[21px] leading-[1.35]">
                       Live rosin gummies are easy to pace. Start with one piece, then wait two hours.
@@ -151,7 +151,7 @@ export default async function Home() {
                     </div>
                   </div>
                 </div>
-                <figcaption className="sr-only">An example exchange with Nora, the concierge</figcaption>
+                <figcaption className="sr-only">An example exchange with Val, the concierge</figcaption>
               </figure>
             </div>
 
@@ -219,7 +219,7 @@ export default async function Home() {
               Ask the way you&rsquo;d ask a friend who knows.
             </p>
             <p data-reveal-child style={{ ["--i" as string]: 1 }} className="mx-auto mt-8 max-w-[44ch] text-[16px] text-[#FAF9F6]/80">
-              No menu to decode. Nora explains it plainly, then fills the cart.
+              No menu to decode. Val explains it plainly, then fills the cart.
             </p>
           </div>
         </section>

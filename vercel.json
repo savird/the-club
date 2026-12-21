@@ -30,7 +30,7 @@
   "schedules": {
     "sendblue-catch-up": {
       "schedule": "*/15 * * * *",
-      "path": "/api/nora/sms/poll",
+      "path": "/api/val/sms/poll",
       "requestMethod": "GET"
     }
   }

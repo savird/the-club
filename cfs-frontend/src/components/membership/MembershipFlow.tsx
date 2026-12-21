@@ -10,7 +10,7 @@ import { CaptureFrame, Checklist, FailCard, ResultCard, SampleId, useChecks, use
 
 /*
  * Joining the Club: account, ID, the state eligibility check
- * (AZDHS, simulated), bank, plan. The plan step registers the member's mobile so they can text Nora.
+ * (AZDHS, simulated), bank, plan. The plan step registers the member's mobile so they can text Val.
  * Used on its own at /join and inline at checkout, where it is the gate before the order.
  */
 
@@ -74,9 +74,9 @@ export function MembershipFlow({
   // state eligibility (AZDHS) runs by itself when the step opens
   const [stateRun, setStateRun] = useState(false);
   const stateCheck = useChecks(AZ_CHECKS, stateRun, 900);
-  // the mobile number Nora will recognize when they text her
+  // the mobile number Val will recognize when they text her
   const [mobile, setMobile] = useState("");
-  const [noraNumber, setNoraNumber] = useState("");
+  const [valNumber, setValNumber] = useState("");
   const [finishing, setFinishing] = useState(false);
 
   const at = step + offset; // index into ALL_STEPS
@@ -84,9 +84,9 @@ export function MembershipFlow({
     if (at === 2) setStateRun(true);
   }, [at]);
   useEffect(() => {
-    fetch("/api/nora/sms/info")
+    fetch("/api/val/sms/info")
       .then((r) => r.json())
-      .then((d) => d.nora_number && setNoraNumber(d.nora_number))
+      .then((d) => d.nora_number && setValNumber(d.nora_number))
       .catch(() => {});
   }, []);
   const canNext =
@@ -105,9 +105,9 @@ export function MembershipFlow({
       try {
         localStorage.setItem("club-phone", digits(mobile));
       } catch {}
-      // register the number so texts from it reach Nora as this member; never block joining on it
+      // register the number so texts from it reach Val as this member; never block joining on it
       await Promise.race([
-        fetch("/api/nora/sms/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: mobile }) }).catch(() => {}),
+        fetch("/api/val/sms/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: mobile }) }).catch(() => {}),
         new Promise((r) => setTimeout(r, 2500)),
       ]);
     }
@@ -265,9 +265,9 @@ export function MembershipFlow({
               <p className="mt-1 text-[14px] text-[var(--color-muted)]">
                 Save her number and text her to shop, reorder or check on a delivery. No login needed.
               </p>
-              {noraNumber && (
-                <a href={`sms:${noraNumber}`} className="num mt-4 inline-block text-[28px] leading-none tracking-tight hover:text-[var(--color-brass)]">
-                  +1 {pretty(noraNumber)}
+              {valNumber && (
+                <a href={`sms:${valNumber}`} className="num mt-4 inline-block text-[28px] leading-none tracking-tight hover:text-[var(--color-brass)]">
+                  +1 {pretty(valNumber)}
                 </a>
               )}
             </div>
