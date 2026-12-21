@@ -45,6 +45,8 @@ def orders_get(oid: str):
     out["address_line"] = o.get("address_line") or ""
     out["total"] = o.get("total") or 0
     out["tracking"] = (o.get("onfleet") or {}).get("tracking")  # Onfleet's live driver map, once connected
+    out["steps"] = o.get("steps") or {}
+    out["trip_report"] = o.get("trip_report")  # filed by the driver app when the delivery is done
     return out
 
 

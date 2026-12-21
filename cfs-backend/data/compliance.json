@@ -1,16 +1,16 @@
 {
-  "_note": "Delivery compliance settings for the trip report. DEMO values: the premises, license and fleet are fictional, and the rule text paraphrases the client's research summary. Have Arizona regulatory counsel confirm against the current ADHS rules before any real use.",
+  "_note": "Delivery compliance settings for the trip report. The licensee, license number, fleet and agents are FICTIONAL (not shown on the report). Rule citations were checked against the Cornell LII copy of A.A.C. Title 9 Ch. 18 (R9-18-312, R9-18-312.01 eff. 11/1/2024) on 2026-12-21; have Arizona regulatory counsel confirm against the official azsos.gov text before any real use.",
   "license_type": "Adult-use marijuana establishment",
   "rule_set": "A.A.C. Title 9, Ch. 18 (adult-use)",
   "premises": {
-    "name": "The Club, licensed premises (demo)",
-    "license": "AZ-ME-DEMO-0042",
+    "name": "The Club Dispensary",
+    "license": "ME-000187",
     "address": "2250 E Copper Way, Phoenix, AZ 85034",
     "inspection_contact": "Compliance desk, (602) 555-0100"
   },
   "max_vehicle_retail_value": 10000,
   "inspection_window_hours": 2,
-  "records_retention_note": "Kept with the dispensary's transportation records and available to ADHS on request.",
+  "records_retention_note": "Kept by the licensee for at least two years and available to ADHS on request (R9-18-312(G)).",
   "fleet": [
     {
       "unit": "V-01",
@@ -134,55 +134,63 @@
   },
   "references": [
     {
+      "cite": "A.A.C. R9-18-312(D)–(G)",
+      "subject": "Trip plan: agent in charge, plate, date and start time, products, stops and route; stop times; end time and changes; two-year retention"
+    },
+    {
+      "cite": "A.A.C. R9-18-312(E)(2), (E)(5)",
+      "subject": "Delivery vehicles: registered, unmarked, GPS tracking (90 days), interior video (30 days), locked compartment"
+    },
+    {
       "cite": "A.A.C. R9-18-312.01",
-      "subject": "Adult-use delivery to consumers: vehicle register, daily usage records, order copy attached to the trip plan, retail-value limit, inspection within two hours"
+      "subject": "Delivery to consumers: vehicle list and daily usage log, order record and copy attached to the trip plan, ID check and signature at hand-off, $10,000 retail limit, return of undelivered product"
     },
     {
-      "cite": "A.A.C. R9-18-312",
-      "subject": "Adult-use security requirements, including the trip plan in subsection (D)(1)"
+      "cite": "A.A.C. R9-18-309(A)",
+      "subject": "Sales: acceptable ID (A.R.S. § 4-241(K)) and the 1 oz / 5 g concentrate limit"
     },
     {
-      "cite": "A.A.C. R9-17-318",
-      "subject": "Medical marijuana security and transportation (not applied: this is an adult-use order)"
+      "cite": "A.A.C. R9-18-308(A)(8)(b)",
+      "subject": "Facility agent license kept in the agent's possession while transporting"
     },
     {
       "cite": "A.R.S. § 36-2854",
-      "subject": "Adult-use regulatory authority"
+      "subject": "Statutory authority, including delivery logs, inspections and vehicle requirements (D)"
     }
   ],
   "sections": {
-    "_note": "Margin notes on the trip report: the rule each section answers to and why it is there. Paraphrased from the client's research summary; counsel to confirm wording.",
+    "_note": "Margin notes on the open trip plan (before hand-off). Checked against the Cornell LII copy of the rules; counsel to confirm.",
     "trip_plan": {
       "cite": "A.A.C. R9-18-312(D)(1)",
-      "why": "The adult-use security rule refers to a trip plan for each transport. R9-18-312.01 ties consumer delivery to it. The plan records the delivery agent, departure, anticipated route and return, and is updated after the trip."
+      "why": "Completed before the trip: the agent in charge, the plate, the date and start time, the products, any stops with estimated arrival and departure, and the anticipated route. The end time and any changes are entered after the trip (F)."
     },
     "register": {
-      "cite": "A.A.C. R9-18-312.01(A)",
-      "why": "A dispensary delivering to consumers must keep a register of its delivery vehicles that identifies each one by make, model and license plate. The vehicle used for this trip is marked."
+      "cite": "A.A.C. R9-18-312.01(A)(1)",
+      "why": "The licensee keeps a list of its delivery vehicles by make, model and license plate. The vehicle used for this trip is marked."
     },
     "usage": {
-      "cite": "A.A.C. R9-18-312.01(A)",
-      "why": "Daily vehicle usage records are required: the date, the usage period and the retail value of regulated products carried on each trip. This trip is added to today's record for the vehicle."
+      "cite": "A.A.C. R9-18-312.01(A)(2)",
+      "why": "Daily vehicle usage log: the date, the time period of use and the retail price of the products carried on each trip."
     },
     "order": {
-      "cite": "A.A.C. R9-18-312.01, R9-18-312(D)(1)",
-      "why": "A copy of the consumer's order must be attached to the trip plan. Retail value is shown because the usage record and the vehicle limit are measured at retail, not at the price charged."
+      "cite": "A.A.C. R9-18-312.01(B)(3)–(4)",
+      "why": "The order record (date and time, consumer, items and their retail price, total retail price) is attached to the trip plan. The consumer signs it at hand-off (B)(6)(d)."
     },
     "limit": {
-      "cite": "A.A.C. R9-18-312.01",
-      "why": "The adult-use delivery rule limits the aggregate retail value of products in a vehicle for consumer delivery. The limit is checked when the trip is planned, and the trip is held if it would go over."
+      "cite": "A.A.C. R9-18-312.01(C)(3)",
+      "why": "No more than $10,000 in total retail value of products may be in the vehicle, and only products for actual orders (C)(4)."
     },
     "checks": {
-      "cite": "A.A.C. R9-18-312, R9-18-312.01(A)",
-      "why": "Vehicle tracking, surveillance and recording, and secured storage come from the security requirements. The vehicle must also be available for ADHS inspection within two hours of a request."
+      "cite": "A.A.C. R9-18-312(E), R9-18-312.01(A)(3)",
+      "why": "Vehicle tracking, interior video and locked storage come from the security rule. The vehicle must be available for ADHS inspection within two hours of a request."
     },
     "custody": {
-      "cite": "Internal control",
-      "why": "Not a separately cited requirement. Records who held the products at each hand-off, which supports the inspection accountability the transport rules are meant to provide."
+      "cite": "A.A.C. R9-18-312.01(B)(6)",
+      "why": "At hand-off the agent confirms the person is the consumer who ordered, verifies age and identity, and obtains the consumer's handwritten signature on the order."
     },
     "references": {
       "cite": "A.R.S. § 36-2854",
-      "why": "The statute that gives ADHS authority to make the adult-use rules above. Medical rules (R9-17-318) are listed for completeness and are not applied to this adult-use order."
+      "why": "The statute that gives ADHS authority over adult-use delivery, including delivery logs and vehicle requirements."
     }
   }
 }

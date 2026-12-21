@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from app.agent import shop
 from app.api.admin import drivers
 from app.channels import delivery, onfleet
-from app.core import config
+from app.core import config, trip_report
 from app.store import orders
 
 router = APIRouter(prefix="/driver")
@@ -82,6 +82,7 @@ def _view(o: dict) -> dict:
         "history": o.get("history") or [],
         "id_check": o.get("id_check"),
         "problem": o.get("problem"),
+        "trip_report": (o.get("trip_report") or {}).get("number"),
     }
 
 
@@ -136,6 +137,12 @@ PROBLEMS = {
     "no_answer": "No one answered",
     "refused": "Order refused",
 }
+
+
+def _file_trip(oid: str) -> dict | None:
+    """Every step is done: file the trip report (the transportation record) on the order."""
+    o = orders.get(oid)
+    return orders.set_trip(oid, trip_report.build(o)) if o else None
 
 
 @router.post("/{did}/orders/{oid}")
@@ -195,9 +202,11 @@ async def step(did: str, oid: str, req: Step):
             return JSONResponse({"message": "Check the ID first: valid, 21 or older, and the name matches."}, status_code=400)
         orders.mark(oid, "id_checked", {"id_check": {**c.model_dump(), "at": time.time(), "by": d["name"]}})
         o = await delivery.move(oid, status="delivered")
+        o = _file_trip(oid) or o
     elif req.action == "undeliverable":
         if not req.reason:
             return JSONResponse({"message": "Say what went wrong."}, status_code=400)
         orders.mark(oid, "returned", {"problem": {"reason": req.reason, "text": PROBLEMS[req.reason], "at": time.time(), "by": d["name"]}})
         o = await delivery.move(oid, status="canceled")
+        o = _file_trip(oid) or o
     return {"ok": True, "order": _view(o)} if o else JSONResponse({"message": "That order is gone."}, status_code=404)

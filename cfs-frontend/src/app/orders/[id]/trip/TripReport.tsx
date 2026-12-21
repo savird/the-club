@@ -10,6 +10,7 @@ import { Monogram } from "@/components/brand";
 import { SiteFooter } from "@/components/SiteChrome";
 import { ShopHeader } from "@/components/shop/ShopHeader";
 import { ThemeSync } from "@/components/shop/ThemeToggle";
+import { FiledReport } from "./FiledReport";
 
 type SectionKey = Exclude<keyof typeof COMPLIANCE.sections, "_note">;
 
@@ -115,7 +116,8 @@ export function TripReport({ id }: { id: string }) {
       setSaved(!!local || !!l);
       const t = buildTrip(local ?? (l ? snapshotFromLive(l) : fallbackOrder(id)), l);
       setTrip(t);
-      if (t.phase !== "closed" && t.phase !== "canceled") timer = window.setTimeout(tick, 5000);
+      // Polls until the driver app files the final report (it then never changes).
+      if (!l?.trip_report && t.phase !== "closed" && t.phase !== "canceled") timer = window.setTimeout(tick, 5000);
     };
     tick();
     return () => {
@@ -130,6 +132,32 @@ export function TripReport({ id }: { id: string }) {
         <ThemeSync />
         <ShopHeader />
         <main className="container-club py-24 text-[var(--color-muted)]">Preparing trip report…</main>
+      </div>
+    );
+  }
+
+  if (live?.trip_report) {
+    const rec = live.trip_report;
+    return (
+      <div className="min-h-dvh print:bg-white">
+        <ThemeSync />
+        <div className="print:hidden">
+          <ShopHeader />
+        </div>
+        <main className="container-club pt-10 pb-24 print:p-0">
+          <div className="mx-auto mb-6 flex max-w-[1000px] flex-wrap items-center justify-between gap-3 print:hidden">
+            <Link href={`/orders/${rec.order}`} className="btn-text text-[14px]">
+              Back to order {rec.order}
+            </Link>
+            <button className="btn btn-sm btn-outline" onClick={() => window.print()}>
+              Print or save PDF
+            </button>
+          </div>
+          <FiledReport rec={rec} />
+        </main>
+        <div className="print:hidden">
+          <SiteFooter />
+        </div>
       </div>
     );
   }
@@ -177,8 +205,8 @@ export function TripReport({ id }: { id: string }) {
         <article className="mx-auto max-w-[1060px] border border-[var(--color-hairline-strong)] bg-[var(--color-raised)] shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-12px_rgb(0_0_0/0.12)] print:max-w-none print:border-0 print:shadow-none">
           {/* Classification bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--color-ink)] px-6 py-2 text-[10.5px] font-semibold tracking-[0.14em] text-[var(--color-canvas)] uppercase sm:px-10 print:bg-black print:text-white">
-            <span>Regulatory record · Transportation</span>
-            <span>Demo · fictional data</span>
+            <span>Transportation record · Trip plan</span>
+            <span>Open · finalized at hand-off</span>
           </div>
 
           {/* Letterhead */}
@@ -528,10 +556,7 @@ export function TripReport({ id }: { id: string }) {
             <p className="text-[12px] leading-relaxed text-[var(--color-muted)]">
               {COMPLIANCE.records_retention_note} Inspection requests: {P.inspection_contact}.
             </p>
-            <p className="mt-2 text-[11.5px] leading-relaxed text-[var(--color-faint)]">
-              Demo only. The licensee, license number and fleet are fictional; {trip.live ? "this trip's driver and times come from the order, while earlier trips and card numbers" : "delivery agents and trips"} are randomly generated. Citations and margin notes
-              follow the client&rsquo;s research summary and must be confirmed against the current ADHS rules by Arizona regulatory counsel before use.
-            </p>
+
             <div className="tnum mt-5 flex flex-wrap justify-between gap-2 border-t border-[var(--color-hairline)] pt-3 text-[11px] text-[var(--color-faint)]">
               <span>{trip.tripId} · Rev. 1</span>
               <span>Generated {stamp(trip.generatedAt)}</span>

@@ -81,6 +81,50 @@ export type LiveOrder = {
   lines?: { id: string; qty: number }[];
   total?: number;
   history?: { status: string; at: number }[];
+  steps?: Record<string, number>;
+  /** Filed by the backend when the driver finishes the delivery (or returns it); final and unchanging. */
+  trip_report?: FiledTrip | null;
+};
+
+type Agent = { name: string; card: string; expires: string };
+/** The filed trip report (cfs-backend/app/core/trip_report.py). Times are Unix seconds. */
+export type FiledTrip = {
+  number: string;
+  order: string;
+  outcome: "delivered" | "returned";
+  filed_at: number;
+  retain_until: string; // YYYY-MM-DD
+  licensee: Compliance["premises"];
+  agent: Agent & { id?: string };
+  loader: Agent;
+  order_desk: Agent;
+  vehicle: Vehicle;
+  consumer: { name: string; address: string; label: string; dob: string; id: { type: string; number: string; state: string; masked: string } };
+  times: { placed: number | null; accepted: number; loaded: number; depart: number; arrive: number; handoff: number; end: number };
+  route: { miles: number; minutes: number; description: string };
+  stops: { n: number; address: string; label: string; window: string; est_arrive: number; est_depart: number; arrive: number; depart: number }[];
+  id_check: {
+    document: { type: string; masked: string };
+    valid_id: boolean;
+    name_match: boolean;
+    age_21: boolean;
+    dob: string;
+    age: number | null;
+    by: string;
+    at: number;
+  } | null;
+  signature: { name: string; at: number } | null;
+  problem: { reason: string; text: string; at: number; by: string } | null;
+  returned_items: string[];
+  items: { sku: string; name: string; brand: string; category: string; format: string; potency: string; qty: number; retail_each: number; retail_value: number; package: string }[];
+  retail_value: number;
+  weights: { flower_g: number; concentrate_g: number; thc_mg: number };
+  charged: number;
+  seal: string;
+  events: { at: number; event: string; by: string; where: string; scheduled?: boolean }[];
+  changes: string[];
+  checks: { label: string; detail: string; cite: string; status: "pass" | "fail" }[];
+  digest: string;
 };
 
 export async function fetchLiveOrder(id: string): Promise<LiveOrder | null> {
@@ -278,49 +322,49 @@ export function buildTrip(o: OrderSnapshot, live?: LiveOrder | null, nowMs = Dat
     {
       label: "Vehicle is on the vehicle register",
       detail: `${vehicle.unit} · ${vehicle.year} ${vehicle.make} ${vehicle.model} · plate ${vehicle.plate}`,
-      cite: "R9-18-312.01(A)",
+      cite: "R9-18-312.01(A)(1)",
       status: "pass",
     },
     {
       label: "Trip added to the daily vehicle usage record",
       detail: `Date, usage period and retail value recorded (${log.length} ${log.length === 1 ? "trip" : "trips"} today on ${vehicle.unit})`,
-      cite: "R9-18-312.01(A)",
+      cite: "R9-18-312.01(A)(2)",
       status: "pass",
     },
     {
       label: `Retail value in vehicle at or under ${money0(cap)}`,
       detail: `${money2(retailValue)} on board for this trip (${Math.round((retailValue / cap) * 1000) / 10}% of limit)`,
-      cite: "R9-18-312.01",
+      cite: "R9-18-312.01(C)(3)",
       status: retailValue <= cap ? "pass" : "fail",
     },
     {
       label: "Copy of the consumer's order attached to the trip plan",
       detail: `Order ${o.id}, ${units} ${units === 1 ? "item" : "items"}, attached below`,
-      cite: "R9-18-312.01 · R9-18-312(D)(1)",
+      cite: "R9-18-312.01(B)(4)",
       status: "pass",
     },
     {
       label: "Vehicle tracking active",
       detail: `GPS unit GT-${vehicle.vin6.slice(0, 4)} reporting for ${vehicle.unit}`,
-      cite: "R9-18-312",
+      cite: "R9-18-312(E)(5)",
       status: "pass",
     },
     {
       label: "Surveillance and recording active",
       detail: `Cabin and cargo cameras recording, device DC-${vehicle.vin6.slice(2)}`,
-      cite: "R9-18-312",
+      cite: "R9-18-312(E)(5)",
       status: "pass",
     },
     {
       label: "Products in locked, secured storage",
       detail: "Sealed bag in the locked cargo compartment; seal number on this report",
-      cite: "R9-18-312",
+      cite: "R9-18-312(E)(2)",
       status: "pass",
     },
     {
       label: "Vehicle available for inspection",
       detail: `Can be presented to ADHS within ${C.inspection_window_hours} hours of a request`,
-      cite: "R9-18-312.01(A)",
+      cite: "R9-18-312.01(A)(3)",
       status: "pass",
     },
     {
@@ -329,7 +373,7 @@ export function buildTrip(o: OrderSnapshot, live?: LiveOrder | null, nowMs = Dat
         actual.arrive != null
           ? `Valid government ID checked by ${driver.name} at hand-off, ${clock(actual.arrive)}: 21+, name matches order ${o.id}`
           : "Driver checks a valid government ID (21+) at hand-off and records it here",
-      cite: "R9-18-312.01",
+      cite: "R9-18-312.01(B)(6)",
       status: actual.arrive != null ? "pass" : "pending",
     },
     {
@@ -340,7 +384,7 @@ export function buildTrip(o: OrderSnapshot, live?: LiveOrder | null, nowMs = Dat
           : actual.expectedBack != null
             ? `Vehicle on the way back, expected about ${clock(actual.expectedBack)}`
             : "End of usage period recorded when the vehicle is back",
-      cite: "R9-18-312.01(A)",
+      cite: "R9-18-312(F)",
       status: actual.back != null ? "pass" : "pending",
     },
   ];

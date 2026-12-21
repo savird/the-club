@@ -8,7 +8,7 @@ import { SiteFooter } from "@/components/SiteChrome";
 import { ShopHeader } from "@/components/shop/ShopHeader";
 import { ThemeSync } from "@/components/shop/ThemeToggle";
 import { DeliveryMap, type MapStop } from "@/components/DeliveryMap";
-import { buildTrip, fallbackOrder, loadOrder, snapshotFromLive, type Trip } from "@/lib/trip";
+import { buildTrip, fallbackOrder, loadOrder, snapshotFromLive, type FiledTrip, type Trip } from "@/lib/trip";
 
 /*
  * Order tracking, live. The Club team works the order in the admin (packed, driver assigned, out,
@@ -31,6 +31,7 @@ type LiveOrder = {
   history?: { status: Status; at: number }[];
   items?: number;
   tracking?: string | null;
+  trip_report?: FiledTrip | null; // filed when the driver finishes the delivery
 };
 type Stage = "confirmed" | "packing" | "assigned" | "out" | "arriving" | "delivered" | "canceled";
 
@@ -375,7 +376,9 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-medium">Delivery trip report</span>
                   <span className="tnum mt-0.5 block text-[13px] text-[var(--color-muted)]">
-                    {trip.tripId} · {trip.checks.filter((c) => c.status === "pass").length} of {trip.checks.length} checks passed
+                    {live?.trip_report
+                      ? `${live.trip_report.number} · filed ${new Date(live.trip_report.filed_at * 1000).toLocaleTimeString("en-US", { timeZone: "America/Phoenix", hour: "numeric", minute: "2-digit" })}`
+                      : `${trip.tripId} · ${trip.checks.filter((c) => c.status === "pass").length} of ${trip.checks.length} checks passed`}
                   </span>
                 </span>
                 <ChevronRight size={18} className="text-[var(--color-muted)] transition-transform group-hover:translate-x-0.5" aria-hidden />
