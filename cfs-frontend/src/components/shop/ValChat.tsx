@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUp, Check, Hand, Mic, Minus, RotateCcw } from "lucide-react";
 import { CallRepButton } from "@/components/CallRepButton";
 import { sentenceSplitter, speechChunks, useVoice, type Spoken } from "./voice";
+import { liveSupported, useLiveVoice } from "./live";
 import { PERSONA, bundleFor, byId, money } from "@/lib/data";
 import type { ValEvent, Pick } from "@/lib/agent/events";
 import { ValAvatar } from "@/components/brand";
@@ -20,7 +21,14 @@ type CheckoutPlan = Omit<Extract<ValEvent, { t: "checkout" }>, "t">;
 
 
 type Part = { k: "text"; text: string } | { k: "products"; picks: Pick[] } | { k: "status"; id: string; text: string };
-type UiMsg = { from: "member"; text: string } | { from: "val"; parts: Part[] };
+// `key`: a live-voice message whose words are still being transcribed (filled in when they arrive)
+type UiMsg = { from: "member"; text: string; key?: string } | { from: "val"; parts: Part[] };
+type CartEvent = Extract<ValEvent, { t: "cart" }>;
+/** Which voice method members get (VAL_VOICE on the server; ?voice=openai|deepgram overrides it here for testing). */
+type VoiceMethod = "openai" | "deepgram";
+
+/** How a spoken turn is marked in the chat's transcript (the agent's VOICE_PREFIX). */
+const VOICE_MARK = "[spoken]";
 
 /** Strips the odd bit of markdown the model may still send; the window shows plain text. */
 const plain = (s: string) => s.replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/gm, "");
@@ -125,6 +133,120 @@ export function ValChat() {
     onInterim: (t) => setDraft(t),
     onFinal: (t) => sendRef.current({ message: t, channel: "voice" }),
   });
+
+  // Voice mode has two methods. "openai" (default): GPT live, one live connection (live.ts).
+  // "deepgram": the original, Deepgram listening and speaking with Claude writing the reply (voice.ts).
+  const [voiceMethod, setVoiceMethod] = useState<VoiceMethod>("deepgram");
+  const methodRef = useRef<VoiceMethod>("deepgram");
+  methodRef.current = voiceMethod;
+  useEffect(() => {
+    const forced = new URLSearchParams(window.location.search).get("voice");
+    if (forced === "openai" || forced === "deepgram") return setVoiceMethod(forced);
+    fetch("/api/val/voice/mode", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { mode?: string } | null) => b?.mode === "openai" && setVoiceMethod("openai"))
+      .catch(() => {});
+  }, []);
+  const live = useLiveVoice({
+    onMemberStart: (key) => {
+      liveTurn.current.flush();
+      liveBubble.current = false;
+      setChips([]);
+      setMsgs((m) => [...m, { from: "member", text: "…", key }]);
+    },
+    onMemberText: (key, text) => {
+      if (text) liveTurn.current.user = text;
+      setMsgs((m) =>
+        text
+          ? m.map((x) => (x.from === "member" && x.key === key ? { from: "member", text } : x))
+          : m.filter((x) => !(x.from === "member" && x.key === key)),
+      );
+    },
+    onValStart: () => (liveNewPara.current = true),
+    onValText: (d) => {
+      if (!d) return;
+      liveTurn.current.val += d;
+      liveAppend(d);
+    },
+    onValDone: () => {},
+    onTool: async ({ name, arguments: args }) => {
+      const r = await fetch("/api/val/voice/tool", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          arguments: args,
+          cart: linesRef.current.map(({ id, qty }) => ({ id, qty })),
+          account: memberRef.current ? "member" : "guest",
+          member_id: memberIdRef.current,
+        }),
+      });
+      const b = (await r.json()) as { output: string; events: ValEvent[] };
+      for (const e of b.events ?? []) applyLive(e);
+      return { output: b.output };
+    },
+    onError: (message) => {
+      liveNewPara.current = true;
+      liveAppend(message);
+    },
+  });
+  // The Val message the live voice is writing into: one per member turn, created when she first says or shows something.
+  const liveBubble = useRef(false);
+  const liveNewPara = useRef(true);
+  // What was said in the current live turn, kept in the chat's transcript so typed chat (Claude) carries on from it.
+  const liveTurn = useRef({
+    user: "",
+    val: "",
+    flush() {
+      const val = this.val.trim();
+      if (val) history.current = [...history.current, { role: "user", content: `${VOICE_MARK} ${this.user || "…"}` }, { role: "assistant", content: val }];
+      this.user = "";
+      this.val = "";
+    },
+  });
+  const ensureLiveBubble = () => {
+    if (liveBubble.current) return;
+    liveBubble.current = true;
+    setMsgs((m) => [...m, { from: "val", parts: [] }]);
+  };
+  const liveAppend = (t: string) => {
+    ensureLiveBubble();
+    const fresh = liveNewPara.current;
+    liveNewPara.current = false;
+    patchVal((parts) => {
+      const last = parts[parts.length - 1];
+      if (!fresh && last?.k === "text") return [...parts.slice(0, -1), { k: "text", text: last.text + t }];
+      return [...parts, { k: "text", text: t.trimStart() }];
+    });
+  };
+  /** A page event from one of Val's tools during the live voice: the same cards, cart moves and checkout as typed chat. */
+  const liveQueue = useRef(Promise.resolve());
+  const applyLive = (e: ValEvent) => {
+    const later = (fn: () => Promise<void> | void) => (liveQueue.current = liveQueue.current.then(fn).catch(() => {}));
+    switch (e.t) {
+      case "products":
+        ensureLiveBubble();
+        liveNewPara.current = true;
+        patchVal((parts) => [...parts, { k: "products", picks: e.picks }]);
+        break;
+      case "cart": {
+        ensureLiveBubble();
+        liveNewPara.current = true;
+        patchVal((parts) => [...parts, { k: "status", id: e.id, text: cartLabel(e) }]);
+        later(() => moveCart(e));
+        break;
+      }
+      case "chips":
+        setChips(e.items);
+        break;
+      case "checkout": {
+        const { t: _t, ...plan } = e;
+        void _t;
+        later(() => goCheckout(memberRef.current ? plan : { ...plan, pay: false }, true));
+        break;
+      }
+    }
+  };
   useEffect(() => {
     if (busy || !pendingVoice) return;
     setPendingVoice(null);
@@ -171,10 +293,66 @@ export function ValChat() {
     });
   }, []);
 
+  const cartLabel = (e: CartEvent) => {
+    const name = byId(e.id).name;
+    return e.op === "add" ? `Added ${name}${e.qty > 1 ? ` × ${e.qty}` : ""}` : e.op === "set" ? `${name} set to ${e.qty}` : `Removed ${name}`;
+  };
+
+  /** A cart move Val made, animated from her card (or status line) into the cart. */
+  async function moveCart(e: CartEvent) {
+    await sleep(60); // let the status line render before flying from it
+    if (e.op === "add") {
+      const root = panel.current;
+      const card = root ? [...root.querySelectorAll(`[data-pick-card="${e.id}"]`)].pop() : null;
+      const from = card?.querySelector("[data-pick-art]") ?? (root ? [...root.querySelectorAll(`[data-status-art="${e.id}"]`)].pop() : null);
+      press(root?.querySelector(`[data-pick-add="${e.id}"]`) ?? card ?? null);
+      await flyToCart(from ?? null);
+      add(e.id, e.qty, false);
+      if (reducedMotion()) bumpCart();
+    } else if (e.op === "set") {
+      setQty(e.id, e.qty);
+      bumpCart();
+    } else {
+      remove(e.id);
+      bumpCart();
+    }
+  }
+
+  /** Val takes the member to checkout with her cursor; the checkout page finishes the job. */
+  async function goCheckout(plan: CheckoutPlan, spoken: boolean, beforeLeaving?: () => void) {
+    // Let the member read (or hear) Val's reply before she acts on it.
+    await sleep(spoken ? 500 : 1800);
+    // the checkout page picks this up and finishes the job with Val's cursor
+    try {
+      sessionStorage.setItem("club-autopilot", JSON.stringify(plan));
+    } catch {}
+    setCartOpen(true);
+    await sleep(900);
+    // the checkout button that's on screen (phones show a compact one)
+    const review =
+      Array.from(document.querySelectorAll<HTMLElement>("[data-review-order]")).find((el) => el.offsetParent) ??
+      document.getElementById("review-order");
+    await pointer.api.moveTo(review, plan.pay ? "Heading to checkout" : memberRef.current ? "Reviewing your order" : "Taking you to checkout");
+    await pointer.api.click(review); // the link itself goes to /checkout
+    beforeLeaving?.();
+    router.push("/checkout");
+  }
+
   /** One turn with the agent: a typed message, or an action (opening the chat, asking for a person). */
   async function send(input: { message: string; channel?: "chat" | "voice" } | { action: "start" }) {
     const said = "message" in input ? input.message.trim() : "";
     if ("message" in input && !said) return;
+    // Live voice on: something typed or a tapped chip goes to her live, and she answers it out loud.
+    if (live.active() && "message" in input) {
+      liveTurn.current.flush();
+      liveTurn.current.user = said;
+      liveBubble.current = false;
+      setDraft("");
+      setChips([]);
+      setMsgs((m) => [...m, { from: "member", text: said }]);
+      live.sendText(said);
+      return;
+    }
     if (busy) {
       if ("message" in input && input.channel === "voice") setPendingVoice(said);
       return;
@@ -196,7 +374,7 @@ export function ValChat() {
     // In voice mode each finished sentence is spoken while the rest is still streaming in, and its
     // words type out as she says them. Everything shown goes through the queue then, so cards and
     // cart moves land in step with her voice. Typed chat shows text the moment it arrives.
-    const speak = voiceOn.current;
+    const speak = voiceOn.current && methodRef.current === "deepgram";
     const turnId = speak ? voice.turn() : 0; // talking over her works from now until her reply is over
     const split = sentenceSplitter({ keepSpace: true });
     const cutsBefore = voice.cuts();
@@ -262,29 +440,11 @@ export function ValChat() {
           show(() => patchVal((parts) => [...parts, { k: "products", picks: e.picks }]));
           break;
         case "cart": {
-          const name = byId(e.id).name;
-          const label = e.op === "add" ? `Added ${name}${e.qty > 1 ? ` × ${e.qty}` : ""}` : e.op === "set" ? `${name} set to ${e.qty}` : `Removed ${name}`;
+          const label = cartLabel(e);
           breakPara();
           show(() => patchVal((parts) => [...parts, { k: "status", id: e.id, text: label }]));
           lastAction = label;
-          later(async () => {
-            await sleep(60); // let the status line render before flying from it
-            if (e.op === "add") {
-              const root = panel.current;
-              const card = root ? [...root.querySelectorAll(`[data-pick-card="${e.id}"]`)].pop() : null;
-              const from = card?.querySelector("[data-pick-art]") ?? (root ? [...root.querySelectorAll(`[data-status-art="${e.id}"]`)].pop() : null);
-              press(root?.querySelector(`[data-pick-add="${e.id}"]`) ?? card ?? null);
-              await flyToCart(from ?? null);
-              add(e.id, e.qty, false);
-              if (reducedMotion()) bumpCart();
-            } else if (e.op === "set") {
-              setQty(e.id, e.qty);
-              bumpCart();
-            } else {
-              remove(e.id);
-              bumpCart();
-            }
-          });
+          later(() => moveCart(e));
           break;
         }
         case "chips":
@@ -367,22 +527,7 @@ export function ValChat() {
     // Only a member can be checked out by Val; a guest is taken to checkout to join first.
     if (plan && !memberRef.current) plan = { ...plan, pay: false };
     if (plan) {
-      // Let the member read (or hear) Val's reply before she acts on it.
-      await sleep(speak ? 500 : 1800);
-      // the checkout page picks this up and finishes the job with Val's cursor
-      try {
-        sessionStorage.setItem("club-autopilot", JSON.stringify(plan));
-      } catch {}
-      setCartOpen(true);
-      await sleep(900);
-      // the checkout button that's on screen (phones show a compact one)
-      const review =
-        Array.from(document.querySelectorAll<HTMLElement>("[data-review-order]")).find((el) => el.offsetParent) ??
-        document.getElementById("review-order");
-      await pointer.api.moveTo(review, plan.pay ? "Heading to checkout" : memberRef.current ? "Reviewing your order" : "Taking you to checkout");
-      await pointer.api.click(review); // the link itself goes to /checkout
-      setBusy(false);
-      router.push("/checkout");
+      await goCheckout(plan, speak, () => setBusy(false));
       return;
     }
     setBusy(false);
@@ -399,13 +544,37 @@ export function ValChat() {
     voiceOn.current = false;
     setVoiceMode(false);
     voice.stopAll();
+    if (live.active()) {
+      live.stop();
+      liveTurn.current.flush();
+    }
     setDraft("");
   };
+  const isLive = voiceMethod === "openai";
+  const voiceSupported = isLive ? liveSupported() : voice.supported;
+  /** What was said in the window so far, so the live voice carries on from it. */
+  const transcript = () =>
+    msgs
+      .map((m) => (m.from === "member" ? { from: "member", text: m.text } : { from: "val", text: m.parts.map((p) => (p.k === "text" ? p.text : "")).join(" ").trim() }))
+      .filter((m) => m.text && m.text !== "…")
+      .slice(-16);
   /**
    * Two separate buttons, so a tap always means one thing however fast they come:
    * the mic by the message box turns voice mode on and off; the hand in the header cuts Val off.
    */
   const toggleVoice = () => {
+    if (isLive) {
+      if (!liveSupported()) return liveAppend("Voice isn't available in this browser. Try Safari or Chrome; typing works here.");
+      if (voiceOn.current) return voiceOff();
+      if (busy) return; // let the typed reply finish first
+      voiceOn.current = true;
+      setVoiceMode(true);
+      liveBubble.current = false;
+      void live
+        .start({ account: memberRef.current ? "member" : "guest", member_id: memberIdRef.current, transcript: transcript() })
+        .then((ok) => !ok && voiceOff());
+      return;
+    }
     if (!voice.supported) return voice.explain();
     // no voice.unlock() here: audio starting with the mic makes iOS stop listening (see voice.ts)
     if (voiceOn.current) return voiceOff();
@@ -418,6 +587,11 @@ export function ValChat() {
   const interrupt = () => {
     const now = Date.now();
     if (now - lastInterrupt.current < 800) return;
+    if (isLive) {
+      if (live.state !== "speaking") return;
+      lastInterrupt.current = now;
+      return live.interrupt();
+    }
     if (!voiceOn.current || !voice.isSpeaking() || voice.isListening()) return;
     lastInterrupt.current = now;
     voice.listen(true);
@@ -473,14 +647,20 @@ export function ValChat() {
     }
   }, [chatOpen, busy, greeting]);
 
-  const micLabel = !voice.supported ? "Voice isn't available in this browser" : voiceMode ? "Turn voice off" : "Talk by voice";
-  const canInterrupt = voiceMode && voice.state === "speaking";
+  const micLabel = !voiceSupported ? "Voice isn't available in this browser" : voiceMode ? "Turn voice off" : "Talk by voice";
+  const canInterrupt = voiceMode && (isLive ? live.state === "speaking" : voice.state === "speaking");
+  const listening = isLive ? voiceMode && live.state === "listening" : voice.state === "listening";
   const last = msgs[msgs.length - 1];
   const thinking = busy && last?.from === "val" && last.parts.length === 0;
   // What Val is really doing. By voice: "Speaking" only while her audio is playing, "Thinking" while a
   // reply is being worked out or her next sentence is loading. "Typing" is only for the text chat.
   const status =
-    voice.state === "listening" ? "Listening…"
+    isLive && voiceMode
+      ? live.state === "connecting" ? "Connecting…"
+        : live.state === "speaking" ? "Speaking…"
+        : live.state === "thinking" ? "Thinking…"
+        : "Listening…"
+    : voice.state === "listening" ? "Listening…"
     : voice.audible ? "Speaking…"
     : voiceMode && (busy || voice.state === "speaking") ? "Thinking…"
     : voiceMode && voice.state === "paused" ? "Tap the mic to talk"
@@ -665,20 +845,20 @@ export function ValChat() {
                     send({ message: draft });
                   }
                 }}
-                placeholder={voice.state === "listening" ? "Listening… just start talking" : busy ? `${PERSONA.name} is on it…` : `Tell ${PERSONA.name} what you're after…`}
+                placeholder={listening ? "Listening… just start talking" : busy ? `${PERSONA.name} is on it…` : `Tell ${PERSONA.name} what you're after…`}
                 className="field min-h-[46px] resize-none py-3 text-[15px] leading-snug"
               />
               <button
                 type="button"
-                className={`btn btn-outline relative size-[46px] shrink-0 p-0 ${voiceMode ? "border-[var(--color-brass)] bg-[var(--color-brass)] text-[var(--color-on-brass)]" : ""} ${voice.supported ? "" : "opacity-45"}`}
+                className={`btn btn-outline relative size-[46px] shrink-0 p-0 ${voiceMode ? "border-[var(--color-brass)] bg-[var(--color-brass)] text-[var(--color-on-brass)]" : ""} ${voiceSupported ? "" : "opacity-45"}`}
                 onClick={toggleVoice}
                 data-voice-mic
-                aria-disabled={!voice.supported}
+                aria-disabled={!voiceSupported}
                 aria-pressed={voiceMode}
                 aria-label={micLabel}
                 title={micLabel}
               >
-                {voice.state === "listening" && <span className="voice-ring pointer-events-none absolute inset-0 rounded-[inherit]" aria-hidden />}
+                {listening && <span className="voice-ring pointer-events-none absolute inset-0 rounded-[inherit]" aria-hidden />}
                 <Mic size={18} strokeWidth={1.6} />
               </button>
               <button ref={sendBtn} className="btn btn-primary size-[46px] shrink-0 p-0" aria-label="Send message" disabled={busy || !draft.trim()}>
