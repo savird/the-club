@@ -1,0 +1,66 @@
+import Foundation
+import Observation
+
+/// Who's signed in and which driver they are. Sign-in is the team sign-in; then the driver is picked
+/// from the roster (demo: one sign-in, several drivers).
+@MainActor
+@Observable
+final class Session {
+    enum Auth { case checking, signedOut, signedIn }
+
+    let api: DriverAPI
+    var auth: Auth = .checking
+    var roster: [Driver] = []
+    var onfleet = false
+    var driverId: String? {
+        didSet { UserDefaults.standard.set(driverId, forKey: Keys.driver) }
+    }
+    var loadError: String?
+
+    var driver: Driver? { roster.first { $0.id == driverId } }
+
+    enum Keys {
+        static let driver = "club-driver"
+        static let online = "club-driver-online"
+    }
+
+    init(api: DriverAPI) {
+        self.api = api
+        driverId = UserDefaults.standard.string(forKey: Keys.driver)
+    }
+
+    func load() async {
+        do {
+            let r = try await api.roster()
+            roster = r.drivers
+            onfleet = r.onfleet ?? false
+            loadError = nil
+            auth = .signedIn
+        } catch let e as APIError where e.signedOut {
+            auth = .signedOut
+        } catch let e as APIError {
+            loadError = e.message
+            if auth == .checking { auth = .signedOut }
+        } catch {
+            auth = .signedOut
+        }
+    }
+
+    func signIn(email: String, password: String) async throws {
+        try await api.signIn(email: email, password: password)
+        await load()
+    }
+
+    func pick(_ id: String?) {
+        UserDefaults.standard.removeObject(forKey: Keys.online)
+        driverId = id
+    }
+
+    func signOut() async {
+        await api.signOut()
+        UserDefaults.standard.removeObject(forKey: Keys.online)
+        auth = .signedOut
+    }
+
+    func expired() { auth = .signedOut }
+}

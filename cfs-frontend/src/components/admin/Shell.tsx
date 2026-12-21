@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, LogOut, Navigation, Phone, Truck, Users } from "lucide-react";
+import { LayoutGrid, LogOut, Phone, Truck, Users } from "lucide-react";
 import { Wordmark } from "@/components/brand";
 import { ACTIVE, AdminDataProvider, needsFollowUp, useAdmin } from "./data";
 
@@ -74,11 +74,6 @@ function Frame({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </nav>
-        <a href="/driver" target="_blank" rel="noreferrer" className="mt-6 flex items-center gap-3 px-3 py-2.5 text-[14px] text-[var(--color-muted)] hover:bg-[var(--color-ink)]/[0.06]">
-          <Navigation size={17} strokeWidth={1.6} aria-hidden />
-          <span className="flex-1">Driver app</span>
-          <span className="text-[11px]" aria-hidden>↗</span>
-        </a>
         <div className="mt-auto space-y-4 border-t border-[var(--color-hairline)] px-2 pt-5">
           <Live ok={!error} />
           <div className="flex items-center justify-between gap-2">

@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { ValChat } from "@/components/shop/ValChat";
 
 /** Pages that keep the screen to themselves: the team console, sign-in and joining, and checkout. */
-const HIDDEN = ["/admin", "/driver", "/signin", "/join", "/checkout", "/come-back-later"];
+const HIDDEN = ["/admin", "/signin", "/join", "/checkout", "/come-back-later"];
 
 /**
  * "Speak to someone" and "Ask Val" at the bottom right of every member-facing page, the landing
@@ -12,7 +12,7 @@ const HIDDEN = ["/admin", "/driver", "/signin", "/join", "/checkout", "/come-bac
  */
 export function ConciergeDock() {
   const path = usePathname() || "/";
-  if (HIDDEN.some((p) => path === p || path.startsWith(`${p}/`))) return null;
+  if (HIDDEN.some((p) => path === p || path.startsWith(`${p}/`)) || path.endsWith("/trip")) return null; // the trip report is a document
   return (
     <>
       {/* room for the bottom bar (Speak to someone, Ask Val) on phones */}

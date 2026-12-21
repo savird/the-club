@@ -1,0 +1,94 @@
+import Foundation
+
+/// A failed call, with the message to show the driver.
+struct APIError: Error {
+    let status: Int
+    let message: String
+    var signedOut: Bool { status == 401 }
+}
+
+/// The calls the app makes. Sign-in is the team sign-in (/api/admin/login), which sets a signed,
+/// httpOnly cookie; URLSession keeps it in the shared cookie store and sends it with each call.
+protocol DriverAPI {
+    func signIn(email: String, password: String) async throws
+    func signOut() async
+    func roster() async throws -> Roster
+    func board(driver: String) async throws -> Board
+    func act(driver: String, order: String, body: [String: Any]) async throws -> Order
+}
+
+final class LiveAPI: DriverAPI {
+    private let base: URL
+    private let session: URLSession
+
+    init(base: URL = Config.apiBase) {
+        self.base = base
+        let config = URLSessionConfiguration.default
+        config.httpCookieStorage = .shared
+        config.httpShouldSetCookies = true
+        config.httpCookieAcceptPolicy = .always
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.timeoutIntervalForRequest = 20
+        session = URLSession(configuration: config)
+    }
+
+    func signIn(email: String, password: String) async throws {
+        _ = try await send("api/admin/login", body: ["email": email, "password": password])
+    }
+
+    func signOut() async {
+        _ = try? await send("api/admin/logout", body: [:])
+        if let cookies = HTTPCookieStorage.shared.cookies(for: base) {
+            cookies.forEach(HTTPCookieStorage.shared.deleteCookie)
+        }
+    }
+
+    func roster() async throws -> Roster {
+        try decode(Roster.self, try await send("api/driver/roster"))
+    }
+
+    func board(driver: String) async throws -> Board {
+        try decode(Board.self, try await send("api/driver/\(path(driver))/board"))
+    }
+
+    func act(driver: String, order: String, body: [String: Any]) async throws -> Order {
+        try decode(OrderReply.self, try await send("api/driver/\(path(driver))/orders/\(path(order))", body: body)).order
+    }
+
+    // MARK: -
+
+    private func path(_ s: String) -> String {
+        s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? s
+    }
+
+    private func send(_ path: String, body: [String: Any]? = nil) async throws -> Data {
+        var req = URLRequest(url: base.appending(path: path))
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let body {
+            req.httpMethod = "POST"
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: req)
+        } catch {
+            throw APIError(status: 0, message: "No connection. Check your signal and try again.")
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String
+            throw APIError(status: status, message: msg ?? (status == 401 ? "Sign in again." : "That didn’t go through. Try again."))
+        }
+        return data
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
+        do {
+            return try JSONDecoder().decode(type, from: data)
+        } catch {
+            throw APIError(status: 0, message: "Got an unexpected reply from the Club. Update the app or try again.")
+        }
+    }
+}

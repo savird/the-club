@@ -13,7 +13,7 @@ export function AgeGate() {
   const yesRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (pathname === "/come-back-later" || pathname.startsWith("/admin") || pathname.startsWith("/driver")) return;
+    if (pathname === "/come-back-later" || pathname.startsWith("/admin")) return;
     let ok = false;
     try {
       const params = new URLSearchParams(window.location.search);
