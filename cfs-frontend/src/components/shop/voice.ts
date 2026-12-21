@@ -95,7 +95,7 @@ const ttsUrl = (text: string) => `/api/val/tts?text=${encodeURIComponent(speakab
 const estimateMs = (text: string) => Math.max(600, text.length * 55);
 
 /** Barge-in: how long the member must keep talking over Val before she stops. */
-const BARGE_MS = 220;
+const BARGE_MS = 350;
 /** ...at least this loud (RMS of the echo-cancelled mic)... */
 const BARGE_MIN_RMS = 0.025;
 /** ...and this many times louder than what the mic hears of Val herself. */
@@ -107,6 +107,11 @@ const BARGE_LO_HZ = 90;
 const BARGE_HI_HZ = 4000;
 /** Ignore the mic this long after each sentence starts, while echo cancellation catches up. */
 const BARGE_GUARD_MS = 250;
+/** Ignore the mic this long after the member touches the screen or a key: the tap itself is a loud click. */
+const TOUCH_GUARD_MS = 600;
+/** Speech is tonal (energy in a few harmonics); a tap, knock or rustle is flat, like noise. Above this
+ * spectral flatness (0 = pure tone, 1 = white noise) a moment doesn't count as the member talking. */
+const BARGE_MAX_FLATNESS = 0.45;
 
 const isIOS = () => {
   if (typeof navigator === "undefined") return false;
@@ -185,6 +190,16 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
   const turnId = useRef(0); // which reply turnOn belongs to
   const boost = useRef<AudioContext | null>(null); // the loudness chain her voice plays through
   const herLevel = useRef<AnalyserNode | null>(null); // how loud she is coming out right now (desktop)
+  const touchedAt = useRef(0); // last tap, click or key press (see TOUCH_GUARD_MS)
+
+  useEffect(() => {
+    const touched = () => (touchedAt.current = Date.now());
+    const opts = { capture: true, passive: true };
+    for (const t of ["pointerdown", "touchstart", "keydown", "wheel"]) document.addEventListener(t, touched, opts);
+    return () => {
+      for (const t of ["pointerdown", "touchstart", "keydown", "wheel"]) document.removeEventListener(t, touched, opts);
+    };
+  }, []);
 
   useEffect(() => setSupported(canRecord()), []);
 
@@ -259,7 +274,8 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
   const unlock = useCallback(() => {
     const el = getPlayer();
     boostPlayer(el);
-    if (!el.dataset.unlocked) {
+    // never while she's talking: swapping in the silent clip would cut her sentence off
+    if (!el.dataset.unlocked && !running.current && (el.paused || el.src === SILENT_WAV)) {
       el.src = SILENT_WAV;
       el.play().then(() => (el.dataset.unlocked = "1")).catch(() => {});
     }
@@ -333,12 +349,18 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
           m.analyser.getFloatFrequencyData(freq);
           let all = 0;
           let band = 0;
+          let logSum = 0; // for the flatness of the speech band
           for (let i = 1; i < freq.length; i++) {
             const p = Math.pow(10, freq[i] / 10);
             all += p;
-            if (i >= lo && i <= hi) band += p;
+            if (i >= lo && i <= hi) {
+              band += p;
+              logSum += (freq[i] / 10) * Math.LN10;
+            }
           }
           const share = all > 0 ? band / all : 0;
+          const bins = hi - lo + 1;
+          const flatness = band > 0 ? Math.exp(logSum / bins) / (band / bins) : 1;
           let out = 0;
           const tap = herLevel.current;
           if (tap) {
@@ -371,7 +393,14 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
           };
           if (debugOn && now - lastDebug > 400) {
             lastDebug = now;
-            setDebug(`barge · mic ${rms.toFixed(3)} · bar ${bar.toFixed(3)} · speech ${(share * 100) | 0}% · peak ${peak.toFixed(3)}`);
+            setDebug(`barge · mic ${rms.toFixed(3)} · bar ${bar.toFixed(3)} · speech ${(share * 100) | 0}% · flat ${flatness.toFixed(2)} · peak ${peak.toFixed(3)}`);
+          }
+          // The member just touched the screen (or a key): that click isn't them talking. Start over,
+          // and keep it out of the echo estimate too.
+          if (now - touchedAt.current < TOUCH_GUARD_MS) {
+            loud = 0;
+            quiet = 0;
+            return;
           }
           // Still learning how much of her leaks into the mic (she's audible, too few samples yet): the
           // same as her first moments below. Covers a sentence that opens with a breath of silence.
@@ -383,7 +412,7 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
             notMember();
             return;
           }
-          if (rms > bar && share > BARGE_SPEECH_SHARE) {
+          if (rms > bar && share > BARGE_SPEECH_SHARE && flatness < BARGE_MAX_FLATNESS) {
             loud += 50;
             quiet = 0;
             peak = Math.max(peak, rms);
