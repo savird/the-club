@@ -109,7 +109,7 @@ function GateSummary({ joined = false }: { joined?: boolean }) {
           </div>
           <div className="flex items-baseline justify-between border-t border-[var(--color-hairline)] pt-4">
             <dt className="flex items-center gap-2 font-medium">
-              <span className="inline-flex h-[18px] items-center rounded-[4px] bg-[var(--color-brass)] px-1.5 text-[10px] font-medium tracking-[0.08em] text-[var(--color-on-brass)] uppercase">Club</span>
+              <span className="inline-flex h-[18px] items-center rounded-[4px] bg-[var(--color-brass)] px-1.5 text-[10px] font-medium tracking-[0.08em] text-[var(--color-on-brass)] uppercase">Val</span>
               Member price
               {joined && <Check size={15} strokeWidth={2.5} className="text-[var(--color-brass)]" aria-label="applied" />}
             </dt>
@@ -179,7 +179,7 @@ export default function Checkout() {
       setPhase("order");
     } else {
       // Val can bring a guest here, but only members can be checked out by her.
-      if (plan.current) setValNote(`Join the Club to check out. Once you're a member, I can place orders for you.`);
+      if (plan.current) setValNote(`Join Val to check out. Once you're a member, I can place orders for you.`);
       setPhase("gate");
     }
   }, [session.ready, session.member, phase]);
@@ -308,7 +308,7 @@ export default function Checkout() {
           <ChevronLeft size={16} aria-hidden /> Back to the shop
         </Link>
         <h1 className="display mt-4 text-[40px] sm:text-[48px]">
-          {phase === "gate" ? "Join the Club to check out" : phase === "welcome" ? "Membership active" : "Review your order"}
+          {phase === "gate" ? "Join Val to check out" : phase === "welcome" ? "Membership active" : "Review your order"}
         </h1>
         {phase === "gate" && (
           <p className="mt-3 max-w-[60ch] text-[var(--color-muted)]">
@@ -586,7 +586,7 @@ export default function Checkout() {
                   setPlacing(true);
                   setChecking(true);
                   setLimitError(null);
-                  // demo: a beat "with the state", then the Club's own Arizona limit rule
+                  // demo: a beat "with the state", then Val’s own Arizona limit rule
                   window.setTimeout(() => {
                   setChecking(false);
                   const problem = limitProblem(lines);
@@ -612,7 +612,7 @@ export default function Checkout() {
                     tip: tipAmt,
                     total: Math.round(total * 100) / 100,
                   });
-                  // and with the Club, so the team can deliver it and tracking follows its status
+                  // and with Val, so the team can deliver it and tracking follows its status
                   fetch("/api/orders", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },

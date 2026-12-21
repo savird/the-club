@@ -57,7 +57,7 @@ Open that address on the demo laptop. The address changes every time you run `np
 **Before the audience arrives:**
 - Do one real test text, so the macOS "allow Terminal to control Messages" popup doesn't appear mid-demo.
 - Save this Mac's number as **"Val"** in the demo phone's contacts. iMessage only shows link previews (product photos) automatically for saved contacts.
-- Reset with `curl -X POST localhost:8100/sms/reset`. That clears the cart, conversations and registered numbers, and starts the order number again at CL-20512.
+- Reset with `curl -X POST localhost:8100/sms/reset`. That clears the cart, conversations and registered numbers, and starts the order number again at VL-20512.
 
 **During the demo:**
 - Don't type in the thread from this Mac or its paired iPhone.

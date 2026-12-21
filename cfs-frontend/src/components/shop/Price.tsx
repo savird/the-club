@@ -12,9 +12,9 @@ export function Price({ value, size = 16, className = "" }: { value: number; siz
   );
 }
 
-/** The "Club" mark used wherever member pricing is named: the word in Cormorant italic, no box. */
+/** The "Val" mark used wherever member pricing is named: the word in Cormorant italic, no box. */
 export function ClubSeal({ className = "" }: { className?: string }) {
-  return <span className={`font-[family-name:var(--font-display)] text-[1.15em] leading-none italic ${className}`}>Club</span>;
+  return <span className={`font-[family-name:var(--font-display)] text-[1.15em] leading-none italic ${className}`}>Val</span>;
 }
 
 /**

@@ -9,12 +9,12 @@ export const e164 = (phone: string) => {
   return d.length === 10 ? `+1${d}` : d.length === 11 && d.startsWith("1") ? `+${d}` : "";
 };
 
-/** Member's call: a short hello, then the bridge to the representative, caller ID the club's number. */
+/** Member's call: a short hello, then the bridge to the representative, caller ID Val's number. */
 /** `action`: where the phone service reports whether the representative picked up (DialCallStatus);
  *  its reply (missedXml) is what the member hears next. Without it the sorry line follows the Dial. */
 export const bridgeXml = (rep: string, callerId: string, action?: string) =>
   `<?xml version="1.0" encoding="UTF-8"?><Response>` +
-  `<Say voice="Polly.Joanna">Hi, this is The Club. Connecting you to a representative now.</Say>` +
+  `<Say voice="Polly.Joanna">Hi, this is Val. Connecting you to a representative now.</Say>` +
   `<Dial callerId="${esc(callerId)}" timeout="25"${action ? ` action="${esc(action)}" method="POST"` : ""}><Number>${esc(rep)}</Number></Dial>` +
   (action ? "" : SORRY) +
   `</Response>`;

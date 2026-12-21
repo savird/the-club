@@ -35,7 +35,7 @@ struct OfferView: View {
                 .padding(.top, 20)
 
                 VStack(alignment: .leading, spacing: 12) {
-                    row("storefront", Palette.ink, "Pick up · The Club", offer.pickup.address)
+                    row("storefront", Palette.ink, "Pick up · Val", offer.pickup.address)
                     row("mappin.and.ellipse", Palette.copper,
                         "Deliver · \(offer.customer)" + (offer.address_label.isEmpty ? "" : " (\(offer.address_label))"),
                         offer.city.isEmpty ? offer.address_line : offer.city)

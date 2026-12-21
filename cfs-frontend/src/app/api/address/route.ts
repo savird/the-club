@@ -1,5 +1,5 @@
 // Address suggestions while a member types a delivery address ("1614 ellis" -> full addresses).
-// Passed on to Esri's public geocoder (no key needed), biased toward the Club in Phoenix, US only.
+// Passed on to Esri's public geocoder (no key needed), biased toward Val in Phoenix, US only.
 export const runtime = "nodejs";
 
 const SUGGEST = "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/suggest";

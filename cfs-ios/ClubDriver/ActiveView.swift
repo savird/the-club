@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The order in progress: head to the Club, check the bag, drive, then check ID at the door.
+/// The order in progress: head to Val, check the bag, drive, then check ID at the door.
 struct ActiveView: View {
     let order: Order
     let dash: Dash
@@ -60,10 +60,10 @@ struct ActiveView: View {
     }
 
     @ViewBuilder private var toStore: some View {
-        Head(icon: "storefront", kicker: "Order \(order.id) · for \(order.customer)", title: "Head to the Club", sub: order.pickup.address)
+        Head(icon: "storefront", kicker: "Order \(order.id) · for \(order.customer)", title: "Head to Val", sub: order.pickup.address)
         DirectionsButton(location: order.pickup.location, address: order.pickup.address)
         Hint(text: "Park in the driver bay and show your driver card at the pickup window.")
-        Button { Task { await dash.act(order, ["action": "at_store"]) } } label: { Text(dash.busy ? "One moment…" : "Arrived at the Club") }
+        Button { Task { await dash.act(order, ["action": "at_store"]) } } label: { Text(dash.busy ? "One moment…" : "Arrived at Val") }
             .buttonStyle(PrimaryButtonStyle()).disabled(dash.busy).padding(.top, 24)
         Button("Can’t make it? Unassign this order") {
             Task { await dash.act(order, ["action": "drop"], ok: "Order unassigned. It goes back to the team.") }
@@ -253,7 +253,7 @@ struct ProblemView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Head(icon: "xmark", iconColor: Palette.clay, kicker: "Can’t hand it over", title: "Return to the Club",
+            Head(icon: "xmark", iconColor: Palette.clay, kicker: "Can’t hand it over", title: "Return to Val",
                  sub: "Never leave the order unattended or with someone else. Bring it back sealed.")
             VStack(spacing: 0) {
                 Hairline()
@@ -273,7 +273,7 @@ struct ProblemView: View {
                 }
             }
             .padding(.top, 16)
-            SlideToConfirm(title: "Slide to return to the Club", tint: Palette.ink, busy: busy) { onPick(reason) }
+            SlideToConfirm(title: "Slide to return to Val", tint: Palette.ink, busy: busy) { onPick(reason) }
                 .disabled(reason.isEmpty).padding(.top, 24)
             Button("Back to ID check", action: onBack)
                 .buttonStyle(TextButtonStyle()).disabled(busy)
@@ -317,7 +317,7 @@ struct FinishedView: View {
                 Text("\(order.id) delivered to \(order.customer). ID check saved to the trip report.")
                     .font(.system(size: 14)).foregroundStyle(Palette.muted).padding(.top, 16)
             } else {
-                Text("\(order.problem?.text ?? "Couldn’t deliver"). Bring \(order.id) back to the Club sealed. The team and the member have been told.")
+                Text("\(order.problem?.text ?? "Couldn’t deliver"). Bring \(order.id) back to Val sealed. The team and the member have been told.")
                     .font(.system(size: 14)).foregroundStyle(Palette.muted).padding(.top, 12)
             }
             Button("Back to dashing") { Haptics.tap(); onDone() }

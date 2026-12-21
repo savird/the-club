@@ -1,5 +1,5 @@
 // What the phone service does on a call (TeXML / TwiML). Telnyx's TeXML application points here, so:
-//   - someone dials the club's number: they're logged and connected to the representative;
+//   - someone dials Val's number: they're logged and connected to the representative;
 //   - ?step=after&call=<id>: the representative's leg finished; log connected or missed and tell
 //     the member if nobody picked up;
 //   - ?mode=announce: the guest version (the representative hears one recorded line).
@@ -37,7 +37,7 @@ async function texml(req: Request) {
   }
   if (p("mode") === "announce" || !rep || !from) return xml(announceXml());
 
-  // Someone dialed the club's number: log it, then connect them like a member's call.
+  // Someone dialed Val's number: log it, then connect them like a member's call.
   const id = crypto.randomUUID().slice(0, 12);
   await agentFetch(`/calls`, {
     method: "POST",

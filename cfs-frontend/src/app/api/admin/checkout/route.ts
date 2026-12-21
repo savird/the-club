@@ -1,4 +1,4 @@
-// The Club team checks out a member's cart for them. The backend applies the same rules as any
+// The Val team checks out a member's cart for them. The backend applies the same rules as any
 // checkout (Arizona's purchase limit, tax, free delivery), empties the cart, puts the order on the
 // Deliveries board and texts the member that it's placed.
 import { denied, isAdmin } from "@/lib/admin/auth";

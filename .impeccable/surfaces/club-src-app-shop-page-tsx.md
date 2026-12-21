@@ -5,7 +5,7 @@ primary_target: "club/src/app/shop/page.tsx"
 related_targets: ["club/src/app/page.tsx","club/src/app/join/page.tsx","club/src/app/checkout/page.tsx"]
 ---
 
-# The Club — demo site (all routes)
+# Val — demo site (all routes)
 
 Scope: age gate, /, /join, /shop (+ product drawer, phone panel), /checkout, /orders/[id], /account, /account/subscriptions. Visual-only pass: no AI backend; the concierge chat shows a frozen Scene 2 state.
 Modes: / is Persuade; join, shop, checkout, orders and account are Operate.

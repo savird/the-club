@@ -1,19 +1,20 @@
-"""The Club team's console (the shop's /admin pages).
+"""The Val team's console (the shop's /admin pages).
 
 The shop checks the admin's sign-in (a signed cookie, cfs-frontend/src/lib/admin/auth.ts) and only
 then calls these, the same way it calls everything else here (x-nora-secret when hosted).
 """
 import asyncio
+import re
 import time
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agent import shop
 from app.channels import delivery, onfleet
-from app.core import config
+from app.core import config, trip_report
 from app.store import call_log, cart_store, kv, orders
 
 router = APIRouter(prefix="/admin")
@@ -58,7 +59,7 @@ class CartChange(BaseModel):
 
 @router.post("/cart")
 def change_cart(req: CartChange):
-    """The team changes a member's cart; the member's open site shows a "From the Club team" card."""
+    """The team changes a member's cart; the member's open site shows a "From the Val team" card."""
     if req.member not in shop.MEMBERS:
         return JSONResponse({"message": "Bad request."}, status_code=400)
     if req.id not in shop.BY_ID:
@@ -103,3 +104,69 @@ async def change_order(oid: str, req: OrderChange):
         except onfleet.OnfleetError as e:  # e.g. the driver already started it; the team sorts it out in Onfleet
             o = orders.set_onfleet(oid, {**(o.get("onfleet") or {}), "error": f"Couldn't cancel in Onfleet. {e}"}) or o
     return {"ok": True, "order": o}
+
+
+def _digits(s: str) -> str:
+    return re.sub(r"\D", "", s or "")
+
+
+def find_members(q: str) -> list[dict]:
+    """Members a search names. A username (the member's id), email or phone matches exactly;
+    otherwise a part of the username, email or name will do."""
+    q = q.strip().lower().lstrip("@")
+    if not q:
+        return []
+    exact = [
+        m for mid, m in shop.MEMBERS.items()
+        if q == mid.lower() or q == (m.get("email") or "").lower()
+        or (len(_digits(q)) >= 7 and _digits(q)[-10:] == _digits(m.get("phone") or "")[-10:])
+    ]
+    if exact:
+        return exact
+    def name(m: dict) -> str:
+        return " ".join(p for p in (m.get("first"), m.get("last")) if p).lower()
+    return [m for mid, m in shop.MEMBERS.items() if q in mid.lower() or q in (m.get("email") or "").lower() or q in name(m)]
+
+
+def _trip_row(o: dict) -> dict:
+    """One delivery as the trip-report search lists it. A delivery still on the road has no filed
+    report yet; its report page shows the record as it fills in."""
+    rec = o.get("trip_report")
+    report = None
+    if rec:
+        checks = rec.get("checks") or []
+        report = {
+            "number": rec.get("number"),
+            "outcome": rec.get("outcome"),
+            "filed_at": rec.get("filed_at"),
+            "agent": (rec.get("agent") or {}).get("name"),
+            "retail_value": rec.get("retail_value"),
+            "charged": rec.get("charged"),
+            "checks_passed": sum(1 for c in checks if c.get("status") == "pass"),
+            "checks_total": len(checks),
+            "intact": trip_report.verify(rec),  # False: the record changed after it was filed
+        }
+    return {
+        "order": o["id"],
+        "member": o.get("member"),
+        "placed_at": o.get("placed_at"),
+        "status": o.get("status"),
+        "driver": (o.get("driver") or {}).get("name"),
+        "address_line": o.get("address_line") or "",
+        "total": o.get("total"),
+        "report": report,
+    }
+
+
+@router.get("/trips")
+def trips(username: str = Query("", max_length=80)):
+    """Trip reports by member: every delivery for the member(s) the username names, newest first."""
+    found = find_members(username)
+    ids = {m["id"] for m in found}
+    rows = [_trip_row(o) for o in orders.all_orders() if o.get("member") in ids]
+    rows.sort(key=lambda r: r["placed_at"] or 0, reverse=True)
+    return {
+        "query": username.strip(),
+        "members": [{k: m.get(k) for k in ("id", "first", "last", "email", "phone")} for m in found],
+        "trips": rows,
+    }

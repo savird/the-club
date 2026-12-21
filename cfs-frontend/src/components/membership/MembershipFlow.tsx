@@ -9,7 +9,7 @@ import { ArizonaCheck, AZ_CHECKS } from "@/app/join/ArizonaCheck";
 import { CaptureFrame, Checklist, FailCard, ResultCard, SampleId, useChecks, useDocCheck, verifyDocument, type DocResult } from "@/app/join/Verify";
 
 /*
- * Joining the Club: account, ID, the state eligibility check
+ * Joining Val: account, ID, the state eligibility check
  * (AZDHS, simulated), bank, plan. The plan step registers the member's mobile so they can text Val.
  * Used on its own at /join and inline at checkout, where it is the gate before the order.
  */

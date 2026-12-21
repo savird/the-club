@@ -27,7 +27,7 @@ export type OrderSnapshot = {
 const KEY = "club-orders";
 
 export function newOrderId() {
-  return `CL-${Math.floor(20600 + Math.random() * 79000)}`;
+  return `VL-${Math.floor(20600 + Math.random() * 79000)}`;
 }
 
 export function saveOrder(o: OrderSnapshot) {

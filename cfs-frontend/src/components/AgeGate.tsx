@@ -72,7 +72,7 @@ export function AgeGate() {
           Are you 21 or older?
         </h1>
         <p className="mx-auto mt-4 max-w-[34ch] text-[14px] text-[var(--color-muted)]">
-          The Club is a private delivery service for adults in Arizona.
+          Val is a private delivery service for adults in Arizona.
         </p>
         <div className="mt-8 grid grid-cols-2 gap-3">
           <button className="btn btn-outline" onClick={() => router.push("/come-back-later")}>

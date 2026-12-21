@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-11-07T20:00:00+00:00",
-  "title": "Design System: The Club",
+  "title": "Design System: Val",
   "extensions": {
     "colorMeta": {
       "canvas": {
@@ -96,7 +96,7 @@
       },
       "brass": {
         "role": "primary",
-        "displayName": "Club Brass",
+        "displayName": "Val Brass",
         "canonical": "oklch(55.2% 0.076 73)",
         "tonalRamp": [
           "oklch(15% 0.034 73)",
@@ -378,7 +378,7 @@
       "name": "Member Header Nav",
       "kind": "nav",
       "description": "Monogram wordmark left, low-weight muted links right.",
-      "html": "<nav class=\"ds-nav\"><a class=\"ds-wm\" href=\"#\"><svg width=\"36\" height=\"36\" viewBox=\"0 0 40 40\"><circle cx=\"20\" cy=\"20\" r=\"19\" fill=\"none\" stroke=\"#8d6b3d\"/><circle cx=\"20\" cy=\"20\" r=\"16\" fill=\"none\" stroke=\"#8d6b3d\" stroke-width=\".5\" opacity=\".5\"/><text x=\"20\" y=\"27\" text-anchor=\"middle\" font-family=\"Cormorant Garamond,Georgia,serif\" font-size=\"21\" font-weight=\"500\" fill=\"#2b261f\">C</text></svg><span>The Club</span></a><span class=\"ds-links\"><a href=\"#\">Concierge</a><a href=\"#\">Monthly box</a><a href=\"#\">Account</a></span></nav>",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-wm\" href=\"#\"><svg width=\"36\" height=\"36\" viewBox=\"0 0 40 40\"><circle cx=\"20\" cy=\"20\" r=\"19\" fill=\"none\" stroke=\"#8d6b3d\"/><circle cx=\"20\" cy=\"20\" r=\"16\" fill=\"none\" stroke=\"#8d6b3d\" stroke-width=\".5\" opacity=\".5\"/><text x=\"20\" y=\"27\" text-anchor=\"middle\" font-family=\"Cormorant Garamond,Georgia,serif\" font-size=\"21\" font-weight=\"500\" fill=\"#2b261f\">V</text></svg><span>Val</span></a><span class=\"ds-links\"><a href=\"#\">Concierge</a><a href=\"#\">Monthly box</a><a href=\"#\">Account</a></span></nav>",
       "css": ".ds-nav{display:flex;align-items:center;justify-content:space-between;height:76px;padding:0 24px;background:#f7f2ea;border-bottom:1px solid rgb(43 38 31/.12)}.ds-wm{display:inline-flex;align-items:center;gap:12px;color:#2b261f;text-decoration:none;font:500 22px/1 'Cormorant Garamond',Georgia,serif;letter-spacing:.01em}.ds-links{display:flex;gap:4px}.ds-links a{padding:8px 12px;border-radius:6px;color:#6c6457;font:14px Inter,system-ui,sans-serif;text-decoration:none;transition:color 160ms}.ds-links a:hover{color:#2b261f}.ds-links a:focus-visible,.ds-wm:focus-visible{outline:2px solid #8d6b3d;outline-offset:3px}"
     },
     {
@@ -415,7 +415,7 @@
   ],
   "narrative": {
     "northStar": "The Members' Desk in Daylight",
-    "overview": "**Creative North Star: \"The Members' Desk in Daylight\"**\n\nThe Club is a private members' desk in warm daylight: a cream and white room, dark umber type, and a little brass where a hand would touch. It is quiet, editorial and discreet. The conversation with the concierge and the ledger of what the member is getting are the store; there is no product-tile grid and no support-chat chrome. Density is low on public pages (96–128px between sections, generous measure) and calm but working on member surfaces, where a three-column desk (filters, conversation, cart) holds everything at once.\n\nHierarchy comes from type, hairlines and slight tonal steps, not from boxes or shadows. Cormorant Garamond carries every headline and every price numeral, so money reads in the same voice as the brand. Inter does all the interface work. Brass is rare and always means one of three things: the primary action, a selected state, or the member price. There is no photography: where an image would sit, soft moving light does the work (a WebGL molten flow on the landing page, a drifting CSS aurora elsewhere); products are drawn vessels, never photographs of cannabis.\n\nThe binding visual standard is the client's Premium Visual Design Implementation Guide together with the brief's look-and-feel section (Cormorant Garamond + Inter). At the user's request the palette later moved from the original dark green-black world to beige and white, and photography was replaced with moving aurora light; this file records the shipped light world.",
+    "overview": "**Creative North Star: \"The Members' Desk in Daylight\"**\n\nVal is a private members' desk in warm daylight: a cream and white room, dark umber type, and a little brass where a hand would touch. It is quiet, editorial and discreet. The conversation with the concierge and the ledger of what the member is getting are the store; there is no product-tile grid and no support-chat chrome. Density is low on public pages (96–128px between sections, generous measure) and calm but working on member surfaces, where a three-column desk (filters, conversation, cart) holds everything at once.\n\nHierarchy comes from type, hairlines and slight tonal steps, not from boxes or shadows. Cormorant Garamond carries every headline and every price numeral, so money reads in the same voice as the brand. Inter does all the interface work. Brass is rare and always means one of three things: the primary action, a selected state, or the member price. There is no photography: where an image would sit, soft moving light does the work (a WebGL molten flow on the landing page, a drifting CSS aurora elsewhere); products are drawn vessels, never photographs of cannabis.\n\nThe binding visual standard is the client's Premium Visual Design Implementation Guide together with the brief's look-and-feel section (Cormorant Garamond + Inter). At the user's request the palette later moved from the original dark green-black world to beige and white, and photography was replaced with moving aurora light; this file records the shipped light world.",
     "keyCharacteristics": [
       "Light, warm, architectural: cream and white surfaces, dark umber type, about 5% brass.",
       "Hairlines (1px, 12–20% umber) separate everything; shadows appear only on things that float.",
@@ -452,7 +452,7 @@
       }
     ],
     "dos": [
-      "**Do** use Club Brass (#8d6b3d) only for action, selection or progress, member value, or the seal; keep it near 5% of the screen.",
+      "**Do** use Val Brass (#8d6b3d) only for action, selection or progress, member value, or the seal; keep it near 5% of the screen.",
       "**Do** set every price the member pays as a Cormorant 600 lining, tabular numeral, and every retail price as small struck Inter.",
       "**Do** use the member ledger (retail struck, member in brass, bundle beneath in Lit Brass) wherever a price appears, at 18, 22 or 30px.",
       "**Do** separate regions with 1px hairlines at 12% umber and outline interactive controls at 20% umber.",

@@ -11,11 +11,11 @@ import { DeliveryMap, type MapStop } from "@/components/DeliveryMap";
 import { buildTrip, fallbackOrder, loadOrder, snapshotFromLive, type FiledTrip, type Trip } from "@/lib/trip";
 
 /*
- * Order tracking, live. The Club team works the order in the admin (packed, driver assigned, out,
+ * Order tracking, live. The Val team works the order in the admin (packed, driver assigned, out,
  * delivered) or the driver does in Onfleet; this page polls every two seconds and moves through the
  * stages a member expects from a delivery app:
  *   confirmed -> packing -> driver assigned -> on the way -> almost there -> delivered
- * Times come from the order's own history, so a reload shows the same thing. An order the Club
+ * Times come from the order's own history, so a reload shows the same thing. An order Val
  * doesn't have (an old link, the demo without the backend) plays a short scripted version.
  */
 
@@ -37,7 +37,7 @@ type Stage = "confirmed" | "packing" | "assigned" | "out" | "arriving" | "delive
 
 const STEPS = ["Confirmed", "Packed", "Driver assigned", "On the way", "Delivered"] as const;
 const STEP_OF: Record<Stage, number> = { confirmed: 0, packing: 1, assigned: 2, out: 3, arriving: 3, delivered: 4, canceled: 0 };
-const LIVE_TRIP_MS = 12 * 60_000; // how long the drive is shown to take once the driver leaves the Club
+const LIVE_TRIP_MS = 12 * 60_000; // how long the drive is shown to take once the driver leaves Val
 const DEMO_TRIP_MS = 40_000;
 const ARRIVING = 0.85; // share of the drive after which the driver is "almost there"
 const HOLD = 0.96; // the car waits just short of the door until the delivery is marked done
@@ -45,7 +45,7 @@ const HOLD = 0.96; // the car waits just short of the door until the delivery is
 const clock = (at?: number | null) => (at ? new Date(at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null);
 const lastAt = (o: LiveOrder | null, s: Status) => [...(o?.history ?? [])].reverse().find((h) => h.status === s)?.at ?? null;
 
-/** The scripted order for links the Club doesn't know: walks every stage in under a minute. */
+/** The scripted order for links Val doesn't know: walks every stage in under a minute. */
 function useScripted(enabled: boolean, driver: Driver | null) {
   const [o, setO] = useState<LiveOrder | null>(null);
   useEffect(() => {
@@ -72,7 +72,7 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
   // The trip report for this order (driver and vehicle are drawn at random per order).
   const [trip, setTrip] = useState<Trip | null>(null);
 
-  // Live order from the Club, polled every two seconds. null: the Club doesn't have it.
+  // Live order from Val, polled every two seconds. null: Val doesn't have it.
   const [live, setLive] = useState<LiveOrder | null | undefined>(undefined);
   useEffect(() => {
     let stop = false;
@@ -132,9 +132,9 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
   const where = known ? known.line.split(",")[0] : to || (ADDRESSES.find((x) => x.id === "home")?.line.split(",")[0] ?? "");
 
   const copy: Record<Stage, { title: string; sub: string }> = {
-    confirmed: { title: "Order confirmed", sub: "The Club team is packing your order." },
+    confirmed: { title: "Order confirmed", sub: "The Val team is packing your order." },
     packing: { title: "Your order is packed", sub: "Finding your driver now." },
-    assigned: { title: `${first} is picking up your order`, sub: `${first} is heading to the Club and will be on the way shortly.` },
+    assigned: { title: `${first} is picking up your order`, sub: `${first} is heading to Val and will be on the way shortly.` },
     out: { title: `Arriving in about ${eta} min`, sub: `${first} picked up your order and is on the way.` },
     arriving: order?.arrived_at
       ? { title: `${first} is at your door`, sub: "Have your ID ready. Members 21+ only, name must match the order." }
@@ -167,12 +167,12 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
     prev.current = stage;
   }, [stage, order, first]);
   useEffect(() => {
-    document.title = `${copy[stage].title} · The Club`;
+    document.title = `${copy[stage].title} · Val`;
   });
 
   const timeline: { label: string; at: number | null; done: boolean }[] = [
     { label: "Order placed", at: order?.placed_at ?? lastAt(order, "confirmed"), done: true },
-    { label: "Packed at the Club", at: lastAt(order, "packed"), done: step >= 1 },
+    { label: "Packed at Val", at: lastAt(order, "packed"), done: step >= 1 },
     { label: driver ? `${driver.name} assigned` : "Driver assigned", at: order?.driver_at ?? null, done: step >= 2 },
     { label: "Picked up, on the way", at: outAt, done: step >= 3 },
     { label: "Delivered, ID checked", at: deliveredAt, done: step >= 4 },
@@ -242,7 +242,7 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
 
         <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_380px]">
           <div className="flex flex-col gap-8">
-            {/* Real street map: the Club, the driver (a fixed demo spot) and the member, with the road route */}
+            {/* Real street map: Val, the driver (a fixed demo spot) and the member, with the road route */}
             <figure className="relative overflow-hidden rounded-[var(--radius-panel)] border border-[var(--color-hairline)]">
               <DeliveryMap
                 stops={mapStops}
@@ -253,7 +253,7 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
                   : "club"
                 }
                 className="h-[320px] sm:h-[380px]"
-                label={showCar ? (stage === "assigned" ? `Map: ${first} is picking up at the Club` : `Map: ${first} is on the way to ${where}`) : "Map: your order is at the Club"}
+                label={showCar ? (stage === "assigned" ? `Map: ${first} is picking up at Val` : `Map: ${first} is on the way to ${where}`) : "Map: your order is at Val"}
               />
               <figcaption className="px-4 py-2 text-[12px] text-[var(--color-faint)]">
                 {showCar ? "Demo: the driver’s spot is shown at each step, not live." : "Your driver appears here once one is assigned."}

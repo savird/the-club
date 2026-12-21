@@ -2,7 +2,7 @@
   "_about": "Scripted iMessages from Val, sent from this Mac's Messages app to NORA_IMESSAGE_TO. {first}, {count}, {total}, {order}, {driver} and {eta} are filled in when the texts are sent.",
   "gap_seconds": 2.2,
   "start": [
-    "Hi {first}, it's Val from The Club. You stepped away with {count} in your cart, {total} with free delivery tonight.",
+    "Hi {first}, it's Val. You stepped away with {count} in your cart, {total} with free delivery tonight.",
     "Reply YES and I'll send it, or tell me what you'd like to change."
   ],
   "confirmed": [
@@ -16,7 +16,7 @@
     "Your order's on its way. Reply here anytime if you need anything."
   ],
   "yes_words": ["yes", "y", "yep", "yeah", "yup", "sure", "ok", "okay", "send it", "do it", "go ahead", "confirm"],
-  "order": "CL-20512",
+  "order": "VL-20512",
   "driver": "Marco",
   "eta": "7:40 PM"
 }

@@ -103,7 +103,7 @@ export function TripReport({ id }: { id: string }) {
   const [trip, setTrip] = useState<Trip | null>(null);
   const [saved, setSaved] = useState(true);
   const [live, setLive] = useState<LiveOrder | null>(null);
-  // The order as the Club has it (driver, times, status), refreshed while the trip is still open,
+  // The order as Val has it (driver, times, status), refreshed while the trip is still open,
   // so the report fills in as the order is packed, driven, handed off and the car comes back.
   useEffect(() => {
     let stop = false;

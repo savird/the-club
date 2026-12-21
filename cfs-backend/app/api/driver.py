@@ -23,7 +23,7 @@ from app.store import orders
 router = APIRouter(prefix="/driver")
 
 PREMISES = config.load("compliance.json")["premises"]
-PREMISES_AT = [-112.024, 33.4373]  # [lng, lat] of the Club (the Onfleet hub)
+PREMISES_AT = [-112.024, 33.4373]  # [lng, lat] of Val (the Onfleet hub)
 ADDRESSES = config.load("member.json")["addresses"]
 
 # Demo pay: guaranteed base plus distance, plus the member's whole tip.
@@ -70,7 +70,7 @@ def _view(o: dict) -> dict:
         "address_label": o.get("address_label") or "",
         "address_line": o.get("address_line") or "",
         "location": where,
-        "pickup": {"name": "The Club", "address": PREMISES["address"], "location": PREMISES_AT},
+        "pickup": {"name": "Val", "address": PREMISES["address"], "location": PREMISES_AT},
         "day": o.get("day") or "Today",
         "slot": o.get("slot") or "",
         "items": items,
@@ -176,7 +176,7 @@ async def step(did: str, oid: str, req: Step):
 
     if req.action == "drop":
         if o["status"] == "out":
-            return JSONResponse({"message": "You've picked this order up. Deliver it or return it to the Club."}, status_code=409)
+            return JSONResponse({"message": "You've picked this order up. Deliver it or return it to Val."}, status_code=409)
         if task:
             try:
                 await asyncio.to_thread(onfleet.assign, task, None)

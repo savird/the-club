@@ -26,7 +26,7 @@ export function SignIn({ next }: { next: string }) {
         <div className="w-full max-w-[420px]">
           <div className="border border-[var(--color-hairline-strong)] bg-[var(--color-raised)] p-7 sm:p-10">
             <h1 className="display text-[34px]">Sign in</h1>
-            <p className="mt-2 text-[14px] text-[var(--color-muted)]">Welcome back to the Club.</p>
+            <p className="mt-2 text-[14px] text-[var(--color-muted)]">Welcome back to Val.</p>
 
             <form
               className="mt-8 space-y-5"
@@ -34,7 +34,7 @@ export function SignIn({ next }: { next: string }) {
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
                 if (!signIn(String(f.get("login") ?? ""), String(f.get("password") ?? ""))) {
-                  setError("That email or password doesn’t match a Club account.");
+                  setError("That email or password doesn’t match a Val account.");
                   return;
                 }
                 setError("");
@@ -69,13 +69,13 @@ export function SignIn({ next }: { next: string }) {
             </form>
 
             <p className="mt-5 text-[12px] leading-relaxed text-[var(--color-faint)]">
-              Demo accounts only. Sign in with your Club email or mobile number; nothing leaves this browser.
+              Demo accounts only. Sign in with your Val email or mobile number; nothing leaves this browser.
             </p>
           </div>
 
           <div className="mt-8 flex items-center gap-4 text-[13px] text-[var(--color-muted)]">
             <span className="h-px flex-1 bg-[var(--color-hairline-strong)]" />
-            New to the Club?
+            New to Val?
             <span className="h-px flex-1 bg-[var(--color-hairline-strong)]" />
           </div>
           <Link href="/shop" className="btn btn-lg btn-outline mt-5 w-full">

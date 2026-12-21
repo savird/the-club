@@ -4,7 +4,7 @@
   "email": "scott.b@example.com",
   "phone": "(602) 555-0147",
   "since": "March 2026",
-  "plan": "Club Monthly",
+  "plan": "Val Monthly",
   "address": "418 Ocotillo Lane, Phoenix, AZ 85018",
   "bank": "Checking ••••1234",
   "likes": [
@@ -18,7 +18,7 @@
   ],
   "pastOrders": [
     {
-      "id": "CL-20418",
+      "id": "VL-20418",
       "date": "Oct 24, 2026",
       "items": [
         "Pineapple Haze Distillate Cartridge",
@@ -37,7 +37,7 @@
       "total": 39.6
     },
     {
-      "id": "CL-20177",
+      "id": "VL-20177",
       "date": "Oct 3, 2026",
       "items": [
         "LA Baker Limited Harvest Flower × 2"
@@ -51,7 +51,7 @@
       "total": 45.6
     },
     {
-      "id": "CL-19902",
+      "id": "VL-19902",
       "date": "Sep 12, 2026",
       "items": [
         "Cap Junky Preroll 14 Party Pack",
@@ -70,7 +70,7 @@
       "total": 40.8
     },
     {
-      "id": "CL-19655",
+      "id": "VL-19655",
       "date": "Aug 22, 2026",
       "items": [
         "Strawberry Whip Distillate Cartridge",
@@ -89,7 +89,7 @@
       "total": 39.6
     },
     {
-      "id": "CL-19380",
+      "id": "VL-19380",
       "date": "Jul 30, 2026",
       "items": [
         "Pineapple Haze Distillate Cartridge",
@@ -108,7 +108,7 @@
       "total": 27.59
     },
     {
-      "id": "CL-19104",
+      "id": "VL-19104",
       "date": "Jul 8, 2026",
       "items": [
         "Cherry Limeade Distillate All-In-One",

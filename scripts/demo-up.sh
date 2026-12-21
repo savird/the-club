@@ -55,7 +55,7 @@ sleep 1
 TEXTING=$(curl -s localhost:8100/sms/status || echo '{}')
 
 echo
-echo "  The Club is running."
+echo "  Val is running."
 echo "  ─────────────────────────────────────────────"
 [ -n "$URL" ] && echo "  Open on any device:  $URL/shop"
 echo "  On this Mac:         http://localhost:$PORT/shop"

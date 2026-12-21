@@ -84,7 +84,7 @@ struct AccountView: View {
                     Avatar(name: dash.driver.name, size: 60)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(dash.driver.name).font(.display(26)).foregroundStyle(Palette.ink)
-                        Text("Club delivery agent").font(.system(size: 13)).foregroundStyle(Palette.muted)
+                        Text("Val delivery agent").font(.system(size: 13)).foregroundStyle(Palette.muted)
                     }
                 }
                 VStack(spacing: 0) {
@@ -93,7 +93,7 @@ struct AccountView: View {
                     Hairline()
                     row("Plate", dash.driver.plate ?? "—")
                     Hairline()
-                    row("Dispatch", session.onfleet ? "Onfleet connected" : "Club board (demo)")
+                    row("Dispatch", session.onfleet ? "Onfleet connected" : "Val board (demo)")
                     Hairline()
                     row("Server", Config.apiBase.host ?? "—")
                     Hairline()

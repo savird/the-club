@@ -367,7 +367,7 @@ async def _reply(handle: str, text: str) -> None:
             _save_thread(handle, thread)
     if order_plan and cart_store.lines(mid):
         await _say(handle, "Checking your order with the Arizona Department of Health Services…")
-        await asyncio.sleep(2)  # a beat, as if the state is answering (demo: the check is the Club's own rule)
+        await asyncio.sleep(2)  # a beat, as if the state is answering (demo: the check is Val's own rule)
         cart = cart_store.lines(mid)
         problem = shop.limit_problem(cart)
         if problem:
@@ -511,7 +511,7 @@ def reset() -> dict:
 
 
 def _order_text(o: dict, status: str, first: str) -> str | None:
-    """What Val texts when the Club team moves a delivery along. None: nothing to say for this step."""
+    """What Val texts when the Val team moves a delivery along. None: nothing to say for this step."""
     oid, d = o["id"], o.get("driver") or {}
     where = (o.get("address_label") or "your address").lower()
     link = f" Track it here: {_link_base()}/orders/{oid}" if _link_base() else ""
@@ -551,7 +551,7 @@ async def notify_order(o: dict, status: str) -> dict:
 
 
 async def admin_checkout(mid: str, day: str, window: str, address: str, notify: bool = True) -> dict:
-    """The Club team checks out a member's cart for them (admin). Same rules as checking out by text:
+    """The Val team checks out a member's cart for them (admin). Same rules as checking out by text:
     Arizona's purchase limit, tax, free delivery. The cart empties and the order lands on the board."""
     m = shop.MEMBERS.get(mid)
     if not m:
@@ -581,7 +581,7 @@ async def admin_checkout(mid: str, day: str, window: str, address: str, notify: 
     if notify and len(_digits(m.get("phone", ""))) == 10:
         handle = f"+1{_digits(m['phone'])}"
         text = (
-            f"Hi {m['first']}, it's {config.load('persona.json')['name']}. The Club team placed order {o['id']} for you: "
+            f"Hi {m['first']}, it's {config.load('persona.json')['name']}. The Val team placed order {o['id']} for you: "
             f"{n} item{'s' if n != 1 else ''}, ${total:.2f} with tax, free delivery. "
             f"Arriving {day.lower()} {window} at {where['label'].lower()}."
             + (f" {_link_base()}{path}" if _link_base() else "")
@@ -589,7 +589,7 @@ async def admin_checkout(mid: str, day: str, window: str, address: str, notify: 
         try:
             await asyncio.to_thread(_send, handle, text)
             thread = _load_thread(handle)
-            thread["sent_first"] = f'a note that the Club team placed order {o["id"]} for them: "{text}"'
+            thread["sent_first"] = f'a note that the Val team placed order {o["id"]} for them: "{text}"'
             _save_thread(handle, thread)
             texted = {"sent": True, "text": text}
         except Exception as ex:

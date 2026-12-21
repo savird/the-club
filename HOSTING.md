@@ -1,4 +1,4 @@
-# Putting The Club online (free)
+# Putting Val online (free)
 
 The shop and Val (web chat, voice and ID reading) run as **one Vercel project** on the free
 Hobby plan. Anyone with the link and password can use it, with this Mac turned off.

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SignIn } from "./SignIn";
 
-export const metadata: Metadata = { title: "Sign in · The Club" };
+export const metadata: Metadata = { title: "Sign in · Val" };
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;

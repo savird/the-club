@@ -1,7 +1,7 @@
-# Club Driver (iOS)
+# Val Driver (iOS)
 
 The driver app, in SwiftUI. It replaces the old `/driver` web page and keeps the same flow:
-go online → accept an offer → pick up at the Club (check items, seal) → drive → arrive →
+go online → accept an offer → pick up at Val (check items, seal) → drive → arrive →
 check ID (valid ID, name matches, 21+ by date of birth) → complete, or return the order.
 
 ## Where it sends requests

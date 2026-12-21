@@ -117,7 +117,7 @@ export function BankLink({ onLinked }: { onLinked: (summary: string | null) => v
             <ul className="space-y-3 text-[14px]">
               {[
                 `You'll sign in on ${b.short}'s own secure page.`,
-                "The Club never sees your username or password.",
+                "Val never sees your username or password.",
                 "You choose which account pays for orders.",
               ].map((t) => (
                 <li key={t} className="flex gap-2.5">
@@ -187,7 +187,7 @@ export function BankLink({ onLinked }: { onLinked: (summary: string | null) => v
             </fieldset>
             <p className="mt-4 flex gap-2 text-[13px] text-[var(--color-muted)]">
               <ShieldCheck size={16} className="mt-px shrink-0 text-[var(--color-sage)]" aria-hidden />
-              The Club sees only the account name and last four digits. Your sign-in details are never shared.
+              Val sees only the account name and last four digits. Your sign-in details are never shared.
             </p>
             <button className="btn btn-primary mt-5 w-full" onClick={() => setStage("linking")}>
               Link {acct.kind.toLowerCase()} ••••{acct.mask} <ChevronRight size={16} aria-hidden />

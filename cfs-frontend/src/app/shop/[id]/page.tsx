@@ -11,19 +11,19 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   await loadData();
   const p = findProduct((await params).id);
-  if (!p) return { title: "Not found · The Club" };
+  if (!p) return { title: "Not found · Val" };
   // Link previews (iMessage, Slack): when Val texts this page, the phone shows the photo and price.
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3100";
   const proto = (h.get("x-forwarded-proto") ?? "http").split(",")[0];
   const base = `${proto}://${host.split(",")[0]}`;
   const title = `${p.name} · $${p.member_price.toFixed(2)} for members`;
-  const description = `${p.brand} · ${p.format} · ${p.potency}. Free delivery tonight from The Club.`;
+  const description = `${p.brand} · ${p.format} · ${p.potency}. Free delivery tonight from Val.`;
   return {
-    title: `${p.name} · The Club`,
+    title: `${p.name} · Val`,
     description,
     metadataBase: new URL(base),
-    openGraph: { title, description, siteName: "The Club", type: "website", images: [{ url: p.image, width: 900, height: 900, alt: p.name }] },
+    openGraph: { title, description, siteName: "Val", type: "website", images: [{ url: p.image, width: 900, height: 900, alt: p.name }] },
     twitter: { card: "summary_large_image", title, description, images: [p.image] },
   };
 }

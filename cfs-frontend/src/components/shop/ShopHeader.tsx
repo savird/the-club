@@ -132,7 +132,7 @@ function AccountMenu() {
                 Sign in
               </Link>
               <p className="mt-4 text-[13px] leading-relaxed text-[var(--color-muted)]">
-                New here? Keep browsing and fill your cart. You&rsquo;ll join the Club at checkout and unlock member prices.
+                New here? Keep browsing and fill your cart. You&rsquo;ll join Val at checkout and unlock member prices.
               </p>
             </>
           )}

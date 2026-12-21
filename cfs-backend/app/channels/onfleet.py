@@ -134,7 +134,7 @@ def _address(line: str) -> dict:
 
 
 def _recipient(order: dict, member: dict | None) -> dict:
-    name = " ".join(p for p in ((member or {}).get("first"), (member or {}).get("last")) if p) or "Club member"
+    name = " ".join(p for p in ((member or {}).get("first"), (member or {}).get("last")) if p) or "Val member"
     phone = (member or {}).get("phone", "")
     if TEST_MODE or not phone:
         # a fake number per order, so test tasks never hold a real one
@@ -152,7 +152,7 @@ def task_body(order: dict, member: dict | None, items: list[str]) -> dict:
         destination["location"] = loc
     when = " ".join(p for p in (order.get("day"), order.get("slot")) if p)
     notes = (
-        f"{'TEST ' if TEST_MODE else ''}Club order {order['id']}"
+        f"{'TEST ' if TEST_MODE else ''}Val order {order['id']}"
         + (f", deliver {when}" if when else "")
         + f". {len(items)} line{'s' if len(items) != 1 else ''}: {'; '.join(items)}."
         " Check ID at the door: 21+ only, name must match the order."
