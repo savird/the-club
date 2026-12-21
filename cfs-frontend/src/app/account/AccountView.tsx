@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Eye, ThumbsDown, ThumbsUp } from "lucide-react";
 import { MEMBER_SAVED, PAST_ORDERS, PERSONA, money } from "@/lib/data";
@@ -8,19 +9,25 @@ import { ReorderButton } from "@/components/shop/ReorderButton";
 import { SiteFooter } from "@/components/SiteChrome";
 import { ShopHeader } from "@/components/shop/ShopHeader";
 import { SignedInOnly } from "@/components/SignedInOnly";
+import { AddressSearch } from "@/components/shop/AddressSearch";
+import { loadOtherAddress, saveOtherAddress } from "@/lib/otherAddress";
 
-function Row({ label, value, action }: { label: string; value: React.ReactNode; action?: string }) {
+function Row({ label, value, action, onAction }: { label: string; value: React.ReactNode; action?: string; onAction?: () => void }) {
   return (
     <div className="grid grid-cols-[140px_1fr_auto] items-baseline gap-4 border-t border-[var(--color-hairline)] py-4 max-sm:grid-cols-[1fr_auto]">
       <dt className="text-[14px] text-[var(--color-muted)] max-sm:col-span-2">{label}</dt>
       <dd>{value}</dd>
-      {action ? <button className="btn-text text-[14px]">{action}</button> : <span />}
+      {action ? <button type="button" className="btn-text text-[14px]" onClick={onAction}>{action}</button> : <span />}
     </div>
   );
 }
 
 export function AccountView() {
   const me = useMember();
+  // Delivery address typed in here or at checkout (suggested as you type), kept in this browser.
+  const [address, setAddress] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
+  useEffect(() => setAddress(loadOtherAddress()?.line ?? null), []);
   return (
     <div className="min-h-dvh">
       <ShopHeader />
@@ -46,7 +53,20 @@ export function AccountView() {
               <dl>
                 <Row label="Email" value={me.email} action="Edit" />
                 <Row label="Mobile" value={<span className="tnum">{me.phone}</span>} action="Edit" />
-                <Row label="Delivery address" value={me.address} action="Change" />
+                <Row label="Delivery address" value={address ?? me.address} action={changing ? "Cancel" : "Change"} onAction={() => setChanging((c) => !c)} />
+                {changing && (
+                  <div className="pb-5">
+                    <AddressSearch
+                      autoFocus
+                      label="New delivery address"
+                      onCancel={() => setChanging(false)}
+                      onPick={(found) => {
+                        setAddress(saveOtherAddress(found).line);
+                        setChanging(false);
+                      }}
+                    />
+                  </div>
+                )}
                 <Row label="Pay with" value={<span className="tnum">{me.bank}</span>} action="Change" />
                 <Row label="ID" value="Verified at sign-up" />
               </dl>

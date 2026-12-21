@@ -15,6 +15,8 @@ export type OrderSnapshot = {
   day: "Today" | "Tomorrow";
   slot: string; // e.g. "7:00–8:00 PM"
   addressId: string;
+  /** Set when the member typed in an address that isn't one of their saved ones. */
+  address?: { label: string; line: string };
   lines: { id: string; qty: number }[];
   charged: number; // what the member paid for products (after member pricing and discounts, before tax and tip)
   tax: number;
@@ -98,7 +100,11 @@ export function snapshotFromLive(l: LiveOrder): OrderSnapshot {
     placedAt: new Date((l.placed_at ?? Date.now() / 1000) * 1000).toISOString(),
     day: l.day === "Tomorrow" ? "Tomorrow" : "Today",
     slot: l.slot || "7:00–8:00 PM",
-    addressId: (ADDRESSES.find((a) => a.label === l.address_label || a.line === l.address_line) ?? ADDRESSES[0]).id,
+    ...(() => {
+      const known = ADDRESSES.find((a) => a.label === l.address_label || a.line === l.address_line);
+      if (known || !l.address_line) return { addressId: (known ?? ADDRESSES[0]).id };
+      return { addressId: "other", address: { label: l.address_label || l.address_line.split(",")[0], line: l.address_line } };
+    })(),
     lines: l.lines ?? [],
     charged: total,
     tax: 0,
@@ -222,7 +228,7 @@ export function buildTrip(o: OrderSnapshot, live?: LiveOrder | null, nowMs = Dat
   const arrive = winStart + Math.floor(r() * Math.max(10, winEnd - winStart - 20));
   const returnAt = arrive + 8 + driveMin;
   const miles = Math.round((driveMin * 0.55 + r() * 2) * 10) / 10;
-  const address = ADDRESSES.find((a) => a.id === o.addressId) ?? ADDRESSES[0];
+  const address = o.address ?? ADDRESSES.find((a) => a.id === o.addressId) ?? ADDRESSES[0];
 
   // What actually happened, from the order's history. The return is logged once the drive back
   // (as long as the drive out, at least the planned time) has passed since the hand-off.

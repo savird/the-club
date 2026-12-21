@@ -147,7 +147,9 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
   const first = driver?.name.split(" ")[0] ?? "Your driver";
   const eta = Math.max(1, Math.ceil(((1 - progress) * tripMs) / 60_000));
   const etaClock = outAt ? clock(outAt + tripMs / 1000) : null;
-  const where = (ADDRESSES.find((x) => x.label === to) ?? ADDRESSES.find((x) => x.id === "home"))!.line.split(",")[0];
+  // a saved address by its label; a typed-in one arrives as its street line
+  const known = ADDRESSES.find((x) => x.label === to);
+  const where = known ? known.line.split(",")[0] : to || (ADDRESSES.find((x) => x.id === "home")?.line.split(",")[0] ?? "");
 
   const copy: Record<Stage, { title: string; sub: string }> = {
     confirmed: { title: "Order confirmed", sub: "The Club team is packing your order." },

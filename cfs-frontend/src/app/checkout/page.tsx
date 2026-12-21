@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, Landmark, Lock, MapPin, Repeat } from "lucide-react";
-import { ADDRESSES, DELIVERY_SLOTS, PERSONA, SUBSCRIBE, TAX_RATE, byId, everyLabel, limitProblem, money, subscribePct } from "@/lib/data";
+import { Check, ChevronLeft, Landmark, Lock, MapPin, Plus, Repeat } from "lucide-react";
+import { ADDRESSES, type Address, DELIVERY_SLOTS, PERSONA, SUBSCRIBE, TAX_RATE, byId, everyLabel, limitProblem, money, subscribePct } from "@/lib/data";
 import { isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
 import { newOrderId, saveOrder } from "@/lib/trip";
+import { loadOtherAddress, saveOtherAddress } from "@/lib/otherAddress";
+import { AddressSearch } from "@/components/shop/AddressSearch";
 import { Monogram, NoraAvatar, Wordmark } from "@/components/brand";
 import { useSession, useMember } from "@/lib/session";
 import { useShop } from "@/components/shop/ShopState";
@@ -150,6 +152,16 @@ export default function Checkout() {
   const [checking, setChecking] = useState(false); // Arizona purchase-limit check before placing
   const [limitError, setLimitError] = useState<string | null>(null);
   const [address, setAddress] = useState(ADDRESSES[0].id); // last used
+  // An address typed in at checkout (any street, suggested as you type), kept for next time.
+  const [other, setOther] = useState<Address | null>(null);
+  const [finding, setFinding] = useState(false);
+  useEffect(() => {
+    const saved = loadOtherAddress();
+    setOther(saved);
+    if (saved) setAddress("other"); // the last address typed in is the last one used
+  }, []);
+  const choices = other ? [...ADDRESSES, other] : ADDRESSES;
+  const chosen = choices.find((a) => a.id === address) ?? ADDRESSES[0];
   const [nora, setNora] = useState<string | null>(null); // banner while Nora is checking out
   const stopped = useRef(false);
   const pointer = useNoraPointer(() => ({ x: window.innerWidth - 160, y: window.innerHeight * 0.35 }));
@@ -342,9 +354,9 @@ export default function Checkout() {
             <Section title="Deliver to">
               <fieldset className="grid gap-2 sm:grid-cols-2">
                 <legend className="sr-only">Delivery address</legend>
-                {ADDRESSES.map((a) => (
+                {choices.map((a) => (
                   <label key={a.id} className="cursor-pointer">
-                    <input type="radio" name="address" className="peer sr-only" checked={address === a.id} onChange={() => setAddress(a.id)} />
+                    <input type="radio" name="address" className="peer sr-only" checked={address === a.id} onChange={() => { setAddress(a.id); setFinding(false); }} />
                     <span
                       data-nora={`address-${a.id}`}
                       className="flex h-full gap-3 rounded-none border border-[var(--color-hairline-strong)] p-4 transition-colors peer-checked:border-[var(--color-brass)] peer-checked:bg-[var(--color-brass)]/10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-brass)] hover:border-[var(--color-ivory)]/40"
@@ -360,7 +372,33 @@ export default function Checkout() {
                     </span>
                   </label>
                 ))}
+                <button
+                  type="button"
+                  aria-expanded={finding}
+                  onClick={() => setFinding((f) => !f)}
+                  className="flex h-full items-center gap-3 rounded-none border border-dashed border-[var(--color-hairline-strong)] p-4 text-left transition-colors hover:border-[var(--color-ivory)]/40"
+                >
+                  <Plus size={18} strokeWidth={1.4} className="shrink-0 text-[var(--color-muted)]" aria-hidden />
+                  <span>
+                    <span className="block font-medium">{other ? "A different address" : "Another address"}</span>
+                    <span className="mt-0.5 block text-[14px] text-[var(--color-muted)]">Deliver anywhere we can reach</span>
+                  </span>
+                </button>
               </fieldset>
+              {finding && (
+                <div className="mt-4">
+                  <AddressSearch
+                    autoFocus
+                    label="Deliver to this address"
+                    onCancel={() => setFinding(false)}
+                    onPick={(found) => {
+                      setOther(saveOtherAddress(found));
+                      setAddress("other");
+                      setFinding(false);
+                    }}
+                  />
+                </div>
+              )}
             </Section>
 
             <Section title="Delivery window">
@@ -558,7 +596,7 @@ export default function Checkout() {
                     return;
                   }
                   if (subWeeks) subs.add(lines.map((l) => ({ id: l.id, qty: l.qty })), subWeeks, isoIn(subWeeks * 7));
-                  const where = ADDRESSES.find((a) => a.id === address)?.label ?? "";
+                  const where = chosen.label;
                   // Each order gets its own id and a saved snapshot; the delivery trip report is built from it.
                   const id = newOrderId();
                   saveOrder({
@@ -566,7 +604,8 @@ export default function Checkout() {
                     placedAt: new Date().toISOString(),
                     day,
                     slot,
-                    addressId: address,
+                    addressId: chosen.id,
+                    ...(chosen.id === "other" ? { address: { label: chosen.label, line: chosen.line } } : {}),
                     lines: lines.map((l) => ({ id: l.id, qty: l.qty })),
                     charged: Math.round(due * 100) / 100,
                     tax,
@@ -583,7 +622,7 @@ export default function Checkout() {
                       day,
                       slot,
                       address_label: where,
-                      address_line: ADDRESSES.find((a) => a.id === address)?.line ?? "",
+                      address_line: chosen.line,
                       lines: lines.map((l) => ({ id: l.id, qty: l.qty })),
                       total: Math.round(total * 100) / 100,
                       tip: Math.round(tipAmt * 100) / 100,

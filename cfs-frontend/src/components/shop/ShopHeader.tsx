@@ -11,6 +11,7 @@ import { totals } from "@/components/cart";
 import { useShop } from "./ShopState";
 import { ThemeToggle } from "./ThemeToggle";
 import { ClubSeal } from "./Price";
+import { loadOtherAddress } from "@/lib/otherAddress";
 
 /** The store's top bar, used on every shopping and account page. */
 export function ShopHeader() {
@@ -145,6 +146,12 @@ function Header() {
   const me = useMember();
   const { lines, setCartOpen } = useShop();
   const { signedIn, member } = useSession();
+  // "Phoenix 85018", or the city and ZIP of an address the member typed in
+  const [area, setArea] = useState("Phoenix 85018");
+  useEffect(() => {
+    const parts = loadOtherAddress()?.line.split(", ") ?? [];
+    if (parts.length >= 3) setArea(`${parts[parts.length - 2]} ${parts[parts.length - 1].split(" ")[1] ?? ""}`.trim());
+  }, []);
   const t = totals(lines);
   const params = useSearchParams();
   const path = usePathname();
@@ -196,7 +203,7 @@ function Header() {
           </form>
           <Link href={signedIn ? "/account" : "/signin?next=/shop"} className="bar-link hidden shrink-0 items-center gap-1.5 text-[12px] text-[var(--color-muted)] 2xl:flex">
             <MapPin size={14} strokeWidth={1.25} aria-hidden />
-            {signedIn ? `Deliver to ${me.first} · Phoenix 85018` : "Delivering to Phoenix, AZ"}
+            {signedIn ? `Deliver to ${me.first} · ${area}` : "Delivering to Phoenix, AZ"}
           </Link>
         </div>
 
