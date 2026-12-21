@@ -14,7 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.agent.turn import run_turn
-from app.api import admin, calls, cart, chat, data, driver, onfleet, orders, sms, verify
+from app.api import admin, calls, cart, chat, data, driver, onfleet, orders, sms, verify, voice
 from app.channels import sms_bridge
 
 log = logging.getLogger("val")
@@ -50,5 +50,5 @@ async def require_shop_secret(request: Request, call_next):
     return await call_next(request)
 
 
-for module in (chat, data, cart, calls, orders, sms, verify, admin, onfleet, driver):
+for module in (chat, data, cart, calls, orders, sms, verify, admin, onfleet, driver, voice):
     app.include_router(module.router)
