@@ -253,6 +253,10 @@ export function ValChat() {
             split.push(e.d).forEach(sayLine);
           } else appendText(e.d);
           break;
+        case "say":
+          // a sentence that ends just before a tool call has no space after it yet: say it now
+          if (speak) sayLine(split.flush());
+          break;
         case "products":
           breakPara();
           show(() => patchVal((parts) => [...parts, { k: "products", picks: e.picks }]));
@@ -473,6 +477,16 @@ export function ValChat() {
   const canInterrupt = voiceMode && voice.state === "speaking";
   const last = msgs[msgs.length - 1];
   const thinking = busy && last?.from === "val" && last.parts.length === 0;
+  // What Val is really doing. By voice: "Speaking" only while her audio is playing, "Thinking" while a
+  // reply is being worked out or her next sentence is loading. "Typing" is only for the text chat.
+  const status =
+    voice.state === "listening" ? "Listening…"
+    : voice.audible ? "Speaking…"
+    : voiceMode && (busy || voice.state === "speaking") ? "Thinking…"
+    : voiceMode && voice.state === "paused" ? "Tap the mic to talk"
+    : busy ? "Typing…"
+    : unavailable ? "Not connected"
+    : `${PERSONA.role} · Available now`;
 
   return (
     <>
@@ -520,7 +534,7 @@ export function ValChat() {
               <div className="chat-part" style={{ animationDelay: "160ms" }}>
                 <h2 className="display text-[22px] leading-none">{PERSONA.name}</h2>
                 <p className="mt-1 text-[12px] text-[var(--color-muted)]">
-                  {voice.state === "listening" ? "Listening…" : voice.state === "speaking" ? "Speaking…" : voice.state === "paused" && voiceMode && !busy ? "Tap the mic to talk" : busy ? "Typing…" : unavailable ? "Not connected" : `${PERSONA.role} · Available now`}
+                  {status}
                 </p>
               </div>
             </div>
@@ -586,7 +600,7 @@ export function ValChat() {
             {thinking && (
               <li className="chat-part flex items-center gap-2.5">
                 <ValAvatar size={26} />
-                <span className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--color-raised-2)] px-3" aria-label={`${PERSONA.name} is typing`}>
+                <span className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--color-raised-2)] px-3" aria-label={`${PERSONA.name} is ${voiceMode ? "thinking" : "typing"}`}>
                   {[0, 1, 2].map((d) => (
                     <span key={d} className="typing-dot size-1.5 rounded-full bg-[var(--color-muted)]" style={{ animationDelay: `${d * 160}ms` }} />
                   ))}

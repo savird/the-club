@@ -19,6 +19,12 @@ log = logging.getLogger("val")
 
 client = anthropic.AsyncAnthropic(api_key=config.API_KEY) if config.API_KEY else None
 
+VOICE_NUDGE = (
+    "(Spoken reply: when you recommend, put what you'll say in show_products' spoken field and call "
+    "suggest_replies in the same reply.)"
+)
+# Tools that only put something on screen; their results need no reply from her.
+DISPLAY_ONLY = {"show_products", "suggest_replies"}
 FALLBACK = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
 
 
@@ -84,6 +90,10 @@ async def run_turn(req: ChatRequest, request: Request) -> AsyncIterator[str]:
                     async for event in stream:
                         if event.type == "text":
                             yield line({"t": "text", "d": event.text})
+                        elif event.type == "content_block_stop" and getattr(event.content_block, "type", "") == "text":
+                            # Her words are complete for now (a tool call may follow): the page can say the
+                            # last sentence at once instead of waiting for more text.
+                            yield line({"t": "say"})
                     message = await stream.get_final_message()
                 json_retries = 0
             except ValueError:
@@ -107,6 +117,16 @@ async def run_turn(req: ChatRequest, request: Request) -> AsyncIterator[str]:
             if message.stop_reason != "tool_use" or not tool_uses:
                 break
 
+            # What she says about the cards she's showing (show_products' spoken field, used when
+            # speaking): out first, as her words, so it's said as the cards appear.
+            said = " ".join(
+                str(tu.input.get("spoken") or "").strip() for tu in tool_uses if tu.name == "show_products" and isinstance(tu.input, dict)
+            ).strip()
+            if said:
+                yield line({"t": "turn"})
+                yield line({"t": "text", "d": said})
+                yield line({"t": "say"})
+
             results = []
             for tu in tool_uses:
                 out = run_tool(tu.name, tu.input, cart, emit, member=req.account == "member", phone=req.channel == "phone", member_id=req.member_id)
@@ -115,6 +135,10 @@ async def run_turn(req: ChatRequest, request: Request) -> AsyncIterator[str]:
                     yield line(e)
                 pending.clear()
             # All results for one assistant turn go back in a single user message.
+            if req.channel == "voice" and not any(tu.name in DISPLAY_ONLY for tu in tool_uses):
+                # Spoken replies: a nudge right after the lookup, so her answer and the cards come in one
+                # step instead of two (each step is silence the member hears).
+                results.append({"type": "text", "text": VOICE_NUDGE})
             produced.append({"role": "user", "content": results})
 
             # Setting the reply chips is the last act of a turn: once Val has spoken, stop here
@@ -124,6 +148,17 @@ async def run_turn(req: ChatRequest, request: Request) -> AsyncIterator[str]:
                 for m in produced if m["role"] == "assistant" for b in m["content"]
             )
             if spoke and all(tu.name == "suggest_replies" for tu in tool_uses):
+                break
+            # Said her answer and showed the cards in one go (how she replies when speaking): nothing is
+            # left to say, so skip another round trip to the model. Not if a card failed to show.
+            spoke_now = bool(said) or any(b.type == "text" and b.text.strip() for b in message.content)
+            if (
+                req.channel == "voice"
+                and spoke_now
+                and any(tu.name == "show_products" for tu in tool_uses)
+                and all(tu.name in DISPLAY_ONLY for tu in tool_uses)
+                and not any(r.get("is_error") for r in results)
+            ):
                 break
 
         yield line({"t": "done", "messages": produced})

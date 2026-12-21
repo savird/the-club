@@ -140,6 +140,62 @@ const NOTHING_MS = 8000;
 /** Empty listens in a row before pausing (about half a minute of silence). */
 const MAX_EMPTY = 3;
 
+/*
+ * Live transcription (Deepgram Flux, see listenStreamed). Flux ends the turn when it hears a finished
+ * thought: EOT_THRESHOLD is how sure it must be (0.5–0.9; higher waits longer), and EOT_TIMEOUT_MS
+ * ends it anyway after that much silence. ?nostream in the address uses recording mode instead.
+ */
+const STREAM_RATE = 16000;
+const EOT_THRESHOLD = 0.7;
+const EOT_TIMEOUT_MS = 3000;
+/** Shop words Deepgram should listen for (the same as /api/val/stt). */
+const KEYTERMS = ["pre-roll", "pre-rolls", "vape", "vapes", "edibles", "gummy", "gummies", "concentrates", "topicals", "indica", "sativa", "THC", "CBD", "CBN", "Copperstate", "Val"];
+const canStream = () =>
+  typeof window !== "undefined" &&
+  typeof WebSocket !== "undefined" &&
+  typeof AudioWorkletNode !== "undefined" &&
+  !/[?&]nostream\b/.test(location.search);
+
+/** Turns the mic into 16-bit samples at `rate` (linear resampling), posted every ~40 ms. */
+const PCM_WORKLET = `
+class ValPcm extends AudioWorkletProcessor {
+  constructor(o) { super(); this.rate = o.processorOptions.rate; this.step = sampleRate / this.rate; this.pos = -1; this.prev = 0; this.out = []; this.size = Math.round(this.rate * 0.04); }
+  process(inputs) {
+    const x = inputs[0] && inputs[0][0];
+    if (!x) return true;
+    // p is a position in this block; between -1 and 0 it falls between the last block's final sample and x[0]
+    let p = this.pos;
+    while (p < x.length - 1) {
+      const i = Math.floor(p), f = p - i;
+      const a = i < 0 ? this.prev : x[i], b = x[i + 1];
+      const v = Math.max(-1, Math.min(1, a + (b - a) * f));
+      this.out.push(v < 0 ? v * 32768 : v * 32767);
+      p += this.step;
+    }
+    this.pos = p - x.length;
+    this.prev = x[x.length - 1];
+    if (this.out.length >= this.size) {
+      const buf = Int16Array.from(this.out);
+      this.out = [];
+      this.port.postMessage(buf.buffer, [buf.buffer]);
+    }
+    return true;
+  }
+}
+registerProcessor("val-pcm", ValPcm);
+`;
+const worklets = new WeakMap<BaseAudioContext, Promise<void>>();
+/** Loads the sample converter into this audio context once. */
+function pcmWorklet(ctx: BaseAudioContext) {
+  let p = worklets.get(ctx);
+  if (!p) {
+    const url = URL.createObjectURL(new Blob([PCM_WORKLET], { type: "application/javascript" }));
+    p = ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
+    worklets.set(ctx, p);
+  }
+  return p;
+}
+
 // 0.05s of silence, played inside the member's tap to unlock audio on iOS.
 const SILENT_WAV =
   "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAACAgICA";
@@ -153,6 +209,16 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
   const [supported, setSupported] = useState(false);
   const [state, setState] = useState<VoiceState>("idle");
   const [notice, setNotice] = useState("");
+  // Sound is actually coming out right now: true from the clip's first frame until it ends or is cut.
+  // "speaking" (the state) also covers fetching a sentence and the gaps between sentences.
+  const [audible, setAudible] = useState(false);
+  const quietTimer = useRef<number | undefined>(undefined);
+  const heard = (on: boolean) => {
+    window.clearTimeout(quietTimer.current);
+    // a short hold between back-to-back sentences, so the label doesn't flicker on every clip change
+    if (on) setAudible(true);
+    else quietTimer.current = window.setTimeout(() => setAudible(false), 350);
+  };
   const queue = useRef<Clip[]>([]);
   const running = useRef(false);
   const release = useRef<(() => void) | null>(null); // ends the clip that is playing now
@@ -167,6 +233,7 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
   // recording mode: the mic stays open for the whole voice session (no tap needed between turns)
   const mic = useRef<Mic | null>(null);
   const recording = useRef<{ end: (how: "keep" | "empty" | "cancel") => void } | null>(null);
+  const streamBroken = useRef(false); // live transcription failed once: record turns instead
   const cutCount = useRef(0); // goes up every time she is cut off
   const voiceSession = useRef(false); // listening has started and stopAll hasn't ended it
   const barge = useRef<number | null>(null); // the barge-in watcher's timer
@@ -437,6 +504,7 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
         el.onplaying = () => {
           if (began) return;
           began = true;
+          heard(true);
           clipStartedAt.current = Date.now();
           c.start(Number.isFinite(el.duration) && el.duration > 0 ? el.duration * 1000 : estimateMs(c.text));
           watchBargeIn();
@@ -446,6 +514,7 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
         el.play().catch(() => done(false));
       });
       let played = await play(src);
+      heard(false);
       // A hiccup: fetch the sentence whole and try again, up to three more times, so every line
       // that shows in the chat is also said. Skipped only if the voice is really down.
       for (let tries = 0; !played && tries < 3 && queue.current[0] === c; tries++) {
@@ -455,6 +524,7 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
         if (!again || again.size === 0) continue;
         const url = URL.createObjectURL(again);
         played = await play(url);
+        heard(false);
         URL.revokeObjectURL(url);
       }
       el.onplaying = el.onended = el.onerror = null;
@@ -488,6 +558,7 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
     // leave the tap's silent unlock clip alone so iOS keeps the element blessed
     if (player.current && player.current.src !== SILENT_WAV) player.current.pause();
     release.current?.();
+    heard(false);
   }, []);
 
   /**
@@ -627,13 +698,184 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
     [stopSpeaking],
   );
 
-  /** Listen for one thing said (recorded, transcribed by Deepgram). */
+  /**
+   * Live mode: the mic streams to Deepgram Flux as the member talks, the words show as they come,
+   * and Flux says when the turn is over (it hears a finished thought, not just a pause), so there is
+   * no fixed wait and no upload afterwards. Falls back to recording mode if it can't connect.
+   */
+  const listenStreamed = useCallback(
+    (fromTap: boolean) => {
+      if (fromTap) empty.current = 0;
+      stopSpeaking();
+      clearTimers();
+      recording.current?.end("cancel");
+      setNotice("");
+      setState("listening");
+      const began = Date.now();
+
+      // The audio context must be created and resumed inside the tap on iOS.
+      let ctx = mic.current?.ctx;
+      if (!ctx || ctx.state === "closed") {
+        const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        ctx = new AC();
+      }
+      ctx.resume().catch(() => {});
+      const audioCtx = ctx;
+
+      let finished = false;
+      let heard = ""; // the turn so far, as Flux hears it
+      let spoke = false;
+      let ws: WebSocket | null = null;
+      let tick = 0;
+      const pending: ArrayBuffer[] = []; // audio from before the connection opened
+      let teardown = () => {};
+
+      const end = (how: "keep" | "empty" | "cancel" | "fallback") => {
+        if (finished) return;
+        finished = true;
+        window.clearInterval(tick);
+        teardown();
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          try {
+            ws.send(JSON.stringify({ type: "CloseStream" }));
+          } catch {}
+        }
+        try {
+          ws?.close();
+        } catch {}
+        if (recording.current?.end === end) recording.current = null;
+        setDebug(`stream · ${Date.now() - began}ms · ${how}`);
+        if (how === "cancel") return;
+        if (how === "fallback") {
+          streamBroken.current = true; // recording mode from now on
+          cb.current.onInterim("");
+          return listenRecorded(false);
+        }
+        const said = heard.trim();
+        cb.current.onInterim("");
+        if (how === "empty" || !said) return nothingHeard();
+        empty.current = 0;
+        setState("idle");
+        cb.current.onFinal(said);
+      };
+      recording.current = { end };
+
+      const open: Promise<Mic> =
+        mic.current && mic.current.stream.active
+          ? Promise.resolve(mic.current)
+          : navigator.mediaDevices
+              .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+              .then((stream) => {
+                const analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 1024;
+                audioCtx.createMediaStreamSource(stream).connect(analyser);
+                mic.current = { stream, ctx: audioCtx, analyser };
+                return mic.current;
+              });
+
+      const token = fetch("/api/val/stt/token", { method: "POST" })
+        .then((r) => (r.ok ? (r.json() as Promise<{ token?: string }>) : null))
+        .then((b) => b?.token ?? null)
+        .catch(() => null);
+
+      open.then(
+        async (m) => {
+          if (finished) return;
+          // the mic as 16 kHz 16-bit samples, in ~40 ms pieces
+          try {
+            await pcmWorklet(m.ctx);
+          } catch {
+            return end("fallback");
+          }
+          if (finished) return;
+          const src = m.ctx.createMediaStreamSource(m.stream);
+          const node = new AudioWorkletNode(m.ctx, "val-pcm", { processorOptions: { rate: STREAM_RATE } });
+          const sink = m.ctx.createGain();
+          sink.gain.value = 0; // keeps the worklet running without playing the mic back
+          src.connect(node).connect(sink).connect(m.ctx.destination);
+          node.port.onmessage = (e: MessageEvent<ArrayBuffer>) => {
+            if (ws && ws.readyState === WebSocket.OPEN) ws.send(e.data);
+            else if (pending.length < 150) pending.push(e.data); // ~6 s while connecting
+          };
+          teardown = () => {
+            node.port.onmessage = null;
+            src.disconnect();
+            node.disconnect();
+            sink.disconnect();
+          };
+
+          const t = await token;
+          if (finished) return;
+          if (!t) return end("fallback");
+          const qs = new URLSearchParams({
+            model: "flux-general-en",
+            encoding: "linear16",
+            sample_rate: String(STREAM_RATE),
+            eot_threshold: String(EOT_THRESHOLD),
+            eot_timeout_ms: String(EOT_TIMEOUT_MS),
+          });
+          KEYTERMS.forEach((k) => qs.append("keyterm", k));
+          let opened = false;
+          try {
+            ws = new WebSocket(`wss://api.deepgram.com/v2/listen?${qs}`, ["bearer", t]);
+          } catch {
+            return end("fallback");
+          }
+          ws.binaryType = "arraybuffer";
+          ws.onopen = () => {
+            opened = true;
+            for (const b of pending.splice(0)) ws?.send(b);
+          };
+          ws.onmessage = (e) => {
+            if (finished || typeof e.data !== "string") return;
+            let d: { type?: string; event?: string; transcript?: string };
+            try {
+              d = JSON.parse(e.data);
+            } catch {
+              return;
+            }
+            if (d.type !== "TurnInfo") return;
+            const words = (d.transcript ?? "").trim();
+            if (words) {
+              heard = words;
+              spoke = true;
+              cb.current.onInterim(words);
+            }
+            if (d.event === "EndOfTurn") end(heard.trim() ? "keep" : "empty");
+          };
+          // can't connect (or dropped before hearing anything): record this turn instead
+          ws.onerror = () => !finished && end(opened && spoke ? "keep" : "fallback");
+          ws.onclose = () => !finished && end(opened && spoke ? "keep" : "fallback");
+        },
+        (e: Error) => {
+          if (finished) return;
+          finished = true;
+          window.clearInterval(tick);
+          recording.current = null;
+          setDebug(`stream · open failed · ${e.name}`);
+          setNotice(e.name === "NotAllowedError" ? ERRORS["not-allowed"] : ERRORS["audio-capture"]);
+          setState("paused");
+        },
+      );
+
+      tick = window.setInterval(() => {
+        const now = Date.now();
+        if (!spoke && now - began > NOTHING_MS) end("empty");
+        else if (now - began > MAX_CLIP_MS) end("keep");
+      }, 250);
+    },
+    [stopSpeaking, listenRecorded],
+  );
+
+  /** Listen for one thing said: streamed live to Deepgram, or recorded and transcribed if that can't run. */
   const listen = useCallback(
     (fromTap = false) => {
       voiceSession.current = true;
-      if (canRecord()) listenRecorded(fromTap);
+      if (!canRecord()) return;
+      if (canStream() && !streamBroken.current) listenStreamed(fromTap);
+      else listenRecorded(fromTap);
     },
-    [listenRecorded],
+    [listenRecorded, listenStreamed],
   );
   const listenRef = useRef(listen);
   listenRef.current = listen;
@@ -698,7 +940,7 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
   /** Talking (or about to, with sentences queued) right now? Read from refs, so it's never a render behind. */
   const isSpeaking = useCallback(() => running.current || queue.current.length > 0, []);
 
-  return { supported, state, notice, debug, explain, listen, stopListening, say, stopSpeaking, finished, stopAll, unlock, cuts, isListening, isSpeaking, turn, endTurn };
+  return { supported, state, audible, notice, debug, explain, listen, stopListening, say, stopSpeaking, finished, stopAll, unlock, cuts, isListening, isSpeaking, turn, endTurn };
 }
 
 /**

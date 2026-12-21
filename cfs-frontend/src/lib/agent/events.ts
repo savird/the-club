@@ -4,6 +4,7 @@ export type Pick = { id: string; reason: string };
 export type ValEvent =
   | { t: "turn" } // a new model step begins; following text starts a new paragraph
   | { t: "text"; d: string }
+  | { t: "say" } // her words are complete for now (a tool call may follow): speak what's left at once
   | { t: "products"; picks: Pick[] }
   | { t: "cart"; op: "add"; id: string; qty: number }
   | { t: "cart"; op: "set"; id: string; qty: number }

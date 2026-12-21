@@ -49,7 +49,11 @@ _TOOLS = [
                         "properties": {"id": {"type": "string"}, "reason": {"type": "string", "description": "One short sentence: why this fits"}},
                         "required": ["id", "reason"],
                     },
-                }
+                },
+                "spoken": {
+                    "type": "string",
+                    "description": "Only when the member's message was spoken ([spoken]): your spoken answer about these picks, two to four sentences, exactly as you'd say them aloud. It's read aloud as the cards appear, so don't also write it as text. Leave out otherwise.",
+                },
             },
             "required": ["picks"],
         },
@@ -161,6 +165,7 @@ class _Id(BaseModel):
 
 class _Show(BaseModel):
     picks: list[_Pick] = Field(min_length=1)
+    spoken: str | None = Field(default=None, max_length=1200)
 
 
 class _Add(BaseModel):
