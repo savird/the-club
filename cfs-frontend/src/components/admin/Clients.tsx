@@ -160,9 +160,17 @@ function ClientDetail({ m }: { m: Member }) {
             {m.cart.lines.length > 0 && <CheckoutFor m={m} />}
           </Panel>
 
-          <Panel title="Deliveries" action={<Link href="/admin/deliveries" className="btn-text text-[13px]">Board</Link>}>
+          <Panel
+            title="Deliveries"
+            action={
+              <span className="flex gap-4">
+                <Link href={`/admin/trips?username=${encodeURIComponent(m.id)}`} className="btn-text text-[13px]">Trip reports</Link>
+                <Link href="/admin/deliveries" className="btn-text text-[13px]">Board</Link>
+              </span>
+            }
+          >
             {orders.length === 0 ? (
-              <Empty>No orders placed with the Club yet.</Empty>
+              <Empty>No orders placed with Val yet.</Empty>
             ) : (
               <ul>
                 {orders.slice(0, 6).map((o) => (
@@ -319,7 +327,7 @@ function AddProduct({ onAdd }: { onAdd: (id: string) => void }) {
   );
 }
 
-/** The Club team checks out the member's cart for them: delivery window, address, then place it. */
+/** The Val team checks out the member's cart for them: delivery window, address, then place it. */
 function CheckoutFor({ m }: { m: Member }) {
   const { checkout } = useAdmin();
   const [day, setDay] = useState<"Today" | "Tomorrow">("Today");

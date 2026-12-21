@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The Club's colors (cfs-frontend/src/app/globals.css), with the site's dark theme for Dark Mode.
+/// Val's colors (cfs-frontend/src/app/globals.css), with the site's dark theme for Dark Mode.
 enum Palette {
     static let canvas = dynamic(light: 0xFAF9F6, dark: 0x111111)
     static let plate = dynamic(light: 0xECE8E1, dark: 0x1C1C1C)
@@ -235,7 +235,7 @@ struct Monogram: View {
     var body: some View {
         ZStack {
             Circle().stroke(color, lineWidth: 1.2)
-            Text("C").font(.display(size * 0.52)).foregroundStyle(color)
+            Text("V").font(.display(size * 0.52)).foregroundStyle(color)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

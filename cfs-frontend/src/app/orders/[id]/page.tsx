@@ -3,21 +3,21 @@ import { headers } from "next/headers";
 import { Tracking } from "./Tracking";
 
 /**
- * Link previews (iMessage, SMS): when the tracking link is texted, the phone shows the Club's
+ * Link previews (iMessage, SMS): when the tracking link is texted, the phone shows Val's
  * logo on black rather than whatever picture it finds on the page.
  */
 export async function generateMetadata(): Promise<Metadata> {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3100";
   const proto = (h.get("x-forwarded-proto") ?? "http").split(",")[0];
-  const title = "Track your order · The Club";
-  const description = "Your delivery from The Club, step by step.";
-  const image = { url: "/img/og/club.png", width: 1200, height: 630, alt: "The Club" };
+  const title = "Track your order · Val";
+  const description = "Your delivery from Val, step by step.";
+  const image = { url: "/img/og/val.png", width: 1200, height: 630, alt: "Val" };
   return {
-    title: "Order tracking · The Club",
+    title: "Order tracking · Val",
     description,
     metadataBase: new URL(`${proto}://${host.split(",")[0]}`),
-    openGraph: { title, description, siteName: "The Club", type: "website", images: [image] },
+    openGraph: { title, description, siteName: "Val", type: "website", images: [image] },
     twitter: { card: "summary_large_image", title, description, images: [image.url] },
   };
 }

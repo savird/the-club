@@ -2,7 +2,7 @@ import CoreText
 import SwiftUI
 import UIKit
 
-/// The Club's display face, Cormorant Garamond (the site's --font-display), bundled from Fonts/.
+/// Val's display face, Cormorant Garamond (the site's --font-display), bundled from Fonts/.
 /// It ships as one variable font (weights 300–700), so a weight is chosen with the "wght" axis.
 /// Licence: SIL Open Font License 1.1 (Fonts/CormorantGaramond-OFL.txt).
 enum BrandFont {

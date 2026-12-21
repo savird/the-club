@@ -85,7 +85,7 @@ export const OrderPill = ({ s }: { s: OrderStatus }) => <Pill tone={ORDER_TONE[s
 export const VIA: Record<Call["via"], string> = {
   button: "Pressed “Speak to someone”",
   nora: "Asked Val for a person",
-  inbound: "Called the club’s number",
+  inbound: "Called Val’s number",
   callback: "Called back by the team",
 };
 

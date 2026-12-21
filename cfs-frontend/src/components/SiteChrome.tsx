@@ -59,7 +59,7 @@ const footerColumns = (): { title: string; links: [string, string][] }[] => [
     links: [["Everything", "/shop"], ...CATEGORIES.slice(0, 5).map((c) => [c.name, `/shop?category=${encodeURIComponent(c.name)}`] as [string, string])],
   },
   {
-    title: "The Club",
+    title: "Val",
     links: [
       ["Request membership", "/join"],
       ["Sign in", "/signin"],
@@ -81,7 +81,7 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
       <footer className="border-t border-[var(--color-hairline)]">
         <div className="container-club flex flex-col gap-2 py-6 text-[12px] text-[var(--color-muted)] sm:flex-row sm:items-center sm:justify-between">
           <p>Members must be 21 or older. Demo only.</p>
-          <p className="smallcaps text-[var(--color-faint)]">The Club · Phoenix, Arizona</p>
+          <p className="smallcaps text-[var(--color-faint)]">Val · Phoenix, Arizona</p>
         </div>
       </footer>
     );
@@ -112,7 +112,7 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
       <div className="container-club">
         <div className="flex flex-col gap-3 border-t border-[var(--color-hairline)] py-7 text-[12px] text-[var(--color-muted)] sm:flex-row sm:items-center sm:justify-between">
           <p>Members must be 21 or older. Demo only.</p>
-          <p className="smallcaps text-[var(--color-faint)]">The Club · Phoenix, Arizona</p>
+          <p className="smallcaps text-[var(--color-faint)]">Val · Phoenix, Arizona</p>
         </div>
       </div>
     </footer>

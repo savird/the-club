@@ -5,7 +5,7 @@ primary_target: "src/app/page.tsx"
 related_targets: ["src/app/shop/ShopGrid.tsx","src/app/shop/[id]/ProductDetail.tsx","src/app/checkout/page.tsx"]
 ---
 
-# The Club: luxury redesign (all routes)
+# Val: luxury redesign (all routes)
 
 Scope: every route (age gate, /, /join, /signin, /shop, /shop/[id], cart drawer, Val chat, /checkout, /orders/[id], /account, /account/subscriptions). Redesign replaces the "Members' Desk in Daylight" world and the marketplace storefront. Modes: / is Persuade; shop and product pages are Persuade/Operate; join, checkout, orders and account are Operate. All behavior, agent integration, data and copy stay.
 

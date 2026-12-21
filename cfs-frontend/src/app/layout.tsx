@@ -28,7 +28,7 @@ const inter = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "The Club · Members-only cannabis concierge",
+  title: "Val · Members-only cannabis concierge",
   description: "Tell us what you want. We bring it to your door. Members only. Demo.",
   robots: { index: false, follow: false },
 };

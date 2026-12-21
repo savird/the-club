@@ -88,7 +88,7 @@ final class LiveAPI: DriverAPI {
         do {
             return try JSONDecoder().decode(type, from: data)
         } catch {
-            throw APIError(status: 0, message: "Got an unexpected reply from the Club. Update the app or try again.")
+            throw APIError(status: 0, message: "Got an unexpected reply from Val. Update the app or try again.")
         }
     }
 }

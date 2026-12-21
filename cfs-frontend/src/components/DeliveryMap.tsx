@@ -5,7 +5,7 @@ import type { Map as LeafletMap, LayerGroup, TileLayer } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { CLUB_AT, DRIVER_AT, type RoutePlan } from "@/lib/geo";
 
-/** One member's address to show (and route to from the Club). */
+/** One member's address to show (and route to from Val). */
 export type MapStop = { key: string; label: string; line: string; lat?: number; lng?: number; dim?: boolean };
 
 // Esri's gray canvas basemap (no key needed): the streets, then a layer of street and place names.
@@ -21,14 +21,14 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /**
  * Where the driver is shown. Demo: there's no live GPS, so the driver jumps with the order's steps:
- * "start" a fixed spot near the Club (assigned, heading there), "club" at the Club (picked up),
+ * "start" a fixed spot near Val (assigned, heading there), "club" at Val (picked up),
  * "member" next to the member's address (arrived or delivered), "none" before a driver is assigned.
  */
 export type DriverSpot = "none" | "start" | "club" | "member";
 
 /**
- * A real street map of a delivery: the Club, the driver and each member's address, with the road
- * route driver -> Club (dashed, while heading to the Club) -> member (solid). No directions.
+ * A real street map of a delivery: Val, the driver and each member's address, with the road
+ * route driver -> Val (dashed, while heading to Val) -> member (solid). No directions.
  */
 export function DeliveryMap({
   stops,
@@ -88,7 +88,7 @@ export function DeliveryMap({
   useEffect(() => {
     let off = false;
     const list = want ? want.split("\n").map((r) => r.split("|")) : [];
-    const ask = list.length ? list : [["", "", "", ""]]; // no stops: still route the driver to the Club
+    const ask = list.length ? list : [["", "", "", ""]]; // no stops: still route the driver to Val
     Promise.all(
       ask.map(async ([key, line, lat, lng]) => {
         const q = new URLSearchParams({ to: line });
@@ -138,8 +138,8 @@ export function DeliveryMap({
         .addTo(g);
       bounds.extend(p.dest);
     }
-    L.marker(CLUB_AT, { icon: pin(`<span class="club-pin-club">C</span>`, 26), title: "The Club", keyboard: false })
-      .bindTooltip("The Club", { direction: "top", offset: [0, -12] })
+    L.marker(CLUB_AT, { icon: pin(`<span class="club-pin-club">V</span>`, 26), title: "Val", keyboard: false })
+      .bindTooltip("Val", { direction: "top", offset: [0, -12] })
       .addTo(g);
     const home = plans[latest.current[0]?.key ?? ""]?.dest;
     const at = driver === "start" ? DRIVER_AT : driver === "club" ? CLUB_AT : driver === "member" ? home : null;

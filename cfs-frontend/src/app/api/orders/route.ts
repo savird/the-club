@@ -1,4 +1,4 @@
-// The website saves a placed order with the agent, so the Club team can deliver it (admin) and the
+// The website saves a placed order with the agent, so the Val team can deliver it (admin) and the
 // member's tracking page can follow its status.
 import { agentFetch } from "@/lib/agent/upstream";
 

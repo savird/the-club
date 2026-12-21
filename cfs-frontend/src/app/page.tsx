@@ -89,10 +89,10 @@ export default async function Home() {
         </section>
 
         {/* Statement */}
-        <section aria-label="About the Club" className="bg-[var(--color-canvas)]">
+        <section aria-label="About Val" className="bg-[var(--color-canvas)]">
           <div data-reveal className="container-club py-28 sm:py-40">
             <p data-reveal-child className="display mx-auto max-w-[22ch] text-center text-[34px] leading-[1.18] sm:text-[52px]">
-              A members&rsquo; club for the evening, with a concierge who knows the shelf by heart.
+              A members-only delivery for the evening, with a concierge who knows the shelf by heart.
             </p>
             <div data-reveal-child style={{ ["--i" as string]: 1 }} className="mt-12 flex justify-center">
               <Link href="/shop" className="btn-text smallcaps">Discover the shelf</Link>
@@ -272,7 +272,7 @@ export default async function Home() {
                 </article>
               ))}
             </div>
-            <p className="mt-8 text-center text-[12px] text-[var(--color-faint)]">Demo pricing. Fees are set by the Club before launch.</p>
+            <p className="mt-8 text-center text-[12px] text-[var(--color-faint)]">Demo pricing. Fees are set by Val before launch.</p>
           </div>
         </section>
       </main>

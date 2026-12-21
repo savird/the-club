@@ -10,7 +10,7 @@ import { useShop, type TextNotice } from "./ShopState";
 
 /**
  * Cards for changes to the member's cart made somewhere else: by texting Val (an item added or
- * removed, or an order placed; never for rehearsal texts), or by the Club team in the admin.
+ * removed, or an order placed; never for rehearsal texts), or by the Val team in the admin.
  */
 export function TextNotices() {
   const { notices, dismissNotice, setCartOpen } = useShop();
@@ -49,7 +49,7 @@ function Notice({ n, dismiss, openCart }: { n: TextNotice; dismiss: (key: string
         )}
         <p className="flex-1 text-[12px] text-[var(--color-muted)]">
           {n.via === "admin" ? (
-            "From the Club team · just now"
+            "From the Val team · just now"
           ) : (
             <>
               <MessageCircle size={12} className="mr-1 inline -translate-y-px" aria-hidden />

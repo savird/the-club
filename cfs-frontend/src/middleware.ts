@@ -17,7 +17,7 @@ export function middleware(req: NextRequest) {
   }
   return new NextResponse("This demo is private.", {
     status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="The Club demo", charset="UTF-8"' },
+    headers: { "WWW-Authenticate": 'Basic realm="Val demo", charset="UTF-8"' },
   });
 }
 

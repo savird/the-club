@@ -3,7 +3,7 @@ const OUT = process.argv[2];
 const base = "http://localhost:3100";
 const pages = [
   ["home", "/", true], ["shop", "/shop", false], ["checkout", "/checkout", true],
-  ["orders", "/orders/CL-20512?tip=12.46", true], ["account", "/account", true], ["subs", "/account/subscriptions", true],
+  ["orders", "/orders/VL-20512?tip=12.46", true], ["account", "/account", true], ["subs", "/account/subscriptions", true],
   ["join", "/join", false],
 ];
 const browser = await chromium.launch({ channel: "chrome" });
@@ -32,7 +32,7 @@ for (const [w, h, tag] of [[1440, 900, "d"], [390, 844, "m"]]) {
     await page.getByRole("button", { name: "Request visit" }).click(); await page.getByRole("button", { name: "Continue" }).click(); await page.waitForTimeout(400);
     await page.getByRole("radio", { name: /Saguaro Credit/ }).click(); await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}/d-join-bank.png` });
-    await page.getByRole("button", { name: "Continue" }).click(); await page.getByRole("button", { name: "Join the Club" }).click(); await page.waitForTimeout(500);
+    await page.getByRole("button", { name: "Continue" }).click(); await page.getByRole("button", { name: "Join Val" }).click(); await page.waitForTimeout(500);
     await page.screenshot({ path: `${OUT}/d-join-welcome.png` });
   } else {
     await page.goto(base + "/shop", { waitUntil: "networkidle" }); await page.waitForTimeout(2500);

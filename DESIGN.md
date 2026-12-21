@@ -1,5 +1,5 @@
 ---
-name: The Club
+name: Val
 description: A members-only cannabis concierge, set as a private members' desk in warm daylight.
 colors:
   canvas: "#f7f2ea"
@@ -153,13 +153,13 @@ components:
     height: "32px"
 ---
 
-# Design System: The Club
+# Design System: Val
 
 ## Overview
 
 **Creative North Star: "The Members' Desk in Daylight"**
 
-The Club is a private members' desk in warm daylight: a cream and white room, dark umber type, and a little brass where a hand would touch. It is quiet, editorial and discreet. The shop is the store: a filterable grid of product cards (member price, retail struck, rating, add to cart) and a full product page per item with gallery, specs, a sticky buy box, related products and member reviews. Val, the concierge, is a side door, not the stage: a floating launcher bottom-right opens a chat window over the shop without replacing it. Density is low on public pages (96–128px between sections, generous measure) and calm but working on member surfaces.
+Val is a private members' desk in warm daylight: a cream and white room, dark umber type, and a little brass where a hand would touch. It is quiet, editorial and discreet. The shop is the store: a filterable grid of product cards (member price, retail struck, rating, add to cart) and a full product page per item with gallery, specs, a sticky buy box, related products and member reviews. Val, the concierge, is a side door, not the stage: a floating launcher bottom-right opens a chat window over the shop without replacing it. Density is low on public pages (96–128px between sections, generous measure) and calm but working on member surfaces.
 
 Hierarchy comes from type, hairlines and slight tonal steps, not from boxes or shadows. Manrope carries every headline and every price numeral, so money reads in the same voice as the brand. Inter does all the interface work. Brass is rare and always means one of three things: the primary action, a selected state, or the member price. There is no photography: where an image would sit, soft moving light does the work (a WebGL molten flow on the landing page, a drifting CSS aurora elsewhere); products are drawn vessels, never photographs of cannabis.
 
@@ -178,7 +178,7 @@ The binding visual standard is the client's Premium Visual Design Implementation
 A cream, white and warm-beige palette with dark umber type and one metal accent, brass, used like hardware.
 
 ### Primary
-- **Club Brass** (#8d6b3d): primary buttons (with On Brass text), selected states (chip, tip and radio-card borders with an 8–12% brass wash, checks, the selected-category dot), the focus ring and text caret, the join progress segments, member value (the member price, the savings line), the Monogram ring and the thin rings around step and option icons, the send buttons, and the member's reply bubble in the simulated SMS.
+- **Val Brass** (#8d6b3d): primary buttons (with On Brass text), selected states (chip, tip and radio-card borders with an 8–12% brass wash, checks, the selected-category dot), the focus ring and text caret, the join progress segments, member value (the member price, the savings line), the Monogram ring and the thin rings around step and option icons, the send buttons, and the member's reply bubble in the simulated SMS.
 - **Lit Brass** (#a07c4a): primary-button hover and the bundle price line in the ledger, the one tier "better than member".
 - **Low Brass** (#6f532c): the darker brass for type where more contrast is wanted: the member price numeral on the deeper beige benefits band and the Monogram's initial.
 - **On Brass** (#fffaf2): text and icons on brass fills.
@@ -268,7 +268,7 @@ Borders are always 1px. The Monogram (a Manrope "C" inside a 1px brass ring with
 ### Buttons
 Quiet, firm, and few: one primary and one secondary per section.
 - **Shape:** 10px corners; heights 36px (small), 46px (standard), 52px (large, for page actions and the cart's Review order).
-- **Primary:** solid Club Brass with On Brass text, 15px medium. Hover lifts to Lit Brass.
+- **Primary:** solid Val Brass with On Brass text, 15px medium. Hover lifts to Lit Brass.
 - **Outline (secondary):** transparent, 1px Hairline Strong, primary text. Hover strengthens the border to 42% umber with a 4% umber wash.
 - **Text (tertiary):** primary text with a 30% underline that turns brass on hover.
 - **Icon button:** 40px square, 10px corners, Muted icon; hover goes to primary text with a 6% umber wash.
@@ -295,7 +295,7 @@ Quiet, firm, and few: one primary and one secondary per section.
 - **Composer:** the field as an auto-height textarea (min 52px) beside a 52px square brass send button.
 
 ### Navigation
-Low weight. Wordmark (Monogram + "The Club" in 22px Manrope) on the left. Public: text-button Sign in and a small brass Request membership on the right; over the landing motion the header is transparent. Member: 14px Muted links that go to primary text on hover, an initials disc for the account. Global focus is a 2px brass outline at 3px offset with 6px corners.
+Low weight. Wordmark (Monogram + "Val" in 22px Manrope) on the left. Public: text-button Sign in and a small brass Request membership on the right; over the landing motion the header is transparent. Member: 14px Muted links that go to primary text on hover, an initials disc for the account. Global focus is a 2px brass outline at 3px offset with 6px corners.
 
 ### Chat
 Member messages right-aligned in Raised Two bubbles (max 78%); Val's messages unbubbled at the left with a 30px avatar, primary text at 92%. The streaming caret is a 2px brass bar blinking in 1s steps. Val's avatar is a small calm CSS aurora with a Manrope initial and a 60% brass ring; the header version carries the sage status dot.
@@ -306,7 +306,7 @@ Cart rows are 56px thumbnail + details in a 10px-cornered row: 14px medium name,
 ### Member Ledger (signature)
 The price block is one component everywhere a price appears (recommendation and bundle cards, cart lines, checkout lines, the drawer, subscriptions, the phone SMS, the home example):
 1. Retail, Manrope 12–13px tabular, Muted, struck through.
-2. Member price, Manrope 600 numeral in Club Brass at 18/22/30px.
+2. Member price, Manrope 600 numeral in Val Brass at 18/22/30px.
 3. When a bundle applies, the member price itself is struck and dimmed to 60–70%, and a second line reads "Bundle, each" (or "Bundle · qty × each") in 11–12px muted text followed by the bundle price in Lit Brass at the same size.
 Screen readers hear "Retail price", "Member price" labels. On the deeper beige benefits band the member numeral is Low Brass and struck retail is ink at 60%.
 
@@ -324,7 +324,7 @@ Ease-out (`cubic-bezier(0.16, 1, 0.3, 1)`) for all entry. State changes 160ms; b
 
 ### Imagery
 No photography anywhere. Where an image would sit, generated moving light carries it.
-- **Landing:** a fixed MoltenMetal WebGL layer (`cfs-frontend/src/components/LandingMotion.tsx`, landing page only) in light mode, flowing through beige #efe4d2, sand #d9bf95, #b8925a and Club Brass #8d6b3d with cream #fffaf0 cores, under a cream centre vignette (Canvas at 72% fading out) that keeps the headline calm. As the visitor scrolls, the hero copy lifts and fades, the flow turns, drifts and dims, and a Canvas veil rises. Blocks below the fold fade up once on entry. Without a GPU (software WebGL renderer detected) or with reduced motion, the flow renders once and holds still.
+- **Landing:** a fixed MoltenMetal WebGL layer (`cfs-frontend/src/components/LandingMotion.tsx`, landing page only) in light mode, flowing through beige #efe4d2, sand #d9bf95, #b8925a and Val Brass #8d6b3d with cream #fffaf0 cores, under a cream centre vignette (Canvas at 72% fading out) that keeps the headline calm. As the visitor scrolls, the hero copy lifts and fades, the flow turns, drifts and dims, and a Canvas veil rises. Blocks below the fold fade up once on entry. Without a GPU (software WebGL renderer detected) or with reduced motion, the flow renders once and holds still.
 - **Aurora:** the join panel and Val's avatar use a CSS aurora (`cfs-frontend/src/components/Aurora.tsx`, `.aurora` rules in globals.css): a #fbf7f0 to #e8dbc4 gradient ground with four soft radial lights (sand, peach, cream, brass) drifting on 16–27s alternating loops; a calm variant slows them to 34s.
 - **Product art** is authored SVG (above); the order tracking map is drawn light in the same palette.
 Decorative layers take empty alt text or aria-hidden.
@@ -332,7 +332,7 @@ Decorative layers take empty alt text or aria-hidden.
 ## Do's and Don'ts
 
 ### Do:
-- **Do** use Club Brass (#8d6b3d) only for action, selection or progress, member value, or the seal; keep it near 5% of the screen.
+- **Do** use Val Brass (#8d6b3d) only for action, selection or progress, member value, or the seal; keep it near 5% of the screen.
 - **Do** set every price the member pays as a Manrope 600 lining, tabular numeral, and every retail price as small struck Manrope 400.
 - **Do** use the member ledger (retail struck, member in brass, bundle beneath in Lit Brass) wherever a price appears, at 18, 22 or 30px.
 - **Do** separate regions with 1px hairlines at 12% umber and outline interactive controls at 20% umber.

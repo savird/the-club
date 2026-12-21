@@ -16,7 +16,7 @@ Emit = Callable[[dict], None]
 _TOOLS = [
     {
         "name": "search_catalog",
-        "description": "Search the club's catalog. Returns matching products with brand, strain type, format, potency, listed effects, retail and member price, stock and any bundle offer. House brands come first. Call this before recommending anything; recommend only products it returns.",
+        "description": "Search Val's catalog. Returns matching products with brand, strain type, format, potency, listed effects, retail and member price, stock and any bundle offer. House brands come first. Call this before recommending anything; recommend only products it returns.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -120,7 +120,7 @@ _TOOLS = [
     },
     {
         "name": "call_representative",
-        "description": "Ring a human representative of The Club on the phone. Call it when the shopper asks for a person, a human, a representative, customer service or a call back, or is upset in a way you can't fix. It only rings the representative; it does not connect the shopper to a conversation.",
+        "description": "Ring a human representative of Val on the phone. Call it when the shopper asks for a person, a human, a representative, customer service or a call back, or is upset in a way you can't fix. It only rings the representative; it does not connect the shopper to a conversation.",
         "input_schema": {"type": "object", "properties": {}},
     },
     {
@@ -311,7 +311,7 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
             if not member:
                 note = (
                     "The shopper is a guest, so you can't pay or place the order for them. They're being taken to checkout, "
-                    "where they join the Club first (ID, state check, bank, plan), then choose delivery and pay themselves. "
+                    "where they join Val first (ID, state check, bank, plan), then choose delivery and pay themselves. "
                     "Tell them that in one short line" + (" and that you can't place it for them until they're a member." if wanted_pay else ".")
                 )
             elif plan["pay"] and phone:

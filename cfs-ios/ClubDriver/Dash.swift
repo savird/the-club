@@ -105,7 +105,7 @@ final class Dash {
     func decline(_ o: Order) { Haptics.tap(); declined.insert(o.id) }
 
     func accept(_ o: Order) async {
-        await act(o, ["action": "accept"], ok: "Order accepted. Head to the Club.")
+        await act(o, ["action": "accept"], ok: "Order accepted. Head to Val.")
     }
 
     /// Sends one step. Returns the updated order, or nil if it didn't go through.

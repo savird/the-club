@@ -1,10 +1,10 @@
 import SwiftUI
 
 /*
- * The Club's driver app. The usual delivery-app flow, on the Club's real orders:
+ * Val’s driver app. The usual delivery-app flow, on Val’s real orders:
  *   go online -> an order is offered (pay, distance, deliver-by; accept or decline before the timer runs out)
- *   -> head to the Club -> confirm the items and seal -> drive -> arrive -> check ID (21+, name matches)
- *   -> complete (or return it to the Club if the ID fails).
+ *   -> head to Val -> confirm the items and seal -> drive -> arrive -> check ID (21+, name matches)
+ *   -> complete (or return it to Val if the ID fails).
  * Each step goes to the deployed site's /api/driver/... (see Config.swift), so the admin's Deliveries
  * board, the member's tracking page and Onfleet follow along, and Val texts the member as the status moves.
  */
@@ -70,7 +70,7 @@ struct SignInView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Monogram(size: 44)
-                Caps("The Club · Driver").padding(.top, 40)
+                Caps("Val · Driver").padding(.top, 40)
                 Text("Ready to drive?").font(.display(40)).foregroundStyle(Palette.ink).padding(.top, 10)
                 Text("Demo: sign in with the team sign-in, then choose your driver.")
                     .font(.system(size: 15)).foregroundStyle(Palette.muted).padding(.top, 10)

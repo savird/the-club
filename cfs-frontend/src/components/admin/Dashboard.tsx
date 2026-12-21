@@ -56,7 +56,7 @@ export function Dashboard() {
       key: `c${c.id}`,
       at: c.at,
       who: member(c.member),
-      text: c.via === "callback" ? "was called back" : c.via === "inbound" ? "called the club" : "asked to speak to someone",
+      text: c.via === "callback" ? "was called back" : c.via === "inbound" ? "called Val" : "asked to speak to someone",
       how: c.status === "connected" ? "connected" : c.status === "ringing" ? "ringing" : c.status === "unanswered" ? "didn’t pick up" : c.status,
       source: "call",
     })),

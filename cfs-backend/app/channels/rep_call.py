@@ -1,7 +1,7 @@
 """Gets a person on the phone (same as the site's /api/call-rep), through Telnyx or Twilio.
 
-Member (their phone is on file): the club calls the member and, when they answer, connects them to
-the representative (REP_CALL_TO), with the club's number as caller ID on both legs.
+Member (their phone is on file): Val calls the member and, when they answer, connects them to
+the representative (REP_CALL_TO), with Val's number as caller ID on both legs.
 Guest: the representative's phone rings and hears one spoken line.
 
 CALL_PROVIDER picks the service: "telnyx" (TELNYX_* settings) or "twilio" (TWILIO_*, the default).
@@ -44,7 +44,7 @@ def _bridge_xml(rep: str, caller_id: str, call_id: str) -> str:
     action = html.escape(f"{CALLBACK_BASE}/api/call-rep/texml?step=after&call={call_id}")
     return (
         '<?xml version="1.0" encoding="UTF-8"?><Response>'
-        '<Say voice="Polly.Joanna">Hi, this is The Club. Connecting you to a representative now.</Say>'
+        '<Say voice="Polly.Joanna">Hi, this is Val. Connecting you to a representative now.</Say>'
         f'<Dial callerId="{html.escape(caller_id)}" timeout="25" action="{action}" method="POST"><Number>{html.escape(rep)}</Number></Dial>'
         '</Response>'
     )

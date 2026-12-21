@@ -1,4 +1,4 @@
-// The road route for the delivery maps: the driver's fixed spot -> the Club -> the member's address.
+// The road route for the delivery maps: the driver's fixed spot -> Val -> the member's address.
 // The address is found with Esri's public geocoder and the roads with the public OSRM router
 // (neither needs a key). Results are cached for a day, so each address is looked up rarely.
 import { CLUB_AT, DRIVER_AT, type LatLng, type RoutePlan } from "@/lib/geo";

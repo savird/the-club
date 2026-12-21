@@ -84,7 +84,7 @@ struct DashView: View {
                 Pulse()
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Looking for orders").font(.system(size: 18, weight: .medium)).foregroundStyle(Palette.ink)
-                    Text(dash.waiting > 0 ? "New offer coming up…" : "Stay near the Club. Orders come in as members check out.")
+                    Text(dash.waiting > 0 ? "New offer coming up…" : "Stay near Val. Orders come in as members check out.")
                         .font(.system(size: 14)).foregroundStyle(Palette.muted)
                 }
             }
@@ -97,7 +97,7 @@ struct DashView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Hi \(Format.firstName(dash.driver.name)).").font(.display(30)).foregroundStyle(Palette.ink)
             let n = dash.board?.offers.count ?? 0
-            Text("You’re offline. Go online to get delivery offers from the Club." + (n > 0 ? " \(n) \(n == 1 ? "order is" : "orders are") waiting now." : ""))
+            Text("You’re offline. Go online to get delivery offers from Val." + (n > 0 ? " \(n) \(n == 1 ? "order is" : "orders are") waiting now." : ""))
                 .font(.system(size: 15)).foregroundStyle(Palette.muted).padding(.top, 8)
             Button("Go online") { dash.goOnline(true) }
                 .buttonStyle(PrimaryButtonStyle()).padding(.top, 24)

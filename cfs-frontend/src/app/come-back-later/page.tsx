@@ -11,7 +11,7 @@ export default function ComeBackLater() {
           </div>
           <h1 className="display text-[44px] sm:text-[56px]">Come back when you&rsquo;re 21.</h1>
           <p className="mx-auto mt-5 max-w-[42ch] text-[var(--color-muted)]">
-            The Club is only for adults 21 and older, or 18 and older with a valid Arizona medical
+            Val is only for adults 21 and older, or 18 and older with a valid Arizona medical
             marijuana card.
           </p>
         </div>

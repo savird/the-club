@@ -16,11 +16,11 @@ final class MockAPI: DriverAPI {
 
     init() {
         let now = Date().timeIntervalSince1970
-        for (i, o) in [("CL-25132", "Jordan R.", "Jordan Reyes", "Home", "1420 W Roosevelt St, Phoenix, AZ 85007", 6.5, 6.0),
-                       ("CL-51184", "Avery K.", "Avery Kim", "Work", "77 E Washington St, Tempe, AZ 85281", 3.1, 4.0)].enumerated() {
+        for (i, o) in [("VL-25132", "Jordan R.", "Jordan Reyes", "Home", "1420 W Roosevelt St, Phoenix, AZ 85007", 6.5, 6.0),
+                       ("VL-51184", "Avery K.", "Avery Kim", "Work", "77 E Washington St, Tempe, AZ 85281", 3.1, 4.0)].enumerated() {
             orders[o.0] = Order(
                 id: o.0, status: .confirmed, steps: Steps(), customer: o.1, customer_full: o.2, address_label: o.3,
-                address_line: o.4, location: [-112.09, 33.458], pickup: Pickup(name: "The Club", address: "2250 E Copper Way", location: [-112.024, 33.4373]),
+                address_line: o.4, location: [-112.09, 33.458], pickup: Pickup(name: "Val", address: "2250 E Copper Way", location: [-112.024, 33.4373]),
                 day: "Today", slot: "6:00 – 8:00 PM",
                 items: [Item(id: "flw-001", qty: 1, name: "Desert Bloom 3.5g", brand: "Copper State", category: "Flower"),
                         Item(id: "pre-002", qty: 2, name: "Sunset Pre-roll", brand: "Copper State", category: "Pre-rolls")],
@@ -28,13 +28,13 @@ final class MockAPI: DriverAPI {
                                                                        total: ((5.5 + o.5 * 0.65 + o.6) * 100).rounded() / 100),
                 finished_at: now - Double(i))
         }
-        // -mockStage to_store|at_store|to_customer|at_door: start with CL-25132 already taken by d1 at that step.
+        // -mockStage to_store|at_store|to_customer|at_door: start with VL-25132 already taken by d1 at that step.
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-mockStage"), i + 1 < args.count {
             let stage = args[i + 1]
             let order = ["accept", "at_store", "picked_up", "arrived"]
             let upTo = ["to_store": 1, "at_store": 2, "to_customer": 3, "at_door": 4][stage] ?? 0
-            for a in order.prefix(upTo) { _ = try? apply("d1", "CL-25132", ["action": a], at: now - 120) }
+            for a in order.prefix(upTo) { _ = try? apply("d1", "VL-25132", ["action": a], at: now - 120) }
         }
     }
 

@@ -131,7 +131,7 @@ function OrderCard({ o, notify }: { o: Order; notify: boolean }) {
             {o.source === "sms" ? (
               <MessageCircle size={11} className="shrink-0" aria-label="Ordered by text" />
             ) : o.source === "admin" ? (
-              <Headset size={11} className="shrink-0" aria-label="Placed by the Club team" />
+              <Headset size={11} className="shrink-0" aria-label="Placed by the Val team" />
             ) : (
               <Monitor size={11} className="shrink-0" aria-label="Ordered on the website" />
             )}

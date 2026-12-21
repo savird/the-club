@@ -19,7 +19,7 @@ type ShopState = {
 };
 
 /** A change to the member's cart made somewhere else: by texting Val (only real texts, source "sms")
- *  or by the Club team in the admin (source "admin"). */
+ *  or by the Val team in the admin (source "admin"). */
 export type TextNotice = { via: "sms" | "admin" } & (
   | { key: string; kind: "add" | "remove" | "set"; id: string; qty: number }
   | { key: string; kind: "order"; order: NonNullable<CartEvent["order"]> }
@@ -118,7 +118,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
           if (d.v < version.current) version.current = 0; // the agent restarted
           const theirs = d.events.filter((e) => e.source !== "web");
           version.current = Math.max(version.current, d.v);
-          // Announce what a real text or the Club team did. Rehearsal (dry-run) changes are tagged differently.
+          // Announce what a real text or the Val team did. Rehearsal (dry-run) changes are tagged differently.
           const fromTexts: TextNotice[] = d.events.flatMap((e): TextNotice[] => {
             if (e.source !== "sms" && e.source !== "admin") return [];
             const via = e.source;

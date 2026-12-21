@@ -1,4 +1,4 @@
-# The Club — demo (visual pass)
+# Val — demo (visual pass)
 
 Members-only cannabis concierge demo. This pass covers the design and every page in the brief. Val, the concierge, is a live Claude agent (`claude-sonnet-5-5`, streamed, with tool use) behind `/api/val`. Put `ANTHROPIC_API_KEY` in `.env.local` (see `.env.example`); without a key the chat falls back to a scripted offline demo.
 

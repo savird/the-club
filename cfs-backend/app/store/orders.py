@@ -3,7 +3,7 @@ member's tracking page follows along live.
 
 An order is saved when it's placed (website checkout or by text). Its status moves
   confirmed -> packed -> out -> delivered   (or canceled)
-as the Club team works it in the admin, which also assigns the driver.
+as the Val team works it in the admin, which also assigns the driver.
 """
 import random
 import time
@@ -29,7 +29,7 @@ def get(oid: str) -> dict[str, Any] | None:
 def new_id() -> str:
     taken = {o["id"] for o in all_orders()}
     while True:
-        oid = f"CL-{random.randint(20600, 99999)}"
+        oid = f"VL-{random.randint(20600, 99999)}"
         if oid not in taken:
             return oid
 

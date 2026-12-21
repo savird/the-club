@@ -273,7 +273,7 @@ export function ProductDetail({ id }: { id: string }) {
     p.description,
     `Listed effects: ${p.effects.join(", ")}.${p.flavor.length ? ` Flavor notes: ${p.flavor.join(", ")}.` : ""}`,
     ONSET[p.category],
-    p.house_brand ? "A Club house brand, at member pricing on every order." : `Carried by the Club from ${p.brand}, at member pricing on every order.`,
+    p.house_brand ? "A Val house brand, at member pricing on every order." : `Carried by Val from ${p.brand}, at member pricing on every order.`,
   ];
 
   return (
@@ -343,8 +343,8 @@ export function ProductDetail({ id }: { id: string }) {
             </div>
           </dl>
           <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13px]">
-            <dt className="text-[var(--color-muted)]">Delivered by</dt><dd>The Club courier</dd>
-            <dt className="text-[var(--color-muted)]">Sold by</dt><dd>The Club</dd>
+            <dt className="text-[var(--color-muted)]">Delivered by</dt><dd>Val courier</dd>
+            <dt className="text-[var(--color-muted)]">Sold by</dt><dd>Val</dd>
             <dt className="text-[var(--color-muted)]">Payment</dt><dd>{member ? "Your linked bank" : "Bank link, set up when you join"}</dd>
           </dl>
           {!member && (

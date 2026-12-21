@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, LogOut, Phone, Truck, Users } from "lucide-react";
+import { FileText, LayoutGrid, LogOut, Phone, Truck, Users } from "lucide-react";
 import { Wordmark } from "@/components/brand";
 import { ACTIVE, AdminDataProvider, needsFollowUp, useAdmin } from "./data";
 
@@ -31,6 +31,7 @@ const NAV = [
   { href: "/admin/clients", label: "Clients", Icon: Users },
   { href: "/admin/calls", label: "Calls", Icon: Phone },
   { href: "/admin/deliveries", label: "Deliveries", Icon: Truck },
+  { href: "/admin/trips", label: "Trip reports", Icon: FileText },
 ] as const;
 
 function Frame({ children }: { children: ReactNode }) {
@@ -169,7 +170,7 @@ function Login({ onIn }: { onIn: () => void }) {
             <Wordmark href="/admin" />
           </div>
           <h1 className="display mt-8 text-[40px] leading-none lg:mt-0">Team sign in</h1>
-          <p className="mt-3 text-[15px] text-[var(--color-muted)]">For the Club team only.</p>
+          <p className="mt-3 text-[15px] text-[var(--color-muted)]">For the Val team only.</p>
           <div className="mt-10 space-y-5">
             <div>
               <label htmlFor="a-email" className="field-label">Email</label>

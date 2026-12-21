@@ -19,7 +19,7 @@ export function Calls() {
     <>
       <PageHeader
         title="Calls"
-        sub="Every time a member asks for a person: the “Speak to someone” button, asking Val, or calling the club’s number."
+        sub="Every time a member asks for a person: the “Speak to someone” button, asking Val, or calling Val’s number."
       >
         <div className="flex border border-[var(--color-hairline-strong)] text-[13px]" role="group" aria-label="Show">
           {(

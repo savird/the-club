@@ -1,8 +1,8 @@
 import SwiftUI
 import MapKit
 
-/// A real Apple map of the delivery: the driver (a fixed demo spot near the Club, see Config), the Club and
-/// the member's address, with the road route driver -> Club (dashed) -> member (solid). An overview only:
+/// A real Apple map of the delivery: the driver (a fixed demo spot near Val, see Config), Val and
+/// the member's address, with the road route driver -> Val (dashed) -> member (solid). An overview only:
 /// turn-by-turn directions stay in the Directions button, which opens Apple Maps.
 struct RouteMap: View {
     let order: Order?
@@ -20,10 +20,10 @@ struct RouteMap: View {
     }
 
     private var label: String {
-        guard let o = order else { return online ? "You’re near the Club" : "Map" }
+        guard let o = order else { return online ? "You’re near Val" : "Map" }
         switch o.stage {
-        case .toStore: return "Heading to the Club"
-        case .atStore: return "At the Club"
+        case .toStore: return "Heading to Val"
+        case .atStore: return "At Val"
         case .toCustomer: return "Driving to \(o.customer)"
         case .atDoor: return "At \(o.customer)’s door"
         }
@@ -41,7 +41,7 @@ struct RouteMap: View {
                 MapPolyline(toMember)
                     .stroke(Palette.ink.opacity(onRoute ? 0.9 : 0.4), style: StrokeStyle(lineWidth: onRoute ? 5 : 3.5, lineCap: .round, lineJoin: .round))
             }
-            Annotation("The Club", coordinate: club, anchor: .center) { ClubPin() }
+            Annotation("Val", coordinate: club, anchor: .center) { ClubPin() }
             if let dest, let o = order {
                 Annotation(o.customer, coordinate: dest, anchor: .center) { HomePin(at: stage == .atDoor) }
             }
@@ -99,7 +99,7 @@ struct RouteMap: View {
 
 private struct ClubPin: View {
     var body: some View {
-        Text("C").font(.system(size: 13, design: .serif)).foregroundStyle(Palette.canvas)
+        Text("V").font(.system(size: 13, design: .serif)).foregroundStyle(Palette.canvas)
             .frame(width: 24, height: 24).background(Palette.ink)
             .accessibilityHidden(true)
     }

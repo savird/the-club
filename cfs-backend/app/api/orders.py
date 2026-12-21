@@ -73,7 +73,7 @@ class AdminCheckout(BaseModel):
 
 @router.post("/orders/checkout")
 async def orders_checkout(req: AdminCheckout):
-    """The Club team checks out a member's cart for them from the admin."""
+    """The Val team checks out a member's cart for them from the admin."""
     try:
         return await sms_bridge.admin_checkout(req.member, req.day, req.slot, req.address, req.notify)
     except ValueError as ex:

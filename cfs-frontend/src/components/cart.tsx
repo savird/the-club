@@ -169,7 +169,7 @@ export function LinePrice({ p, qty, size = 18 }: { p: Product; qty: number; size
           {money(p.retail_price * qty)}
         </span>
         <span className="mt-1 text-[11px] text-[var(--color-muted)]">
-          Club <span className="tnum text-[var(--color-brass)]">{money(unitPrice(p, qty) * qty)}</span>
+          Val <span className="tnum text-[var(--color-brass)]">{money(unitPrice(p, qty) * qty)}</span>
         </span>
       </div>
     );

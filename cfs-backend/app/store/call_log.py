@@ -1,11 +1,11 @@
 """Every attempt to reach a person by phone, for the admin's call queue (shared through kv).
 
 A call is logged when it's placed ("Speak to someone", Val, a call-back) or when someone dials
-the club's number. The phone service then reports what happened:
+Val's number. The phone service then reports what happened:
   ringing      placed, waiting for an answer
   connected    the member got through to the representative
   missed       the member was on the line but the representative didn't pick up
-  unanswered   the member didn't pick up the club's call
+  unanswered   the member didn't pick up Val's call
   failed       the call couldn't be placed
 The admin marks a missed call handled (resolved) once they've followed up.
 """

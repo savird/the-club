@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------
-   The Club — design tokens (single source of truth)
+   Val — design tokens (single source of truth)
    Palette: Black #111111 · Charcoal #242424 · Stone #B5AEA3
             Taupe #C9C1B6 · Cream #F3F0E9 · Off-white #FAF9F6
    Legacy token names (ivory = primary text, brass = action) are kept so
