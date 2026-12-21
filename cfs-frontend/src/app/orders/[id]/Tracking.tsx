@@ -7,6 +7,7 @@ import { ADDRESSES, money } from "@/lib/data";
 import { SiteFooter } from "@/components/SiteChrome";
 import { ShopHeader } from "@/components/shop/ShopHeader";
 import { ThemeSync } from "@/components/shop/ThemeToggle";
+import { DeliveryMap, type MapStop } from "@/components/DeliveryMap";
 import { buildTrip, fallbackOrder, loadOrder, snapshotFromLive, type Trip } from "@/lib/trip";
 
 /*
@@ -39,28 +40,6 @@ const LIVE_TRIP_MS = 12 * 60_000; // how long the drive is shown to take once th
 const DEMO_TRIP_MS = 40_000;
 const ARRIVING = 0.85; // share of the drive after which the driver is "almost there"
 const HOLD = 0.96; // the car waits just short of the door until the delivery is marked done
-
-// Route through a fictional street grid, in map units (0–600 × 0–380)
-const ROUTE: [number, number][] = [
-  [70, 300], [70, 230], [210, 230], [210, 150], [360, 150], [360, 90], [500, 90], [500, 140],
-];
-
-function pointAt(t: number) {
-  const segs = ROUTE.slice(1).map((p, i) => {
-    const a = ROUTE[i];
-    return { a, b: p, len: Math.hypot(p[0] - a[0], p[1] - a[1]) };
-  });
-  const total = segs.reduce((s, x) => s + x.len, 0);
-  let d = t * total;
-  for (const s of segs) {
-    if (d <= s.len) {
-      const k = d / s.len;
-      return [s.a[0] + (s.b[0] - s.a[0]) * k, s.a[1] + (s.b[1] - s.a[1]) * k] as const;
-    }
-    d -= s.len;
-  }
-  return ROUTE[ROUTE.length - 1];
-}
 
 const clock = (at?: number | null) => (at ? new Date(at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null);
 const lastAt = (o: LiveOrder | null, s: Status) => [...(o?.history ?? [])].reverse().find((h) => h.status === s)?.at ?? null;
@@ -198,8 +177,13 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
     { label: "Delivered, ID checked", at: deliveredAt, done: step >= 4 },
   ];
 
-  const [x, y] = pointAt(progress);
-  const routeD = useMemo(() => "M" + ROUTE.map((p) => p.join(" ")).join(" L"), []);
+  // the member's address for the map: the live order's, else this browser's saved copy
+  const mapLine = (live as (LiveOrder & { address_line?: string }) | null | undefined)?.address_line || trip?.route.to || "";
+  const mapStops = useMemo<MapStop[]>(() => {
+    if (!mapLine) return [];
+    const at = ADDRESSES.find((a) => a.line === mapLine)?.location; // saved addresses carry their spot
+    return [{ key: "you", label: "You", line: mapLine, ...(at ? { lat: at[1], lng: at[0] } : {}) }];
+  }, [mapLine]);
   const showCar = stage !== "confirmed" && stage !== "packing" && stage !== "canceled";
 
   return (
@@ -257,52 +241,17 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
 
         <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_380px]">
           <div className="flex flex-col gap-8">
-            {/* Mock map */}
-            <figure className="relative overflow-hidden rounded-[var(--radius-panel)] border border-[var(--color-hairline)] bg-[var(--map-ground)]">
-              <svg
-                viewBox="0 0 600 380"
-                className="block w-full"
-                role="img"
-                aria-label={showCar ? (stage === "assigned" ? `Map: ${first} is at the Club` : `Map: ${first} is ${Math.round(progress * 100)}% of the way to you`) : "Map: your order is at the Club"}
-              >
-                <defs>
-                  <pattern id="blocks" width="70" height="70" patternUnits="userSpaceOnUse">
-                    <rect width="70" height="70" style={{ fill: "var(--map-ground)" }} />
-                    <rect x="6" y="6" width="58" height="58" rx="4" style={{ fill: "var(--map-block)" }} />
-                  </pattern>
-                </defs>
-                <rect width="600" height="380" fill="url(#blocks)" />
-                <path d="M0 330 C 140 300, 260 360, 600 310" style={{ stroke: "var(--map-road)" }} strokeWidth="26" fill="none" />
-                <path d="M430 0 L 560 380" style={{ stroke: "var(--map-road)" }} strokeWidth="14" fill="none" />
-                <path d={routeD} style={{ stroke: "var(--color-ivory)" }} strokeOpacity="0.12" strokeWidth="5" fill="none" strokeLinejoin="round" />
-                <path
-                  d={routeD}
-                  strokeWidth="3"
-                  fill="none"
-                  strokeLinejoin="round"
-                  pathLength={1}
-                  strokeDasharray="1"
-                  strokeDashoffset={1 - progress}
-                  style={{ stroke: "var(--color-brass)", transition: "stroke-dashoffset 1000ms linear" }}
-                />
-                {/* Destination */}
-                <g transform="translate(500 140)">
-                  <circle r="14" style={{ fill: "var(--color-brass)" }} opacity={stage === "arriving" ? 0.35 : 0.18} className={stage === "arriving" ? "motion-safe:animate-pulse" : ""} />
-                  <circle r="6" style={{ fill: "var(--color-ivory)", stroke: "var(--map-road)" }} strokeWidth="2" />
-                </g>
-                <text x="500" y="172" textAnchor="middle" style={{ fill: "var(--color-muted)" }} fontSize="12" fontFamily="var(--font-cormorant)">You</text>
-                {/* The Club */}
-                <rect x="60" y="290" width="20" height="20" rx="3" style={{ fill: "var(--color-muted)" }} className={!showCar ? "motion-safe:animate-pulse" : ""} />
-                <text x="70" y="328" textAnchor="middle" style={{ fill: "var(--color-muted)" }} fontSize="12" fontFamily="var(--font-cormorant)">The Club</text>
-                {/* Driver */}
-                {showCar && (
-                  <g style={{ transform: `translate(${x}px, ${y}px)`, transition: "transform 1000ms linear" }}>
-                    <circle r="16" style={{ fill: "var(--color-brass)" }} opacity="0.2" className="motion-safe:animate-pulse" />
-                    <circle r="8" style={{ fill: "var(--color-brass)", stroke: "var(--map-road)" }} strokeWidth="3" />
-                  </g>
-                )}
-              </svg>
-              <figcaption className="px-4 pb-3 text-[12px] text-[var(--color-faint)] sm:absolute sm:bottom-3 sm:left-4 sm:p-0">Illustrative map. Not real driver tracking.</figcaption>
+            {/* Real street map: the Club, the driver (a fixed demo spot) and the member, with the road route */}
+            <figure className="relative overflow-hidden rounded-[var(--radius-panel)] border border-[var(--color-hairline)]">
+              <DeliveryMap
+                stops={mapStops}
+                showDriver={showCar}
+                className="h-[320px] sm:h-[380px]"
+                label={showCar ? (stage === "assigned" ? `Map: ${first} is picking up at the Club` : `Map: ${first} is on the way to ${where}`) : "Map: your order is at the Club"}
+              />
+              <figcaption className="px-4 py-2 text-[12px] text-[var(--color-faint)]">
+                {showCar ? "Demo: the driver is shown at a fixed spot near the Club." : "Your driver appears here once one is assigned."}
+              </figcaption>
               {live?.tracking && (stage === "out" || stage === "arriving") && (
                 <a href={live.tracking} target="_blank" rel="noreferrer" className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 bg-[var(--color-raised)] px-3 py-1.5 text-[12px] ring-1 ring-[var(--color-hairline-strong)]">
                   Live driver map <ExternalLink size={12} aria-hidden />

@@ -42,7 +42,7 @@ export type Product = {
 
 export type Bundle = { brand: string; category: string; format: string; min_qty: number; price_each: number };
 export type PastOrder = { id: string; date: string; items: string[]; lines: { id: string; qty: number }[]; total: number };
-export type Address = { id: string; label: string; line: string; note: string };
+export type Address = { id: string; label: string; line: string; note: string; location?: [number, number] /* [lng, lat] */ };
 type BaseMember = {
   first: string; last: string; email: string; phone: string; since: string; plan: string; address: string; bank: string;
   likes: string[]; dislikes: string[]; pastOrders: PastOrder[]; addresses: Address[]; weekly_picks: { id: string; reason: string }[];
