@@ -149,7 +149,14 @@ export default function Checkout() {
     if (SUBSCRIBE.weeks.includes(w)) setSubWeeks(w);
   }, []);
   const [placing, setPlacing] = useState(false);
-  const valPaying = useRef(false); // Val placed the order (autopilot): the eZePay page pays on its own
+  // eZePay (Complete package, API): pay by bank right here, from the enrolled account or another one
+  const [payOther, setPayOther] = useState(false);
+  const [routing, setRouting] = useState("");
+  const [acctNo, setAcctNo] = useState("");
+  const [achAgree, setAchAgree] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
+  const [paid, setPaid] = useState(false);
+  const placed = useRef<{ id: string; tracking: string; sid?: string } | null>(null); // a retry pays the same order
   const [checking, setChecking] = useState(false); // Arizona purchase-limit check before placing
   const [limitError, setLimitError] = useState<string | null>(null);
   const [address, setAddress] = useState(ADDRESSES[0].id); // last used
@@ -229,7 +236,8 @@ export default function Checkout() {
           await p.moveTo(q("pay-with"), `Paying with ${me.bank}`);
           await sleep(700);
           setVal("Val is placing your order");
-          valPaying.current = true; // eZePay's page then approves with the enrolled account on its own
+          setPayOther(false);
+          if (!q("ach-agree")?.querySelector<HTMLInputElement>("input")?.checked) await step("ach-agree", "Authorizing the bank payment");
           await step("place-order", "Placing your order");
         } else {
           p.say("Ready when you are");
@@ -436,15 +444,37 @@ export default function Checkout() {
               </fieldset>
             </Section>
 
-            <Section title="Pay with" action={<button className="btn-text text-[14px]">Change</button>}>
-              <div className="flex items-center gap-3" data-val="pay-with">
-                <span className="grid size-10 place-items-center rounded-none border border-[var(--color-hairline-strong)] text-[var(--color-muted)]">
-                  <Landmark size={18} strokeWidth={1.4} aria-hidden />
-                </span>
-                <div>
-                  <p className="tnum">{me.bank}</p>
-                  <p className="text-[13px] text-[var(--color-muted)]">Chase · Pay by bank (ACH) with eZePay, next step</p>
-                </div>
+            <Section title="Pay with" action={<span className="text-[12px] text-[var(--color-muted)]">Pay by bank · eZePay</span>}>
+              <div className="space-y-2" data-val="pay-with">
+                <label className={`flex cursor-pointer items-center gap-3 border p-3 ${!payOther ? "border-[var(--color-ink)]" : "border-[var(--color-hairline-strong)]"}`}>
+                  <input type="radio" name="pay-acct" checked={!payOther} onChange={() => setPayOther(false)} className="accent-[var(--color-ink)]" />
+                  <span className="grid size-10 place-items-center rounded-none border border-[var(--color-hairline-strong)] text-[var(--color-muted)]">
+                    <Landmark size={18} strokeWidth={1.4} aria-hidden />
+                  </span>
+                  <span>
+                    <span className="tnum block">{me.bank}</span>
+                    <span className="block text-[13px] text-[var(--color-muted)]">Chase · saved with eZePay</span>
+                  </span>
+                </label>
+                <label className={`flex cursor-pointer items-center gap-3 border p-3 ${payOther ? "border-[var(--color-ink)]" : "border-[var(--color-hairline-strong)]"}`}>
+                  <input type="radio" name="pay-acct" checked={payOther} onChange={() => setPayOther(true)} className="accent-[var(--color-ink)]" />
+                  <span className="text-[15px]">Use a different bank account</span>
+                </label>
+                {payOther && (
+                  <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                    <label className="text-[13px] text-[var(--color-muted)]">Routing number
+                      <input inputMode="numeric" maxLength={9} value={routing} onChange={(e) => setRouting(e.target.value.replace(/\D/g, ""))} placeholder="9 digits" className="field tnum mt-1" />
+                    </label>
+                    <label className="text-[13px] text-[var(--color-muted)]">Account number
+                      <input inputMode="numeric" maxLength={17} value={acctNo} onChange={(e) => setAcctNo(e.target.value.replace(/\D/g, ""))} className="field tnum mt-1" />
+                    </label>
+                    <p className="text-[12px] text-[var(--color-muted)] sm:col-span-2">Sent straight to eZePay (Western Alliance Bank). Val never stores your bank details.</p>
+                  </div>
+                )}
+                <label className="flex items-start gap-3 pt-2 text-[13px] leading-snug text-[var(--color-muted)]" data-val="ach-agree">
+                  <input type="checkbox" checked={achAgree} onChange={(e) => setAchAgree(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-ink)]" />
+                  <span>I authorize Val Dispensary to debit {money(total)} from this account by ACH, one time, through eZePay (test mode, no money moves).</span>
+                </label>
               </div>
             </Section>
 
@@ -583,8 +613,9 @@ export default function Checkout() {
               <button
                 data-val="place-order"
                 className="btn btn-lg btn-primary mt-6 w-full"
-                disabled={placing || lines.length === 0}
+                disabled={placing || lines.length === 0 || !achAgree || (payOther && (routing.length !== 9 || acctNo.length < 4))}
                 onClick={() => {
+                  setPayError(null);
                   setPlacing(true);
                   setChecking(true);
                   setLimitError(null);
@@ -597,6 +628,8 @@ export default function Checkout() {
                     setLimitError(`I couldn’t place the order. ${problem} Remove something from your cart and try again.`);
                     return;
                   }
+                  void (async () => {
+                  if (!placed.current) {
                   if (subWeeks) subs.add(lines.map((l) => ({ id: l.id, qty: l.qty })), subWeeks, isoIn(subWeeks * 7));
                   const where = chosen.label;
                   // Each order gets its own id and a saved snapshot; the delivery trip report is built from it.
@@ -616,8 +649,7 @@ export default function Checkout() {
                   });
                   // and with Val, so the team can deliver it and tracking follows its status
                   const tracking = `/orders/${id}?tip=${tipAmt.toFixed(2)}&window=${encodeURIComponent(`${day} ${slot}`)}&to=${encodeURIComponent(where)}`;
-                  // then pay by bank on eZePay's page (secure hand-off); it brings the member back to tracking
-                  const saved = fetch("/api/orders", {
+                  const saved = await fetch("/api/orders", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -632,19 +664,38 @@ export default function Checkout() {
                       tip: Math.round(tipAmt * 100) / 100,
                     }),
                     keepalive: true,
-                  });
-                  saved
-                    .then((r) => (r.ok ? fetch("/api/ezepay/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order_id: id, channel: "web", return_path: tracking }) }) : null))
-                    .then((r) => (r && r.ok ? (r.json() as Promise<{ url?: string }>) : null))
-                    .then((sess) => router.push(sess?.url ? `${sess.url}${valPaying.current ? "?auto=1" : ""}` : tracking))
-                    .catch(() => router.push(tracking));
+                  }).catch(() => null);
+                  if (!saved || !saved.ok) { router.push(tracking); return; }
+                  placed.current = { id, tracking };
+                  }
+                  // then pay by bank through eZePay's API, on this page
+                  const cur = placed.current;
+                  try {
+                    if (!cur.sid) {
+                      const r = await fetch("/api/ezepay/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order_id: cur.id, channel: "web", return_path: cur.tracking }) });
+                      cur.sid = ((await r.json()) as { id?: string }).id;
+                    }
+                    const r = await fetch(`/api/ezepay/sessions/${encodeURIComponent(cur.sid ?? "")}/authorize`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ agree: true, account: payOther ? { routing, account: acctNo } : "enrolled" }),
+                    });
+                    const body = (await r.json().catch(() => ({}))) as { message?: string };
+                    if (!r.ok) throw new Error(body.message || "The bank payment didn't go through.");
+                    setPaid(true);
+                    window.setTimeout(() => router.push(cur.tracking), 900);
+                  } catch (e) {
+                    setPlacing(false);
+                    setPayError(`Your order ${cur.id} is saved, but the payment didn't go through: ${(e as Error).message} Fix it and try again.`);
+                  }
+                  })();
                   }, 1800);
                 }}
               >
                 {placing ? (
                   <>
                     <span className="size-4 animate-spin rounded-full border-2 border-[var(--color-ink)]/30 border-t-[var(--color-ink)]" aria-hidden />
-                    {checking ? "Checking with Arizona DHS…" : "Placing order…"}
+                    {checking ? "Checking with Arizona DHS…" : paid ? "Paid · eZePay" : "Paying by bank with eZePay…"}
                   </>
                 ) : (
                   "Place order"
@@ -653,6 +704,11 @@ export default function Checkout() {
               {checking && (
                 <p className="mt-3 text-center text-[13px] text-[var(--color-muted)]" aria-live="polite">
                   Checking your order with the Arizona Department of Health Services…
+                </p>
+              )}
+              {payError && (
+                <p role="alert" className="mt-3 border border-[var(--color-clay)]/35 bg-[var(--color-clay)]/[0.06] px-4 py-3 text-[14px] leading-snug text-[var(--color-clay)]">
+                  {payError}
                 </p>
               )}
               {limitError && (

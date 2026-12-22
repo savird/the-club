@@ -162,6 +162,8 @@ async def step(did: str, oid: str, req: Step):
             return JSONResponse({"message": "Another driver took this order."}, status_code=409)
         if o["status"] not in ("confirmed", "packed"):
             return JSONResponse({"message": "This order isn't available any more."}, status_code=409)
+        if not orders.payable(o):
+            return JSONResponse({"message": "This order isn't paid yet."}, status_code=409)
         if task:
             try:
                 await asyncio.to_thread(onfleet.assign, task, did)
