@@ -104,7 +104,7 @@ def board(did: str):
         return JSONResponse({"message": "Unknown driver."}, status_code=404)
     day_start = time.time() - 60 * 60 * 18
     all_o = orders.all_orders()
-    offers = [o for o in all_o if o["status"] in ("confirmed", "packed") and not o.get("driver")]
+    offers = [o for o in all_o if o["status"] in ("confirmed", "packed") and not o.get("driver") and orders.payable(o)]
     mine = [o for o in all_o if (o.get("driver") or {}).get("id") == did]
     active = [o for o in mine if o["status"] in ("confirmed", "packed", "out")]
     done = [o for o in mine if o["status"] in ("delivered", "canceled") and (o.get("updated") or 0) > day_start]

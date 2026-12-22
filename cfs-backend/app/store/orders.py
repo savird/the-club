@@ -55,6 +55,8 @@ def add(order: dict[str, Any]) -> dict[str, Any]:
         "updated": now,
         "history": [{"status": "confirmed", "at": now}],
     }
+    if order.get("payment"):
+        o["payment"] = order["payment"]  # eZePay: {"status": "awaiting" | "authorized" | "settled" | "returned", ...}
     orders = [x for x in all_orders() if x["id"] != o["id"]]
     orders.insert(0, o)
     kv.put(KEY, orders[:MAX], TTL_S)
@@ -136,3 +138,21 @@ def set_trip(oid: str, report: dict[str, Any]) -> dict[str, Any] | None:
         o["trip_report"] = report
         kv.put(KEY, orders, TTL_S)
     return o
+
+
+def set_payment(oid: str, info: dict[str, Any]) -> dict[str, Any] | None:
+    """eZePay's payment state for the order (awaiting, authorized, settled, returned)."""
+    orders = all_orders()
+    o = next((x for x in orders if x["id"] == oid), None)
+    if not o:
+        return None
+    o["payment"] = info
+    o["updated"] = time.time()
+    kv.put(KEY, orders, TTL_S)
+    return o
+
+
+def payable(o: dict[str, Any]) -> bool:
+    """May go to a driver: paid through eZePay (authorized or settled), or from before payments existed."""
+    pay = o.get("payment")
+    return not pay or pay.get("status") in ("authorized", "settled")

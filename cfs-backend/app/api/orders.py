@@ -27,7 +27,8 @@ class OrderNew(BaseModel):
 @router.post("/orders")
 async def orders_add(req: OrderNew):
     """The website saves an order when a member places it, so the team can deliver it (and Onfleet gets its task)."""
-    o = orders.add({**req.model_dump(), "lines": [l.model_dump() for l in req.lines], "source": "web"})
+    o = orders.add({**req.model_dump(), "lines": [l.model_dump() for l in req.lines], "source": "web",
+                    "payment": {"status": "awaiting", "channel": "web"}})  # paid on the eZePay page next
     await delivery.dispatch(o)
     return {"id": o["id"]}
 
@@ -46,6 +47,9 @@ def orders_get(oid: str):
     out["total"] = o.get("total") or 0
     out["tracking"] = (o.get("onfleet") or {}).get("tracking")  # Onfleet's live driver map, once connected
     out["steps"] = o.get("steps") or {}
+    pay = o.get("payment")
+    out["payment"] = ({k: pay.get(k) for k in ("status", "id", "channel", "account", "method", "processor", "amount", "return_code", "session")}
+                      if pay else None)
     out["trip_report"] = o.get("trip_report")  # filed by the driver app when the delivery is done
     return out
 

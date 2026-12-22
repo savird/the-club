@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, Bell, Check, ChevronRight, ExternalLink, FileCheck2, IdCard, Package, Pencil, Store } from "lucide-react";
+import { BadgeCheck, Bell, Check, ChevronRight, ExternalLink, FileCheck2, IdCard, Landmark, Package, Pencil, Store } from "lucide-react";
 import { ADDRESSES, money } from "@/lib/data";
 import { SiteFooter } from "@/components/SiteChrome";
 import { ShopHeader } from "@/components/shop/ShopHeader";
@@ -32,6 +32,7 @@ type LiveOrder = {
   items?: number;
   tracking?: string | null;
   trip_report?: FiledTrip | null; // filed when the driver finishes the delivery
+  payment?: { status: "awaiting" | "authorized" | "settled" | "returned"; id?: string | null; account?: string | null; session?: string | null; return_code?: string | null } | null; // eZePay
 };
 type Stage = "confirmed" | "packing" | "assigned" | "out" | "arriving" | "delivered" | "canceled";
 
@@ -365,6 +366,8 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
               )}
             </div>
 
+            {live?.payment && <PaymentCard id={id} pay={live.payment} />}
+
             {trip && (
               <Link
                 href={`/orders/${id}/trip`}
@@ -388,6 +391,30 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
         </div>
       </main>
       <SiteFooter />
+    </div>
+  );
+}
+
+/** eZePay: how the order was paid, or a link to pay (an order goes to a driver once it's paid). */
+function PaymentCard({ id, pay }: { id: string; pay: NonNullable<LiveOrder["payment"]> }) {
+  const paid = pay.status === "authorized" || pay.status === "settled";
+  const title = paid ? (pay.status === "settled" ? "Paid · settled" : "Paid · ACH pending") : pay.status === "returned" ? `Payment returned${pay.return_code ? ` (${pay.return_code})` : ""}` : "Awaiting payment";
+  return (
+    <div className="flex items-center gap-4 rounded-[var(--radius-panel)] border border-[var(--color-hairline)] bg-[var(--color-raised)] p-5" data-payment={pay.status}>
+      <span className={`grid size-11 shrink-0 place-items-center rounded-none ${paid ? "bg-[var(--color-brass)]/12 text-[var(--color-brass)]" : "bg-[var(--color-copper)]/12 text-[var(--color-copper)]"}`}>
+        <Landmark size={20} strokeWidth={1.5} aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-medium">{title}</span>
+        <span className="tnum mt-0.5 block text-[13px] text-[var(--color-muted)]">
+          {paid ? `eZePay · ${pay.account ?? "bank"} · ${pay.id ?? ""}` : "Pay by bank with eZePay. Your driver is assigned once it's paid."}
+        </span>
+      </span>
+      {!paid && pay.session && (
+        <Link href={`/pay/ezepay/${pay.session}`} className="btn btn-sm btn-primary" aria-label={`Pay for order ${id}`}>
+          Pay now
+        </Link>
+      )}
     </div>
   );
 }

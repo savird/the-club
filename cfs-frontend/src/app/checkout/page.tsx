@@ -149,6 +149,7 @@ export default function Checkout() {
     if (SUBSCRIBE.weeks.includes(w)) setSubWeeks(w);
   }, []);
   const [placing, setPlacing] = useState(false);
+  const valPaying = useRef(false); // Val placed the order (autopilot): the eZePay page pays on its own
   const [checking, setChecking] = useState(false); // Arizona purchase-limit check before placing
   const [limitError, setLimitError] = useState<string | null>(null);
   const [address, setAddress] = useState(ADDRESSES[0].id); // last used
@@ -228,6 +229,7 @@ export default function Checkout() {
           await p.moveTo(q("pay-with"), `Paying with ${me.bank}`);
           await sleep(700);
           setVal("Val is placing your order");
+          valPaying.current = true; // eZePay's page then approves with the enrolled account on its own
           await step("place-order", "Placing your order");
         } else {
           p.say("Ready when you are");
@@ -441,7 +443,7 @@ export default function Checkout() {
                 </span>
                 <div>
                   <p className="tnum">{me.bank}</p>
-                  <p className="text-[13px] text-[var(--color-muted)]">Chase · Paid straight from your account (demo)</p>
+                  <p className="text-[13px] text-[var(--color-muted)]">Chase · Pay by bank (ACH) with eZePay, next step</p>
                 </div>
               </div>
             </Section>
@@ -613,7 +615,9 @@ export default function Checkout() {
                     total: Math.round(total * 100) / 100,
                   });
                   // and with Val, so the team can deliver it and tracking follows its status
-                  fetch("/api/orders", {
+                  const tracking = `/orders/${id}?tip=${tipAmt.toFixed(2)}&window=${encodeURIComponent(`${day} ${slot}`)}&to=${encodeURIComponent(where)}`;
+                  // then pay by bank on eZePay's page (secure hand-off); it brings the member back to tracking
+                  const saved = fetch("/api/orders", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -628,8 +632,12 @@ export default function Checkout() {
                       tip: Math.round(tipAmt * 100) / 100,
                     }),
                     keepalive: true,
-                  }).catch(() => {});
-                  setTimeout(() => router.push(`/orders/${id}?tip=${tipAmt.toFixed(2)}&window=${encodeURIComponent(`${day} ${slot}`)}&to=${encodeURIComponent(where)}`), 700);
+                  });
+                  saved
+                    .then((r) => (r.ok ? fetch("/api/ezepay/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order_id: id, channel: "web", return_path: tracking }) }) : null))
+                    .then((r) => (r && r.ok ? (r.json() as Promise<{ url?: string }>) : null))
+                    .then((sess) => router.push(sess?.url ? `${sess.url}${valPaying.current ? "?auto=1" : ""}` : tracking))
+                    .catch(() => router.push(tracking));
                   }, 1800);
                 }}
               >

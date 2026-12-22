@@ -289,7 +289,8 @@ async def _place_order(mid: str, plan: dict) -> list[str]:
         from app.channels import delivery  # imports this module
 
         await delivery.dispatch(orders.add({"id": oid, "member": mid, "source": "sms", "day": day, "slot": window, "lines": cart,
-                                            "address_label": where["label"], "address_line": where["line"], "total": total}))
+                                            "address_label": where["label"], "address_line": where["line"], "total": total,
+                                            "payment": {"status": "awaiting", "channel": "text"}}))
     cart_store.order_placed(
         mid,
         {"id": oid, "items": n, "total": total, "day": day, "window": window, "to": where["label"], "path": path},
@@ -301,6 +302,13 @@ async def _place_order(mid: str, plan: dict) -> list[str]:
     )
     second = f"{SCRIPT['driver']} will bring it and check your ID at the door."
     out = [first, second]
+    if SOURCE == "sms":
+        # eZePay text-to-pay: the order goes to a driver once it's paid
+        from app.channels import ezepay
+
+        sess = ezepay.create_session(oid, "text", f"/orders/{oid}")
+        if sess:
+            out.append(f"To pay ${total:.2f} by bank with eZePay, tap: {_link_base()}/pay/ezepay/{sess['id']}")
     if _link_base():
         out.append(f"{_link_base()}{path}")
     return out
@@ -572,7 +580,16 @@ async def admin_checkout(mid: str, day: str, window: str, address: str, notify: 
     from app.channels import delivery  # imports this module
 
     o = await delivery.dispatch(orders.add({"member": mid, "source": "admin", "day": day, "slot": window, "lines": cart,
-                                            "address_label": where["label"], "address_line": where["line"], "total": total}))
+                                            "address_label": where["label"], "address_line": where["line"], "total": total,
+                                            "payment": {"status": "awaiting", "channel": "team"}}))
+    # the team charges the member's enrolled account through eZePay (a CSR payment)
+    from app.channels import ezepay
+
+    try:
+        ezepay.pay_with_enrolled(o["id"], "team")
+        o = orders.get(o["id"]) or o
+    except ValueError as ex:
+        log.warning("eZePay team payment for %s: %s", o["id"], ex)
     path = f"/orders/{o['id']}?window={quote(f'{day} {window}')}&to={quote(where['label'])}"
     cart_store.order_placed(
         mid, {"id": o["id"], "items": n, "total": total, "day": day, "window": window, "to": where["label"], "path": path}, source="admin",

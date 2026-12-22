@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, LayoutGrid, LogOut, Phone, Truck, Users } from "lucide-react";
+import { FileText, Landmark, LayoutGrid, LogOut, Phone, Truck, Users } from "lucide-react";
 import { Wordmark } from "@/components/brand";
 import { ACTIVE, AdminDataProvider, needsFollowUp, useAdmin } from "./data";
 
@@ -32,6 +32,7 @@ const NAV = [
   { href: "/admin/calls", label: "Calls", Icon: Phone },
   { href: "/admin/deliveries", label: "Deliveries", Icon: Truck },
   { href: "/admin/trips", label: "Trip reports", Icon: FileText },
+  { href: "/admin/payments", label: "Payments", Icon: Landmark },
 ] as const;
 
 function Frame({ children }: { children: ReactNode }) {

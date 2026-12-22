@@ -26,5 +26,5 @@ export const config = {
   runtime: "nodejs",
   // everything except Next's own static files, the favicon, and Twilio's webhook for texts to Val
   // and Telnyx's call instructions (neither can log in; the agent checks Twilio's signature on texts)
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/nora/sms/twilio|api/nora/sms/sendblue|api/call-rep/texml|api/call-rep/status|api/val/sms/poll).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/nora/sms/twilio|api/nora/sms/sendblue|api/call-rep/texml|api/call-rep/status|api/val/sms/poll|api/ezepay/postback).*)"],
 };

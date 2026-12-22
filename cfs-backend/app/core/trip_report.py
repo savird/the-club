@@ -218,6 +218,10 @@ def build(o: dict[str, Any]) -> dict[str, Any]:
         "retail_value": retail,
         "weights": {"flower_g": round(flower_g, 2), "concentrate_g": round(conc_g, 2), "thc_mg": round(mg)},
         "charged": o.get("total") or 0,
+        "payment": ({"processor": "eZePay (Western Alliance Bank), test mode", "method": "ACH debit", "id": (o.get("payment") or {}).get("id"),
+                     "account": (o.get("payment") or {}).get("account"), "status": (o.get("payment") or {}).get("status"),
+                     "trace": (o.get("payment") or {}).get("trace")}
+                    if (o.get("payment") or {}).get("id") else None),
         "seal": _seal(o["id"]),
         "events": events,
         "changes": [] if delivered else [f"Stop 1 not completed ({(o.get('problem') or {}).get('text', 'undeliverable')}); products returned"],

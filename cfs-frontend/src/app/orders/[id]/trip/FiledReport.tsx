@@ -342,6 +342,12 @@ export function FiledReport({ rec }: { rec: FiledTrip }) {
             <dt>Charged to consumer (incl. member pricing, tax, tip)</dt>
             <dd>{money(rec.charged)}</dd>
           </div>
+          {rec.payment && (
+            <div className="flex justify-between gap-4 py-1 text-[12.5px] text-[var(--color-muted)]">
+              <dt>Paid by {rec.payment.method} · {rec.payment.processor}</dt>
+              <dd className="text-right">{rec.payment.id} · {rec.payment.account}</dd>
+            </div>
+          )}
         </dl>
         <div className="mt-6 grid gap-8 sm:grid-cols-2">
           <Sign

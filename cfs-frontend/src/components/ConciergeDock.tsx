@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { ValChat } from "@/components/shop/ValChat";
 
 /** Pages that keep the screen to themselves: the team console, sign-in and joining, and checkout. */
-const HIDDEN = ["/admin", "/signin", "/join", "/checkout", "/come-back-later"];
+const HIDDEN = ["/pay", "/admin", "/signin", "/join", "/checkout", "/come-back-later"];
 
 /**
  * "Speak to someone" and "Ask Val" at the bottom right of every member-facing page, the landing

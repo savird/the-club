@@ -1,13 +1,15 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, MessageCircle, Repeat, SkipForward, Undo2, X } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronDown, Landmark, MessageCircle, Repeat, SkipForward, Undo2, X } from "lucide-react";
 import { PERSONA, SUBSCRIBE, byId, everyLabel, money, subscribePrice } from "@/lib/data";
 import { SiteFooter } from "@/components/SiteChrome";
 import { ShopHeader } from "@/components/shop/ShopHeader";
 import { SignedInOnly } from "@/components/SignedInOnly";
 import { ProductArt } from "@/components/ProductArt";
 import { arrives, longDate, useSubscriptions, type Subscription } from "@/lib/subscriptions";
+import { useSession } from "@/lib/session";
 
 export default function Subscriptions() {
   const { subs, pct, update, cancel } = useSubscriptions();
@@ -112,6 +114,8 @@ export default function Subscriptions() {
               </Link>
             </aside>
           </div>
+
+          <AutoPay />
         </main>
       </SignedInOnly>
       <SiteFooter />
@@ -166,5 +170,169 @@ function Row({
         <p className="mt-1 text-[12px] text-[var(--color-muted)]">member price, then {pct}% off</p>
       </div>
     </li>
+  );
+}
+
+type Statement = {
+  id: string;
+  period: string;
+  amount: number;
+  status: "paid" | "due";
+  paid_at?: number | string | null;
+  due?: string | null;
+  method?: string | null;
+  items: { label: string; amount: number; note?: string }[];
+};
+type AutoPayInfo = {
+  member: string;
+  enrolled: boolean;
+  autopay: boolean;
+  account_label: string;
+  bank: string;
+  plan: { name: string; price: number; next_bill: string };
+  statements: Statement[];
+};
+
+/** YYYY-MM-DD or epoch seconds, as e.g. "Jan 1, 2027" (a calendar date, so read it in UTC). */
+function billDate(v?: number | string | null) {
+  if (v == null || v === "") return "";
+  const d = typeof v === "number" ? new Date(v * 1000) : new Date(`${v}T12:00:00Z`);
+  return Number.isNaN(+d) ? String(v) : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: typeof v === "number" ? "America/Phoenix" : "UTC" });
+}
+
+/** Auto-pay with eZePay (pay-by-bank) and the member's statements, each opening to its line items. */
+function AutoPay() {
+  const { memberId } = useSession();
+  const [info, setInfo] = useState<AutoPayInfo | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const q = `/api/ezepay/autopay?member=${encodeURIComponent(memberId ?? "")}`;
+
+  const load = useCallback(async () => {
+    const r = await fetch(q, { cache: "no-store" }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    if (!r?.ok) return setError(d?.message || "Couldn't load your billing.");
+    setError("");
+    setInfo(d as AutoPayInfo);
+  }, [q]);
+
+  useEffect(() => {
+    if (memberId) load();
+  }, [memberId, load]);
+
+  async function toggle() {
+    if (!info) return;
+    const next = !info.autopay;
+    setSaving(true);
+    setInfo({ ...info, autopay: next });
+    const r = await fetch(q, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ autopay: next }) }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    setSaving(false);
+    if (!r?.ok) {
+      setInfo({ ...info, autopay: !next });
+      return setError(d?.message || "Couldn't change auto-pay. Try again.");
+    }
+    setError("");
+    if (d && typeof d.autopay === "boolean") setInfo(d as AutoPayInfo);
+  }
+
+  return (
+    <section aria-labelledby="billing" className="mt-16 border-t border-[var(--color-hairline)] pt-12">
+      <div className="grid gap-12 lg:grid-cols-[1fr_360px] lg:gap-16">
+        <div className="min-w-0 lg:order-2">
+          <h2 id="billing" className="display flex items-center gap-2 text-[28px]">
+            <Landmark size={20} strokeWidth={1.5} className="text-[var(--color-brass)]" aria-hidden /> Auto-pay with eZePay
+          </h2>
+          {error && <p role="alert" className="mt-3 text-[14px] text-[var(--color-clay)]">{error}</p>}
+          {!info ? (
+            !error && <p className="mt-4 text-[14px] text-[var(--color-muted)]">Loading…</p>
+          ) : (
+            <div className="mt-5 rounded-[var(--radius-panel)] border border-[var(--color-hairline)] bg-[var(--color-raised)] p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="font-medium">{info.autopay ? "Auto-pay is on" : "Auto-pay is off"}</p>
+                  <p className="mt-1 text-[14px] text-[var(--color-muted)]">
+                    {info.autopay ? "We pay each bill from your bank on its due date." : "You'll get a text to pay each bill."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={info.autopay}
+                  aria-label="Auto-pay with eZePay"
+                  disabled={saving || !info.enrolled}
+                  onClick={toggle}
+                  className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60 ${info.autopay ? "bg-[var(--color-brass)]" : "bg-[var(--color-ink)]/20"}`}
+                >
+                  <span className={`absolute top-1 left-1 size-5 rounded-full bg-white shadow transition-transform ${info.autopay ? "translate-x-5" : ""}`} />
+                </button>
+              </div>
+              <dl className="mt-6 space-y-2 border-t border-[var(--color-hairline)] pt-4 text-[14px]">
+                <div className="flex justify-between gap-4"><dt className="text-[var(--color-muted)]">Pays from</dt><dd className="tnum text-right">{info.bank} {info.account_label}</dd></div>
+                <div className="flex justify-between gap-4"><dt className="text-[var(--color-muted)]">Plan</dt><dd className="text-right">{info.plan.name}</dd></div>
+                <div className="flex justify-between gap-4"><dt className="text-[var(--color-muted)]">Price</dt><dd className="tnum">{money(info.plan.price)} / month</dd></div>
+                <div className="flex justify-between gap-4"><dt className="text-[var(--color-muted)]">Next bill</dt><dd className="tnum">{billDate(info.plan.next_bill)}</dd></div>
+              </dl>
+              <p className="mt-4 text-[12px] text-[var(--color-muted)]">Bank payments by eZePay · test mode</p>
+            </div>
+          )}
+        </div>
+
+        <div className="min-w-0 lg:order-1">
+          <h2 className="display text-[28px]">Statements</h2>
+          {info && info.statements.length === 0 && <p className="mt-4 text-[14px] text-[var(--color-muted)]">No statements yet.</p>}
+          {info && info.statements.length > 0 && (
+            <ul className="mt-4 border-t border-[var(--color-hairline)]">
+              {info.statements.map((st) => {
+                const isOpen = open === st.id;
+                return (
+                  <li key={st.id} className="border-b border-[var(--color-hairline)]">
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-4 py-4 text-left"
+                      aria-expanded={isOpen}
+                      aria-controls={`st-${st.id}`}
+                      onClick={() => setOpen(isOpen ? null : st.id)}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">{st.period}</span>
+                        <span className="block text-[13px] text-[var(--color-muted)]">
+                          {st.status === "paid" ? `Paid${st.paid_at ? ` ${billDate(st.paid_at)}` : ""}${st.method ? ` · ${st.method}` : ""}` : `Due${st.due ? ` ${billDate(st.due)}` : ""}`}
+                        </span>
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-[3px] text-[12px] ${st.status === "paid" ? "bg-[var(--color-sage)]/10 text-[var(--color-sage)]" : "bg-[var(--color-copper)]/10 text-[var(--color-copper)]"}`}
+                      >
+                        {st.status === "paid" ? "Paid" : "Due"}
+                      </span>
+                      <span className="tnum w-20 text-right">{money(st.amount)}</span>
+                      <ChevronDown size={16} className={`shrink-0 text-[var(--color-muted)] transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden />
+                    </button>
+                    {isOpen && (
+                      <dl id={`st-${st.id}`} className="mb-4 space-y-1.5 bg-[var(--color-plate)]/50 px-4 py-3 text-[14px]">
+                        {st.items.map((it, i) => (
+                          <div key={i} className="flex justify-between gap-4">
+                            <dt className="text-[var(--color-muted)]">
+                              {it.label}
+                              {it.note && <span className="block text-[12px]">{it.note}</span>}
+                            </dt>
+                            <dd className="tnum">{money(it.amount)}</dd>
+                          </div>
+                        ))}
+                        <div className="flex justify-between gap-4 border-t border-[var(--color-hairline)] pt-1.5 font-medium">
+                          <dt>Total</dt>
+                          <dd className="tnum">{money(st.amount)}</dd>
+                        </div>
+                      </dl>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

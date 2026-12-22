@@ -120,6 +120,8 @@ export type FiledTrip = {
   retail_value: number;
   weights: { flower_g: number; concentrate_g: number; thc_mg: number };
   charged: number;
+  /** How it was paid (eZePay, test mode); absent on reports filed before payments existed. */
+  payment?: { processor: string; method: string; id: string; account: string; status: string; trace?: string } | null;
   seal: string;
   events: { at: number; event: string; by: string; where: string; scheduled?: boolean }[];
   changes: string[];
