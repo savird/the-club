@@ -48,7 +48,7 @@ def orders_get(oid: str):
     out["tracking"] = (o.get("onfleet") or {}).get("tracking")  # Onfleet's live driver map, once connected
     out["steps"] = o.get("steps") or {}
     pay = o.get("payment")
-    out["payment"] = ({k: pay.get(k) for k in ("status", "id", "channel", "account", "method", "processor", "amount", "return_code", "session")}
+    out["payment"] = ({k: pay.get(k) for k in ("status", "id", "channel", "account", "method", "processor", "amount", "return_code", "session", "authorized_at")}
                       if pay else None)
     out["trip_report"] = o.get("trip_report")  # filed by the driver app when the delivery is done
     return out

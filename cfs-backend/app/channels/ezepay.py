@@ -218,13 +218,31 @@ def handle_postback(body: bytes, header: str) -> dict:
         if status == "returned":
             info["return_code"] = p.get("return_code")
         prev = (orders.get(p["order"]) or {}).get("payment") or {}
-        orders.set_payment(p["order"], {**prev, **info})
+        o = orders.set_payment(p["order"], {**prev, **info})
+        if status == "authorized" and o:
+            _start_delivery(o)
     return {"ok": True}
 
 
 def _log_postback(entry: dict) -> None:
     log_ = kv.get(POSTBACKS_KEY) or []
     kv.put(POSTBACKS_KEY, [entry, *(log_ if isinstance(log_, list) else [])][:100], TTL_S)
+
+
+def _start_delivery(o: dict) -> None:
+    """Paid: the delivery starts (Onfleet task, when connected). Drivers see it on their next poll."""
+    import asyncio
+
+    from app.channels import delivery
+
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+    if loop:
+        loop.create_task(delivery.dispatch(o))
+    else:
+        asyncio.run(delivery.dispatch(o))
 
 
 def postbacks(limit: int = 40) -> list[dict]:

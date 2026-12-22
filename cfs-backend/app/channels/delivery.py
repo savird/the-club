@@ -18,8 +18,9 @@ def _items(o: dict) -> list[str]:
 
 
 async def dispatch(o: dict[str, Any]) -> dict[str, Any]:
-    """A new order: create its Onfleet task. Never blocks the order; a failure is recorded on it."""
-    if not onfleet.ENABLED:
+    """A paid order: create its Onfleet task. Never blocks the order; a failure is recorded on it.
+    An order waiting on its eZePay payment isn't sent yet; the payment's postback sends it."""
+    if not onfleet.ENABLED or not orders.payable(o) or (o.get("onfleet") or {}).get("task"):
         return o
     try:
         info = await asyncio.to_thread(onfleet.create_task, o, shop.MEMBERS.get(o.get("member") or ""), _items(o))

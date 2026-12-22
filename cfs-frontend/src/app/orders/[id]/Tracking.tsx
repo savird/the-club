@@ -32,7 +32,7 @@ type LiveOrder = {
   items?: number;
   tracking?: string | null;
   trip_report?: FiledTrip | null; // filed when the driver finishes the delivery
-  payment?: { status: "awaiting" | "authorized" | "settled" | "returned"; id?: string | null; account?: string | null; session?: string | null; return_code?: string | null } | null; // eZePay
+  payment?: { status: "awaiting" | "authorized" | "settled" | "returned"; id?: string | null; account?: string | null; session?: string | null; return_code?: string | null; authorized_at?: number | null } | null; // eZePay
 };
 type Stage = "confirmed" | "packing" | "assigned" | "out" | "arriving" | "delivered" | "canceled";
 
@@ -132,8 +132,12 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
   const known = ADDRESSES.find((x) => x.label === to);
   const where = known ? known.line.split(",")[0] : to || (ADDRESSES.find((x) => x.id === "home")?.line.split(",")[0] ?? "");
 
+  // eZePay: nothing moves until the order is paid
+  const unpaid = !!live?.payment && (live.payment.status === "awaiting" || live.payment.status === "returned");
   const copy: Record<Stage, { title: string; sub: string }> = {
-    confirmed: { title: "Order confirmed", sub: "The Val team is packing your order." },
+    confirmed: unpaid
+      ? { title: "Awaiting payment", sub: "Your delivery starts as soon as your eZePay bank payment goes through." }
+      : { title: "Order confirmed", sub: "The Val team is packing your order." },
     packing: { title: "Your order is packed", sub: "Finding your driver now." },
     assigned: { title: `${first} is picking up your order`, sub: `${first} is heading to Val and will be on the way shortly.` },
     out: { title: `Arriving in about ${eta} min`, sub: `${first} picked up your order and is on the way.` },
@@ -173,6 +177,7 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
 
   const timeline: { label: string; at: number | null; done: boolean }[] = [
     { label: "Order placed", at: order?.placed_at ?? lastAt(order, "confirmed"), done: true },
+    ...(live?.payment ? [{ label: "Paid by bank (eZePay)", at: live.payment.authorized_at ?? null, done: !unpaid }] : []),
     { label: "Packed at Val", at: lastAt(order, "packed"), done: step >= 1 },
     { label: driver ? `${driver.name} assigned` : "Driver assigned", at: order?.driver_at ?? null, done: step >= 2 },
     { label: "Picked up, on the way", at: outAt, done: step >= 3 },
