@@ -20,7 +20,7 @@ def at(day, hour, minute=0):
 
 
 def web(**kw):
-    return api.post("/orders", json={"member": "scott", "lines": [{"id": PID, "qty": 1}], "total": 20, **kw})
+    return api.post("/orders", json={"member": "scott", "lines": [{"id": PID, "qty": 1}], "promo": "PILOT", **kw})
 
 
 class Limits(Base):
