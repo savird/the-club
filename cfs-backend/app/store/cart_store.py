@@ -45,12 +45,23 @@ def lines(mid: str | None) -> list[dict]:
     return [dict(l) for l in _load(mid)["lines"]]
 
 
-def replace(mid: str | None, new_lines: list[dict], source: str) -> int:
-    """The website sends its whole cart after a change it made itself."""
+class Moved(Exception):
+    """The cart changed since the version the website's change was made from. `cart` is how it stands now."""
+
+    def __init__(self, cart: dict):
+        super().__init__("The cart has changed.")
+        self.cart = cart
+
+
+def replace(mid: str | None, new_lines: list[dict], source: str, base: int | None = None) -> int:
+    """The website sends its whole cart after a change it made itself. `base` is the version that change
+    was made from; if someone else has changed the cart since, nothing is saved and Moved is raised."""
     state = _load(mid)
     clean = [{"id": l["id"], "qty": int(l["qty"])} for l in new_lines if l.get("id") in shop.BY_ID and int(l.get("qty", 0)) > 0]
     if clean == state["lines"]:
         return state["v"]
+    if base is not None and base != state["v"]:
+        raise Moved({"v": state["v"], "lines": [dict(l) for l in state["lines"]]})
     state["lines"] = clean
     _event(state, source, "sync")
     _save(mid, state)

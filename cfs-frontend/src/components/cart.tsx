@@ -101,6 +101,20 @@ export function Stepper({
   );
 }
 
+/** Takes a product out of the bag. */
+export function RemoveButton({ name, onClick, className = "" }: { name: string; onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Remove ${name}`}
+      className={`group/remove inline-flex min-h-11 items-center ${className}`}
+    >
+      <span className="btn-text text-[13px] text-[var(--color-muted)] group-hover/remove:text-[var(--color-ivory)]">Remove</span>
+    </button>
+  );
+}
+
 export function CartLine({
   line,
   onQty,
