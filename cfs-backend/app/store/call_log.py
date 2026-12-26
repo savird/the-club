@@ -10,6 +10,7 @@ and it ends as one of:
   missed       the caller was on the line but no representative took it
   unanswered   the caller didn't pick up Val's call
   failed       the call couldn't be placed
+  requested    no call was placed: they asked to be called back
 The admin marks a missed call handled (resolved) once they've followed up.
 """
 import secrets
@@ -21,7 +22,7 @@ from app.store import kv
 KEY = "club:calls"
 MAX = 200
 TTL_S = 60 * 60 * 24 * 30
-FINAL = {"connected", "missed", "unanswered", "failed"}
+FINAL = {"connected", "missed", "unanswered", "failed", "requested"}
 STEP = {"calling": 0, "ringing": 1, "answered": 2}
 
 

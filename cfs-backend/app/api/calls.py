@@ -1,15 +1,19 @@
-"""Reaching a person by phone: placing calls, the phone service's reports, and the admin's call queue."""
+"""Reaching a person by phone: placing calls, the phone service's reports, the team's call queue, and
+who support calls ring."""
+import asyncio
 from urllib.parse import parse_qsl
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from app.agent import shop
-from app.channels import rep_call
-from app.store import call_log, guests
+from app.channels import rep_call, support
+from app.core import admin_auth
+from app.store import admins, call_log, guests, shifts
 
 router = APIRouter()
+team = APIRouter(prefix="/admin")
 
 
 class CallPlace(BaseModel):
@@ -36,10 +40,9 @@ class CallBack(BaseModel):
     call: str | None = Field(default=None, max_length=40)
 
 
-@router.post("/calls/callback")
-def calls_back(req: CallBack, request: Request):
-    """The team calls someone back: a member, or whoever a call in the queue came from. (The shop
-    checks the admin's sign-in first.) Following up on a call handles it."""
+@team.post("/calls/callback")
+def calls_back(req: CallBack, request: Request, _me: dict = Depends(admin_auth.require("calls.handle"))):
+    """The team calls someone back: a member, or whoever a call in the queue came from. Following up on a call handles it."""
     prev = call_log.get(req.call) if req.call else None
     m = shop.MEMBERS.get(req.member or (prev or {}).get("member") or "")
     phone = m["phone"] if m else (prev or {}).get("phone", "")
@@ -50,7 +53,8 @@ def calls_back(req: CallBack, request: Request):
     if not r["ok"]:
         if r["call"]:  # the original is still waiting in the queue; one entry is enough
             call_log.update(r["call"], resolved=True)
-        return JSONResponse({"message": "The call couldn't be placed."}, status_code=502)
+            return JSONResponse({"message": "The call couldn't be placed."}, status_code=502)
+        return JSONResponse({"message": r["message"]}, status_code=409)
     if prev:
         call_log.update(prev["id"], resolved=True)
     return r
@@ -70,14 +74,14 @@ async def _form(request: Request) -> dict[str, str]:
 async def calls_texml(request: Request, step: str = "", call: str = "", key: str = ""):
     """The phone service asks what to do next on a call."""
     form = {**request.query_params, **await _form(request)}
-    xml = rep_call.texml(step, call, key, form, request.headers.get("x-club-origin", ""))
+    xml = await asyncio.to_thread(rep_call.texml, step, call, key, form, request.headers.get("x-club-origin", ""))
     return Response(xml, media_type="text/xml")
 
 
 @router.post("/calls/report")
 async def calls_report(request: Request, call: str = "", key: str = ""):
     """The phone service reports how the caller's leg is going."""
-    rep_call.report(call, key, (await _form(request)).get("CallStatus", ""))
+    await asyncio.to_thread(rep_call.report, call, key, (await _form(request)).get("CallStatus", ""))
     return Response(status_code=204)
 
 
@@ -85,7 +89,46 @@ class CallUpdate(BaseModel):
     resolved: bool
 
 
-@router.patch("/calls/{cid}")
-def calls_update(cid: str, req: CallUpdate):
+@team.patch("/calls/{cid}")
+def calls_update(cid: str, req: CallUpdate, _me: dict = Depends(admin_auth.require("calls.handle"))):
     """The team marks a call handled, or reopens it."""
     return call_log.update(cid, resolved=req.resolved) or JSONResponse({"message": "No such call."}, status_code=404)
+
+
+# ------------------------------------------------------------ who support calls ring
+
+def _shift(me: dict) -> dict:
+    on = {p["phone"]: p["since"] for p in shifts.on_shift()}
+    return {
+        "me": me["phone"],
+        # in the order they're rung, then everyone else who could go on
+        "team": sorted(({"phone": a["phone"], "name": a["name"], "since": on.get(a["phone"])} for a in admins.all_admins() if admins.can(a, "calls.handle")),
+                       key=lambda p: (p["since"] is None, list(on).index(p["phone"]) if p["phone"] in on else 0, p["name"])),
+        "usual": not on and bool(rep_call.next_rep()),  # nobody is on, so the usual support number rings
+    }
+
+
+@team.get("/shift")
+def shift(me: dict = Depends(admin_auth.require("calls.view"))):
+    return _shift(me)
+
+
+class ShiftChange(BaseModel):
+    on: str | None = Field(default=None, max_length=20)  # a teammate's number
+    off: str | None = Field(default=None, max_length=20)
+
+
+@team.post("/shift")
+def shift_change(req: ShiftChange, me: dict = Depends(admin_auth.require("calls.handle"))):
+    """Turn someone's support calls on or off. Both together is a hand-off: `on` takes `off`'s place."""
+    on, off = (admins.get(p) if p else None for p in (req.on, req.off))
+    if (req.on and not admins.can(on, "calls.handle")) or (req.off and not off) or not (on or off):
+        return JSONResponse({"message": "That person isn't on the team list."}, status_code=400)
+    if on and off:
+        support.hand_off(off, on, by=me)
+    else:
+        shifts.change(on=on, off=off)
+        other = on or off
+        if other["phone"] != me["phone"]:
+            support.text(other, f"{me['name']} {'put you on support. Support calls ring this phone now; press 1 to take one.' if on else 'took you off support. Support calls will not ring this phone.'}")
+    return _shift(me)

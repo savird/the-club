@@ -12,7 +12,7 @@ import secrets
 import time
 from typing import Any
 
-from app.store import kv
+from app.store import call_log, kv
 
 KEY, CODE = "club:guest:", "club:guest-code:"
 TTL_S = 60 * 60 * 24 * 14  # as long as a cart
@@ -43,8 +43,24 @@ def by_code(code: str | None) -> dict[str, Any] | None:
 
 def touch(g: dict[str, Any]) -> None:
     """Keep a guest who is still shopping."""
-    _save(g)
+    update(g["id"])
+
+
+def update(gid: str, **fields: Any) -> None:
+    with kv.lock(KEY + gid):
+        if g := get(gid):
+            _save({**g, **fields})
 
 
 def joined(g: dict[str, Any], member: str) -> None:
-    _save({**g, "member": member})
+    update(g["id"], member=member, details=None)
+
+
+def find(q: str) -> list[tuple[dict[str, Any], str]]:
+    """(guest, the number they gave) for a cart code, or for the number someone asked to be called on."""
+    digits = re.sub(r"\D", "", q)[-10:]
+    calls = [c for c in call_log.all_calls() if c.get("guest")]
+    codes = [c["guest"] for c in calls if len(digits) == 10 and c["phone"].endswith(digits)]
+    phones = {c["guest"]: c["phone"] for c in reversed(calls)}
+    found = [by_code(q), *(by_code(c) for c in codes)]
+    return [(g, phones.get(code, "")) for code, g in {g["code"]: g for g in found if g}.items()]

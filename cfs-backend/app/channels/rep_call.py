@@ -2,10 +2,10 @@
 someone" on the site, Val's own tool, and the team's call-backs all come here.
 
 How a call goes: Val rings the caller (a member's number on file, or the number a guest gave) and,
-once they pick up, rings the representative (REP_CALL_TO), with Val's number as caller ID on both
-legs. The representative presses 1 to take it. Only that counts as connected: a voicemail or a
-pocket that "answers" doesn't. If nobody takes it, the caller is told so and the call waits in the
-admin's queue with their number, for a call back.
+once they pick up, rings whoever is on support (store/shifts.py) one after another, with Val's number
+as caller ID on both legs. If nobody is on, REP_CALL_TO rings. They press 1 to take it. Only that
+counts as connected: a voicemail or a pocket that "answers" doesn't. If nobody takes it, the caller is told so, their number is texted to
+whoever is on support, and the call waits in the admin's queue for a call back.
 
 CALL_PROVIDER picks the service: "telnyx" (TELNYX_* settings) or "twilio" (TWILIO_*, the default).
 CALL_API_BASE points both at a stand-in phone service for testing (tests/fake_phone.py).
@@ -24,8 +24,9 @@ import urllib.request
 from typing import Any
 
 from app.agent import shop
+from app.channels import support
 from app.core import config  # noqa: F401  (loads .env files)
-from app.store import call_log, kv
+from app.store import admins, call_log, kv, shifts
 
 log = logging.getLogger("val.calls")
 
@@ -43,6 +44,7 @@ MESSAGES = {
     "missed": f"No one could pick up just now. {TEAM_HAS_IT}",
     "unanswered": f"We rang, but the call wasn't picked up. {TEAM_HAS_IT}",
     "failed": f"We couldn't place the call. {TEAM_HAS_IT}",
+    "requested": TEAM_HAS_IT,
 }
 
 
@@ -52,9 +54,16 @@ def e164(phone: str) -> str:
     return f"+1{d}" if len(d) == 10 else f"+{d}" if len(d) == 11 and d.startswith("1") else ""
 
 
-def rep_number() -> str:
-    """The phone that rings when someone asks for a person."""
-    return e164(os.getenv("REP_CALL_TO", ""))
+def next_rep(call: dict[str, Any] | None = None) -> str:
+    """The phone to ring next for this call, or "" when everyone has been tried. Looked up each time, so
+    a hand-off counts even while a call is ringing. One at a time: ringing several phones at once would
+    let one person's voicemail pick up for everybody."""
+    on = [f"+1{p['phone']}" for p in shifts.on_shift()]
+    if not on:
+        usual = e164(os.getenv("REP_CALL_TO", ""))
+        on = [usual] if usual and not shifts.went_off(admins.phone10(usual)) else []
+    tried = [*(call or {}).get("tried", []), (call or {}).get("phone")]  # never the caller's own phone
+    return next((p for p in on if p not in tried), "")
 
 
 def provider() -> tuple[str, str] | None:
@@ -85,25 +94,29 @@ def _say(text: str) -> str:
     return f'<Say voice="Polly.Joanna">{html.escape(text)}</Say>'
 
 
-def _step_url(base: str, call: dict, step: str) -> str:
-    q = urllib.parse.urlencode({"step": step, "call": call["id"], "key": call["key"]})
+def _step_url(base: str, call: dict, step: str, rep: str = "") -> str:
+    q = urllib.parse.urlencode({"step": step, "call": call["id"], "key": call["key"], **({"rep": rep} if rep else {})})
     return html.escape(f"{base}/api/call-rep/texml?{q}")
 
 
-def _bridge_xml(call: dict, rep: str, caller_id: str, base: str) -> str:
-    """The caller's leg: a hello, then ring the representative, who is screened before they're joined."""
+HELLO = "Hi, this is Val. Stay on the line while I ring someone from the team."
+
+
+def _bridge_xml(call: dict, rep: str, caller_id: str, base: str, say: str = HELLO) -> str:
+    """The caller's leg: a hello, then ring `rep`, who is screened before they're joined."""
+    call_log.update(call["id"], tried=[*call.get("tried", []), rep])
     return _xml(
-        _say("Hi, this is Val. Stay on the line while I ring someone from the team.")
+        _say(say)
         + f'<Dial callerId="{html.escape(caller_id)}" timeout="25" action="{_step_url(base, call, "after")}" method="POST">'
-        + f'<Number url="{_step_url(base, call, "screen")}" method="POST">{html.escape(rep)}</Number></Dial>'
+        + f'<Number url="{_step_url(base, call, "screen", rep)}" method="POST">{html.escape(rep)}</Number></Dial>'
     )
 
 
-def _screen_xml(call: dict, base: str) -> str:
+def _screen_xml(call: dict, base: str, rep: str) -> str:
     """The representative's leg, before the two are joined: press 1 to take the call."""
     return _xml(
-        f'<Gather numDigits="1" timeout="8" action="{_step_url(base, call, "accept")}" method="POST">'
-        + _say("This is Val, with a customer on the line. Press 1 to take the call.")
+        f'<Gather numDigits="1" timeout="8" action="{_step_url(base, call, "accept", rep)}" method="POST">'
+        + _say(f"This is Val, with {'a member' if call.get('member') else 'a guest'} on the line. Press 1 to take the call.")
         + "</Gather><Hangup/>"
     )
 
@@ -122,27 +135,33 @@ def texml(step: str, cid: str, key: str, form: dict[str, str], origin: str) -> s
         return HANGUP
     if step == "screen":
         call_log.update(cid, status="answered")  # the caller is on the line, and the representative picked up
-        return _screen_xml(call, base)
+        return _screen_xml(call, base, form.get("rep", ""))
     if step == "accept":
         if form.get("Digits", "").strip() != "1":
             return HANGUP
-        c = call_log.update(cid, status="connected")
+        c = call_log.update(cid, status="connected", taken_by=admins.phone10(form.get("rep", "")))
         return _xml("") if c and c["status"] == "connected" else HANGUP  # empty: the two are joined
     if step == "after":
         # The service's own DialCallStatus isn't used: neither says what it sends when the
         # representative's phone was answered but nobody pressed 1.
-        c = call_log.update(cid, status="missed")
-        return HANGUP if c and c["status"] == "connected" else SORRY
+        if call["status"] == "connected":
+            call_log.update(cid, ended=time.time())  # calls to Val's number send no other report that it's over
+            return HANGUP
+        p, rep = provider(), next_rep(call)
+        if p and rep and call["status"] not in call_log.FINAL:  # not if the caller has already hung up
+            return _bridge_xml(call, rep, p[1], base, say="Still trying. Ringing someone else from the team.")
+        _ended(call_log.update(cid, status="missed"))
+        return SORRY
     return HANGUP
 
 
 def _inbound(form: dict[str, str], base: str) -> str:
     """Someone dialed Val's number: log it, then ring the representative for them."""
-    p, rep = provider(), rep_number()
     phone = e164(form.get("From", "")) or form.get("From", "")[:40]
+    p, rep = provider(), next_rep({"phone": phone})
     entry = {"member": shop.member_for_phone(phone), "phone": phone, "via": "inbound", "provider": p[0] if p else ""}
     if not (p and rep):
-        call_log.add(**entry, status="missed")
+        _ended(call_log.add(**entry, status="missed"))
         return SORRY
     return _bridge_xml(call_log.add(**entry, status="answered"), rep, p[1], base)
 
@@ -158,7 +177,13 @@ def report(cid: str, key: str, call_status: str) -> None:
         "completed": "missed",  # it ended; stays "connected" if someone had taken it
     }.get(call_status.strip().lower())
     if status:
-        call_log.update(cid, status=status)
+        _ended(call_log.update(cid, status=status, ended=time.time() if status in call_log.FINAL else None))
+
+
+def _ended(call: dict | None) -> None:
+    """If a call ended without them reaching anyone, pass their number to whoever is on support."""
+    if call and call["status"] in support.NEEDS_US:
+        support.needs_call_back(call)
 
 
 # ------------------------------------------------------------ placing a call
@@ -197,13 +222,16 @@ def _result(ok: bool, message: str, call: dict | None = None) -> dict[str, Any]:
     return {"ok": ok, "message": message, "call": call["id"] if call else None, "status": call["status"] if call else None}
 
 
-def place(*, phone: str, via: str, member: str | None = None, guest: str | None = None, visitor: str = "", origin: str = "") -> dict[str, Any]:
+def place(*, phone: str, via: str, member: str | None = None, guest: str | None = None, visitor: str = "", origin: str = "", later: bool = False) -> dict[str, Any]:
     """Rings `phone` and, when it's picked up, the representative. `visitor` (an IP address) limits
-    guests. Whatever goes wrong, the number is kept for a call back."""
+    guests. Whatever goes wrong, the number goes to the team for a call back; with `later` that's all
+    that happens, because they'd rather be called back than wait."""
     to = e164(phone)
     if not to:
         return _result(False, "That needs to be a 10-digit US phone number.")
-    p, rep = provider(), rep_number()
+    p, rep = provider(), next_rep({"phone": to})
+    if not rep and via == "callback":
+        return _result(False, "Nobody is on support, so there's no one to connect them to. Go on first.")
     with kv.lock(f"club:calls:to:{to}"):  # a double tap rings once
         now = time.time()
         current = next((c for c in call_log.all_calls() if c["phone"] == to and c["status"] not in call_log.FINAL and now - c["at"] < ACTIVE_S), None)
@@ -212,9 +240,13 @@ def place(*, phone: str, via: str, member: str | None = None, guest: str | None 
         if not member and via != "callback" and not _guest_allowed(to, visitor):
             return _result(False, "That's a lot of calls in a row. Try again in a few minutes.")
         # Logged before it's placed, so the service's first report always finds it.
-        call = call_log.add(member=member, guest=guest, phone=to, via=via, provider=p[0] if p else "", status="calling" if p and rep else "failed")
+        call = call_log.add(member=member, guest=guest, phone=to, via=via, provider=p[0] if p else "", status="requested" if later else "calling" if p and rep else "failed")
+    if later:
+        _ended(call)
+        return _result(True, MESSAGES["requested"], call)
     if not (p and rep):
-        return _result(False, f"Calls aren't working right now. {TEAM_HAS_IT}", call)
+        _ended(call)
+        return _result(False, f"{'No one is taking calls' if p else 'Calls are not working'} right now, so we couldn't place one. {TEAM_HAS_IT}", call)
     base = callback_base(origin)
     status_url = f"{base}/api/call-rep/status?{urllib.parse.urlencode({'call': call['id'], 'key': call['key']})}"
     try:
@@ -223,7 +255,8 @@ def place(*, phone: str, via: str, member: str | None = None, guest: str | None 
     except Exception as e:  # refused by the service, or the network
         detail = e.read()[:300] if isinstance(e, urllib.error.HTTPError) else ""
         log.error("%s call failed: %s %r", p[0], e, detail)
-        return _result(False, MESSAGES["failed"], call_log.update(call["id"], status="failed"))
+        _ended(failed := call_log.update(call["id"], status="failed"))
+        return _result(False, MESSAGES["failed"], failed)
     return _result(True, MESSAGES["calling"], call)
 
 

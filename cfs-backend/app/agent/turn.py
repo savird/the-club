@@ -2,6 +2,7 @@
 
 Used by the web chat (POST /chat) and by the texting bridge (channels/sms_bridge.py).
 """
+import asyncio
 import json
 import logging
 from typing import Any, AsyncIterator, Literal
@@ -137,7 +138,8 @@ async def run_turn(req: ChatRequest, request: Request) -> AsyncIterator[str]:
 
             results = []
             for tu in tool_uses:
-                out = run_tool(tu.name, tu.input, cart, emit, member=req.account == "member", phone=req.channel == "phone", member_id=req.member_id,
+                out = await asyncio.to_thread(
+                    run_tool, tu.name, tu.input, cart, emit, member=req.account == "member", phone=req.channel == "phone", member_id=req.member_id,
                                guest=req.guest, **caller(request))
                 results.append({"type": "tool_result", "tool_use_id": tu.id, "content": out.content, **({"is_error": True} if out.is_error else {})})
                 for e in pending:

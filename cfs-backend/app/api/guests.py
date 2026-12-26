@@ -3,11 +3,15 @@ at /cart?guest=<id> (cart.py), the same as a member's."""
 import time
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.agent import shop
-from app.store import call_log, cart_store, guests, kv
+from app.channels import support
+from app.channels.team import TeamError
+from app.core import admin_auth
+from app.store import admins, call_log, cart_store, guests, kv
 
 router = APIRouter(prefix="/guests")
 
@@ -42,7 +46,7 @@ def guest_join(req: GuestJoin):
     return cart_store.since(g["member"] or req.member, 0)
 
 
-# ------------------------------------------------------------ the team's side (the shop checks the admin's sign-in first)
+# ------------------------------------------------------------ the team's side
 
 team = APIRouter(prefix="/admin/guests")
 RECENT_S = 60 * 60 * 12
@@ -52,11 +56,11 @@ RECENT_MAX = 12
 def _team_view(g: dict, phone: str = "", at: float | None = None) -> dict:
     """A guest as the team sees them. Never the id: that would open the cart as the guest."""
     return {"code": g["code"], "phone": phone, "at": at or g["at"], "member": g["member"],
-            "cart": cart_store.since(g["member"] or g["id"], 0)}
+            "cart": cart_store.since(g["member"] or g["id"], 0), "details": g.get("details") or {}}
 
 
 @team.get("")
-def team_guests(code: str = ""):
+def team_guests(code: str = "", _me: dict = Depends(admin_auth.require("carts.view"))):
     """The guests who called lately, newest first, each with their live cart; plus the one whose
     code the team typed in."""
     seen: dict[str, dict] = {}
@@ -79,14 +83,61 @@ class GuestCartChange(BaseModel):
 
 
 @team.post("/{code}/cart")
-def team_change_cart(code: str, req: GuestCartChange):
+def team_change_cart(code: str, req: GuestCartChange, _me: dict = Depends(admin_auth.require("carts.change"))):
     """The team changes a guest's cart while they're on the phone; it shows on the guest's screen
-    right away. If the guest has joined since, it's their member cart that changes."""
+    right away. If the guest has joined since, it's their member cart that changes. (By text:
+    channels/support_text.py, through the same support.change_cart.)"""
+    try:
+        support.change_cart(support.cart_named(code)[0], req.op, req.id, req.qty or (1 if req.op == "add" else 0))
+    except TeamError as e:
+        return JSONResponse({"message": e.message}, status_code=e.status)
+    return {"ok": True, "guest": _team_view(guests.by_code(code))}
+
+
+# ------------------------------------------------------------ help with signing up
+
+class Details(BaseModel):
+    """All the team can fill in for someone who is signing up. Anything else in the request is refused:
+    passwords, bank and card details, ID and date of birth are only ever typed on the customer's screen."""
+    model_config = ConfigDict(extra="forbid")
+    name: str | None = Field(default=None, max_length=80)
+    email: str | None = Field(default=None, max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    mobile: str | None = Field(default=None, max_length=20)
+
+    @field_validator("name")
+    @classmethod
+    def _a_name(cls, v: str | None) -> str | None:
+        v = " ".join((v or "").split())
+        if not v:
+            return None
+        if any(ch.isdigit() for ch in v):  # not a place to park a card or account number
+            raise ValueError("A name has no numbers in it.")
+        return v
+
+    @field_validator("mobile")
+    @classmethod
+    def _a_us_number(cls, v: str | None) -> str | None:
+        if v and not admins.phone10(v):
+            raise ValueError("Enter a 10-digit US mobile number.")
+        return admins.phone10(v or "")
+
+
+@team.patch("/{code}/details")
+def team_details(code: str, req: Details, _me: dict = Depends(admin_auth.require("calls.handle"))):
+    """Suggest a guest's name, email or mobile. Their screen offers it; they decide whether to use it."""
     g = guests.by_code(code)
     if not g:
         raise HTTPException(404, "No guest has that cart code.")
-    if req.id not in shop.BY_ID:
-        raise HTTPException(400, "No such product.")
-    op = "remove" if req.op == "set" and req.qty == 0 else req.op
-    cart_store.apply(g["member"] or g["id"], op, req.id, req.qty or 1, source="admin")
-    return {"ok": True, "guest": _team_view(g)}
+    if g["member"]:
+        raise HTTPException(409, "They've already joined.")
+    guests.update(g["id"], details={**(g.get("details") or {}), **req.model_dump(exclude_none=True)})
+    return {"ok": True, "guest": _team_view(guests.get(g["id"]))}
+
+
+@router.get("/{gid}/details")
+def guest_details(gid: str):
+    """What the team suggested, for the guest's own sign-up page."""
+    g = guests.get(gid)
+    if not g:
+        raise HTTPException(404, "That guest cart is gone.")
+    return {"code": g["code"], "details": g.get("details") or {}}

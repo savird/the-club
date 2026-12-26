@@ -61,3 +61,4 @@ async def require_shop_secret(request: Request, call_next):
 for module in (chat, data, cart, guests, calls, orders, sms, verify, admin, onfleet, driver, voice, ezepay_api):
     app.include_router(module.router)
 app.include_router(guests.team)
+app.include_router(calls.team)

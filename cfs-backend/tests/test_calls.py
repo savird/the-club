@@ -20,6 +20,7 @@ for k in ("KV_REST_API_URL", "UPSTASH_REDIS_REST_URL", "KV_REST_API_TOKEN", "UPS
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.agent.tools import run_tool  # noqa: E402
+from app.core import admin_auth  # noqa: E402
 from app.main import app  # noqa: E402
 from app.store import call_log, kv  # noqa: E402
 from tests.fake_phone import Phone  # noqa: E402
@@ -57,6 +58,11 @@ class Calls(unittest.TestCase):
         r = self.http.post(f"{to}?{q}", data=form)
         self.assertLess(r.status_code, 300)
         return r.text
+
+    def staff(self) -> dict:
+        """Signed in as the owner tests/__init__.py names."""
+        kv.put(admin_auth.SESSION + admin_auth._hash("t"), {"phone": "6025550101", "id": "setting"})
+        return {"x-admin-session": "t"}
 
     def ring(self) -> dict:
         return self.phone.run(**self.pending.pop())
@@ -112,7 +118,7 @@ class Calls(unittest.TestCase):
         r = self.ask()
         self.ring()
         self.phone.behave()
-        b = self.http.post("/calls/callback", json={"member": None, "call": r["call"]}).json()
+        b = self.http.post("/admin/calls/callback", json={"member": None, "call": r["call"]}, headers=self.staff()).json()
         self.assertTrue(b["ok"])
         self.assertEqual(self.ring()["rang"], [GUEST, REP])
         self.assertTrue(call_log.get(r["call"])["resolved"])
@@ -122,7 +128,7 @@ class Calls(unittest.TestCase):
         r = self.ask()
         self.ring()
         self.phone.behave(refuse=True)
-        self.assertEqual(self.http.post("/calls/callback", json={"call": r["call"]}).status_code, 502)
+        self.assertEqual(self.http.post("/admin/calls/callback", json={"call": r["call"]}, headers=self.staff()).status_code, 502)
         self.assertEqual([c["id"] for c in call_log.all_calls() if not c["resolved"]], [r["call"]])
 
     def test_dialing_vals_number(self):

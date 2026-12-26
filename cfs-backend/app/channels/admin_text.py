@@ -208,3 +208,6 @@ async def _assign(a, args, text):
         return "Which driver? Text drivers for the list, then use the full name." if name else f"Who should take it? For example: assign {o['id']} Marcus"
     await team.change_order(a, o["id"], driver_id=hits[0]["id"], set_driver=True)
     return f"{hits[0]['name']} has order {o['id']}."
+
+
+from app.channels import support_text  # noqa: E402,F401  (support calls and callers' carts)

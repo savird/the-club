@@ -132,7 +132,7 @@ class Texts(Base):
             got.append((a["name"], args, text))
             return "ok"
 
-        with mock.patch.dict(admin_text.COMMANDS):
+        with mock.patch.dict(admin_text.COMMANDS, clear=True):
             admin_text.command("on", action="calls.handle", help="on", match=r"i'?m (working|on)|clocking in", anywhere=True)(run)
             admin_text.command("test", action="carts.change", help="test", match=r"add .+ to \w{4}")(run)
             self.assertEqual(await self.text(STAFF, "I\u2019m working."), ["ok"])
@@ -157,6 +157,7 @@ class Roles(Base):
         seen = 0
         bodies = {"/admin/cart": {"member": "scott", "op": "add", "id": "x"}, "/admin/team": {"phone": STRANGER, "name": "X", "role": "owner"},
                   "/admin/team/{phone}": {"role": "staff"}, "/admin/payments/phone": {"order_id": "x"}, "/admin/payments/{pid}": {"action": "settle"},
+                  "/admin/calls/{cid}": {"resolved": True}, "/admin/guests/{code}/cart": {"op": "add", "id": "x"},
                   "/orders/checkout": {"member": "scott"}, "/orders/{oid}/notify": {"status": "packed"}}
         for path, ops in app.openapi()["paths"].items():
             if path in open_ or not (path.startswith("/admin") or path in ("/orders/checkout", "/orders/{oid}/notify")):

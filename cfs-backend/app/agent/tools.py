@@ -124,7 +124,10 @@ _TOOLS = [
         "description": "Get the shopper on the phone with a person from the Val team. Call it when they ask for a person, a human, a representative, customer service or a call back, or are upset in a way you can't fix. It calls the shopper's own phone; when they pick up, someone from the team is rung for them. A member is called on the number on file. A guest has none on file: ask for their number first and pass it as phone. It returns as soon as the call starts, before anyone has picked up, so nobody is connected yet.",
         "input_schema": {
             "type": "object",
-            "properties": {"phone": {"type": "string", "description": "Guests only: the 10-digit US number they gave you to be called on"}},
+            "properties": {
+                "phone": {"type": "string", "description": "Guests only: the 10-digit US number they gave you to be called on"},
+                "later": {"type": "boolean", "description": "true when they'd rather be called back than have their phone ring now. No call is placed; their number goes to whoever is on support"},
+            },
         },
     },
     {
@@ -194,6 +197,7 @@ class _Replies(BaseModel):
 
 class _Call(BaseModel):
     phone: str = Field(default="", max_length=40)
+    later: bool = False
 
 
 class _CallId(BaseModel):
@@ -351,11 +355,13 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
                 return Outcome(content="No call placed: the shopper is a guest with no number on file. Ask for the 10-digit US number to call them on, then call this again with it.", is_error=True)
             g = None if m else guests.get(guest)
             r = rep_call.place(phone=m.get("phone", "") if m else a["phone"], member=m["id"] if m else None,
-                               guest=g["code"] if g else None, via="nora", visitor=visitor, origin=origin)
+                               guest=g["code"] if g else None, via="nora", visitor=visitor, origin=origin, later=a["later"])
             if r["call"]:
                 emit({"t": "call", "id": r["call"], "status": r["status"], "text": r["message"]})  # the page shows how it goes, live
             if not r["ok"]:
                 return Outcome(content=f"No call was placed. {r['message']} Tell the shopper exactly that and offer to keep helping. Don't say anyone was reached.", is_error=True)
+            if r["status"] == "requested":
+                return Outcome(content=f"No call was placed now. {r['message']} Say exactly that in one short line.")
             return _json({"call_id": r["call"], "status": r["status"], "connected": r["status"] == "connected", "tell_them": r["message"],
                           "note": "Say in one short line that their phone is about to ring. They are not connected to anyone yet, so don't say they are."})
         case "check_call":
