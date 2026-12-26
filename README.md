@@ -71,6 +71,7 @@ Customers and the Val team use the same number. The approved list (`cfs-backend/
 - **Roles:** `ACTIONS` in `admins.py` lists every staff action and who may do it. Staff do everything on orders, carts, calls, payments and deliveries; owners also manage the list and the order hours.
 - **Dashboard:** sign in at `/admin` with an approved number and the code Val texts to it. Add a view with a page under `cfs-frontend/src/app/admin/` and a line in `cfs-frontend/src/components/admin/views.ts`.
 - **By text:** text `admin`, then `help`. `exit`, or 30 minutes without a text, goes back to shopping. Add commands in `cfs-backend/app/channels/admin_text.py`.
+- **Order hours and daily cap:** owners set them at `/admin/hours`; unset means no limit. Every new order goes through `cfs-backend/app/store/pilot.py`, which refuses it outside the limits. Everything else keeps working.
 - **Driver app:** still signs in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`, which open the driver app only.
 - **Tests:** from `cfs-backend/`, `.venv/bin/python -m unittest discover -s tests -t .` (nothing is really texted).
 

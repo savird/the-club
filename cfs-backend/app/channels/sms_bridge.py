@@ -31,6 +31,7 @@ from app.store import admins
 from app.store import cart_store
 from app.store import kv
 from app.store import orders
+from app.store import pilot
 from app.core import config
 from app.agent import shop
 from app.channels import sendblue_sms
@@ -297,9 +298,9 @@ async def _place_order(mid: str, plan: dict) -> list[str]:
     if SOURCE == "sms":  # rehearsal orders never reach the delivery board
         from app.channels import delivery  # imports this module
 
-        await delivery.dispatch(orders.add({"id": oid, "member": mid, "source": "sms", "day": day, "slot": window, "lines": cart,
-                                            "address_label": where["label"], "address_line": where["line"], "total": total,
-                                            "payment": {"status": "awaiting", "channel": "text"}}))
+        await delivery.dispatch(pilot.place({"id": oid, "member": mid, "source": "sms", "day": day, "slot": window, "lines": cart,
+                                             "address_label": where["label"], "address_line": where["line"], "total": total,
+                                             "payment": {"status": "awaiting", "channel": "text"}}))
     cart_store.order_placed(
         mid,
         {"id": oid, "items": n, "total": total, "day": day, "window": window, "to": where["label"], "path": path},
@@ -382,7 +383,16 @@ async def _reply(handle: str, text: str) -> None:
             await flush(final=True)
             thread["history"].extend(e["messages"])
             _save_thread(handle, thread)
+    async def not_open(why: str) -> None:
+        await _say(handle, f"I couldn't place the order. {why}")
+        thread = _load_thread(handle)
+        thread["sent_first"] = f'after your last reply, the order was NOT placed and the cart is unchanged. You texted: "{why}"'
+        _save_thread(handle, thread)
+
     if order_plan and cart_store.lines(mid):
+        closed = pilot.problem()  # the order hours and the day's cap
+        if closed:
+            return await not_open(closed)
         await _say(handle, "Checking your order with the Arizona Department of Health Services…")
         await asyncio.sleep(2)  # a beat, as if the state is answering (demo: the check is Val's own rule)
         cart = cart_store.lines(mid)
@@ -398,7 +408,11 @@ async def _reply(handle: str, text: str) -> None:
             _save_thread(handle, thread)
             return
         await _say(handle, "All clear.")
-        for line in await _place_order(mid, order_plan):
+        try:
+            placed = await _place_order(mid, order_plan)
+        except pilot.Closed as ex:  # the last place went while we were checking
+            return await not_open(str(ex))
+        for line in placed:
             await _say(handle, line)
 
 
@@ -606,9 +620,13 @@ async def admin_checkout(mid: str, day: str, window: str, address: str, notify: 
     n = view["item_count"]
     from app.channels import delivery  # imports this module
 
-    o = await delivery.dispatch(orders.add({"member": mid, "source": "admin", "day": day, "slot": window, "lines": cart,
-                                            "address_label": where["label"], "address_line": where["line"], "total": total,
-                                            "payment": {"status": "awaiting", "channel": "team"}}))
+    try:
+        o = pilot.place({"member": mid, "source": "admin", "day": day, "slot": window, "lines": cart,
+                         "address_label": where["label"], "address_line": where["line"], "total": total,
+                         "payment": {"status": "awaiting", "channel": "team"}})
+    except pilot.Closed as ex:
+        raise ValueError(str(ex))
+    o = await delivery.dispatch(o)
     # the team charges the member's enrolled account through eZePay (a CSR payment)
     from app.channels import ezepay
 

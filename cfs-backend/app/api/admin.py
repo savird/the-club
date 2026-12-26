@@ -15,7 +15,7 @@ from app.agent import shop
 from app.channels import onfleet, team
 from app.channels.team import drivers  # noqa: F401  (the driver app imports it from here)
 from app.core import admin_auth, trip_report
-from app.store import admins, call_log, cart_store, kv, orders
+from app.store import admins, call_log, cart_store, kv, orders, pilot
 
 router = APIRouter(prefix="/admin")
 
@@ -236,3 +236,31 @@ def team_role(phone: str, req: AdminRole, _me: dict = Depends(manage)):
 @router.delete("/team/{phone}")
 def team_remove(phone: str, _me: dict = Depends(manage)):
     return _edit(lambda: admins.remove(phone))
+
+
+# ---------- when Val takes orders (owners only) ----------
+
+
+class PilotSettings(BaseModel):
+    open: str | None = Field(default=None, max_length=5)  # "09:00", Phoenix time
+    close: str | None = Field(default=None, max_length=5)
+    days: list[int] | None = Field(default=None, max_length=7)  # 0 is Monday; null is every day
+    daily_cap: int | None = None
+
+
+@router.get("/pilot")
+def pilot_get(_me: dict = Depends(admin_auth.require("pilot.settings"))):
+    try:
+        return {"settings": pilot.settings(), "blocked": pilot.problem()}
+    except OSError:
+        return JSONResponse({"message": "Couldn't read the order hours. Try again."}, status_code=503)
+
+
+@router.put("/pilot")
+def pilot_put(req: PilotSettings, _me: dict = Depends(admin_auth.require("pilot.settings"))):
+    try:
+        return {"settings": pilot.save(req.open, req.close, req.days, req.daily_cap), "blocked": pilot.problem()}
+    except ValueError as e:
+        return JSONResponse({"message": str(e)}, status_code=400)
+    except OSError:
+        return JSONResponse({"message": "Couldn't save the order hours. Nothing changed. Try again."}, status_code=503)
