@@ -116,6 +116,7 @@ class Texts(Base):
 
     async def test_assign(self):
         o = self.order()
+        self.assertEqual(await self.text(OWNER, "admin", f"out {o['id']}"), [mock.ANY, "Assign a driver first."])
         name = __import__("app.channels.team", fromlist=["x"]).drivers()[0]["name"]
         await self.text(OWNER, "admin", f"assign {o['id']} {name}")
         self.assertEqual(orders.get(o["id"])["driver"]["name"], name)
@@ -172,8 +173,12 @@ class Roles(Base):
     def test_staff_work_orders_but_not_the_team_list(self):
         self.staff()
         h, o = self.sign_in(STAFF), self.order()
-        for s in ("packed", "out", "delivered"):
+        self.assertEqual(api.patch(f"/admin/orders/{o['id']}", headers=h, json={"status": "out"}).status_code, 409)  # no driver yet
+        self.assertEqual(api.patch(f"/admin/orders/{o['id']}", headers=h, json={"driver": "d1"}).status_code, 200)
+        for s in ("packed", "out"):
             self.assertEqual(api.patch(f"/admin/orders/{o['id']}", headers=h, json={"status": s}).status_code, 200)
+        self.assertEqual(api.patch(f"/admin/orders/{o['id']}", headers=h, json={"driver": None}).status_code, 409)  # on the road
+        self.assertEqual(api.patch(f"/admin/orders/{o['id']}", headers=h, json={"status": "delivered"}).status_code, 200)
         self.assertEqual(api.get("/admin/team", headers=h).status_code, 403)
         self.assertEqual(api.post("/admin/team", headers=h, json={"phone": STRANGER, "name": "X", "role": "owner"}).status_code, 403)
         self.assertEqual(api.delete(f"/admin/team/{OWNER}", headers=h).status_code, 403)

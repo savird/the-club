@@ -54,6 +54,9 @@ async def change_order(admin: dict[str, Any], oid: str, *, status: str | None = 
         raise TeamError(404, "No such order.")
     if not orders.payable(current) and ((status and status not in ("confirmed", "canceled")) or (set_driver and driver_id)):
         raise TeamError(409, "Awaiting the eZePay payment. The delivery starts once it's paid.")
+    if (status or current["status"]) == "out" and not (driver if set_driver else current.get("driver")):
+        # the member's tracking page and text name who is coming
+        raise TeamError(409, "Assign a driver first.")
     task = (current.get("onfleet") or {}).get("task")
     if task and set_driver:
         # Onfleet first: if it refuses, nothing changes here either

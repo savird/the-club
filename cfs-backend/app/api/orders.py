@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from app.agent.turn import CartLine
 from app.channels import delivery, sms_bridge
 from app.core import admin_auth
-from app.store import orders
+from app.store import orders, pilot
 
 router = APIRouter()
 
@@ -28,8 +28,11 @@ class OrderNew(BaseModel):
 @router.post("/orders")
 async def orders_add(req: OrderNew):
     """The website saves an order when a member places it, so the team can deliver it (and Onfleet gets its task)."""
-    o = orders.add({**req.model_dump(), "lines": [l.model_dump() for l in req.lines], "source": "web",
-                    "payment": {"status": "awaiting", "channel": "web"}})  # paid on the eZePay page next
+    try:
+        o = pilot.place({**req.model_dump(), "lines": [l.model_dump() for l in req.lines], "source": "web",
+                         "payment": {"status": "awaiting", "channel": "web"}})  # paid on the eZePay page next
+    except pilot.Closed as e:  # outside the order hours, or over the day's cap
+        return JSONResponse({"message": str(e), "closed": True}, status_code=409)
     await delivery.dispatch(o)
     return {"id": o["id"]}
 
