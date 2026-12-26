@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, IdCard, MapPin, MessageCircle, Repeat, Truck } from "lucide-react";
 import { BoxMeter } from "@/components/cart";
-import { PERSONA, PRODUCTS, SUBSCRIBE, byId, everyLabel, money, plateAlt, plateImage, subscribePrice, type Product } from "@/lib/data";
+import { PERSONA, PRODUCTS, SERVICE_FEE_PCT, SUBSCRIBE, byId, everyLabel, money, plateAlt, plateImage, subscribePrice, type Product } from "@/lib/data";
 import { arrives, isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
 import { ProductArt } from "@/components/ProductArt";
 import { Aurora } from "@/components/Aurora";
@@ -137,10 +137,9 @@ function BuyOptions({
   const [weeks, setWeeks] = useState(current?.weeks ?? SUBSCRIBE.default_weeks);
   const [done, setDone] = useState(false);
   // the rate counting this item, so a third subscription shows the higher rate it unlocks
-  const pct = subs.pct === SUBSCRIBE.pct_multi || (!current && subs.subs.length + 1 >= SUBSCRIBE.multi_at) ? SUBSCRIBE.pct_multi : SUBSCRIBE.pct;
+  const pct = SUBSCRIBE.pct;
   const base = member ? p.member_price : p.retail_price;
   const subPrice = subscribePrice(p.member_price, pct);
-  const toMulti = SUBSCRIBE.multi_at - subs.subs.length - (current ? 0 : 1);
 
   const option = (value: "once" | "subscribe", children: React.ReactNode) => (
     <label
@@ -193,11 +192,6 @@ function BuyOptions({
                   <select value={weeks} onChange={(e) => { setWeeks(+e.target.value); setDone(false); }} className="field h-8 flex-1 px-2.5 text-[13px]" aria-label="Delivery frequency">
                     {SUBSCRIBE.weeks.map((w) => <option key={w} value={w}>{everyLabel(w).toLowerCase()}</option>)}
                   </select>
-                </span>
-                <span className="mt-2 block text-[12px] text-[var(--color-muted)]">
-                  {toMulti > 0
-                    ? `Save ${SUBSCRIBE.pct_multi}% on everything with ${SUBSCRIBE.multi_at} or more subscriptions (${toMulti} more to go).`
-                    : `You're at ${SUBSCRIBE.pct_multi}% off with ${SUBSCRIBE.multi_at}+ subscriptions.`}
                 </span>
               </span>
             )}
@@ -305,7 +299,7 @@ export function ProductDetail({ id }: { id: string }) {
 
           <div className="mt-8 border-t border-[var(--color-hairline)] pt-7">
             <ProductPrice p={p} size={30} detail />
-            <p className="mt-3 text-[13px] text-[var(--color-muted)]">Free delivery · Tax calculated at checkout</p>
+            <p className="mt-3 text-[13px] text-[var(--color-muted)]">Free delivery · Tax and a {SERVICE_FEE_PCT}% service fee are added at checkout</p>
           </div>
 
           <p className={`mt-6 text-[13px] ${p.in_stock ? "text-[var(--color-ivory)]" : "text-[var(--color-clay)]"}`}>
@@ -345,7 +339,6 @@ export function ProductDetail({ id }: { id: string }) {
           <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13px]">
             <dt className="text-[var(--color-muted)]">Delivered by</dt><dd>Val courier</dd>
             <dt className="text-[var(--color-muted)]">Sold by</dt><dd>Val</dd>
-            <dt className="text-[var(--color-muted)]">Payment</dt><dd>{member ? "Your linked bank" : "Bank link, set up when you join"}</dd>
           </dl>
           {!member && (
             <p className="mt-5 flex flex-wrap items-center gap-1.5 text-[13px]">

@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, Landmark, Lock, MapPin, Plus, Repeat } from "lucide-react";
-import { ADDRESSES, type Address, DELIVERY_SLOTS, PERSONA, SUBSCRIBE, TAX_RATE, byId, everyLabel, limitProblem, money, subscribePct } from "@/lib/data";
+import { Check, ChevronLeft, Lock, MapPin, Plus, Repeat } from "lucide-react";
+import { ADDRESSES, type Address, DELIVERY_SLOTS, PERSONA, SERVICE_FEE_PCT, SUBSCRIBE, byId, everyLabel, limitProblem, money } from "@/lib/data";
+import { orderTotals } from "@/lib/pricing";
 import { isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
 import { newOrderId, saveOrder } from "@/lib/trip";
 import { loadOtherAddress, saveOtherAddress } from "@/lib/otherAddress";
@@ -114,7 +115,7 @@ function GateSummary({ joined = false }: { joined?: boolean }) {
         <dl className="mt-6 space-y-2.5 border-t border-[var(--color-hairline)] pt-5 text-[15px]">
           <div className="flex justify-between">
             <dt className="text-[var(--color-muted)]">Retail price</dt>
-            <dd className="tnum">{money(t.retail)}</dd>
+            <dd className="tnum text-[var(--color-muted)] line-through">{money(t.retail)}</dd>
           </div>
           <div className="flex justify-between">
             <dt className="text-[var(--color-muted)]">Delivery</dt>
@@ -131,7 +132,7 @@ function GateSummary({ joined = false }: { joined?: boolean }) {
         </dl>
         <SavingsBreakdown lines={lines} pitch={!joined} className="mt-5" />
         <p className="mt-6 rounded-none bg-[var(--color-canvas)] p-3.5 text-[13px] leading-relaxed text-[var(--color-muted)]">
-          {joined ? "Next, choose where and when it arrives. Tax and tip are added there." : "Finish joining to choose a delivery window and pay. Tax and tip are added on the next step."}
+          {joined ? "Next, choose where and when it arrives. Tax, a service fee and your tip are added there." : "Finish joining to choose a delivery window and place the order. Tax, a service fee and your tip are added on the next step."}
         </p>
       </div>
     </aside>
@@ -139,7 +140,6 @@ function GateSummary({ joined = false }: { joined?: boolean }) {
 }
 
 export default function Checkout() {
-  const me = useMember();
   const router = useRouter();
   const { lines, setQty: setLineQty, remove } = useShop();
   const session = useSession();
@@ -162,14 +162,24 @@ export default function Checkout() {
     if (SUBSCRIBE.weeks.includes(w)) setSubWeeks(w);
   }, []);
   const [placing, setPlacing] = useState(false);
-  // eZePay (Complete package, API): pay by bank right here, from the enrolled account or another one
-  const [payOther, setPayOther] = useState(false);
-  const [routing, setRouting] = useState("");
-  const [acctNo, setAcctNo] = useState("");
-  const [achAgree, setAchAgree] = useState(false);
+  // A promo code that makes the order free. The server checks it now, and again when the order is placed.
+  const [codeText, setCodeText] = useState("");
+  const [promo, setPromo] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [codeBusy, setCodeBusy] = useState(false);
+  const applyCode = async () => {
+    if (!codeText.trim() || codeBusy) return;
+    setCodeBusy(true);
+    setCodeError(null);
+    const r = await fetch("/api/promo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: codeText }) }).catch(() => null);
+    const d = (await r?.json().catch(() => null)) as { code?: string; message?: string } | null;
+    setCodeBusy(false);
+    if (r?.ok && d?.code) {
+      setPromo(d.code);
+      setCodeText("");
+    } else setCodeError((r?.status === 404 && d?.message) || "Couldn\u2019t check the code. Please try again.");
+  };
   const [payError, setPayError] = useState<string | null>(null);
-  const [paid, setPaid] = useState(false);
-  const placed = useRef<{ id: string; tracking: string; sid?: string } | null>(null); // a retry pays the same order
   const orderId = useRef<string | null>(null);
   const [checking, setChecking] = useState(false); // Arizona purchase-limit check before placing
   const [limitError, setLimitError] = useState<string | null>(null);
@@ -247,12 +257,11 @@ export default function Checkout() {
           await step(`slot-${auto.window}`, `Picking ${auto.window}`);
         }
         if (auto.pay) {
-          await p.moveTo(q("pay-with"), `Paying with ${me.bank}`);
-          await sleep(700);
-          setVal("Val is placing your order");
-          setPayOther(false);
-          if (!q("ach-agree")?.querySelector<HTMLInputElement>("input")?.checked) await step("ach-agree", "Authorizing the bank payment");
-          await step("place-order", "Placing your order");
+          // she can't pay: no bank is connected, and a promo code is the member's to enter
+          await p.moveTo(q("payment"), "Enter your promo code here to place the order");
+          setVal(null);
+          await sleep(2600);
+          p.hide();
         } else {
           p.say("Ready when you are");
           setVal(null);
@@ -269,13 +278,11 @@ export default function Checkout() {
   }, [phase]);
 
   const t = totals(lines);
-  // the rate after subscribing to this order's items (the higher rate once there are SUBSCRIBE.multi_at or more)
-  const subPct = subscribePct(new Set([...subs.subs.map((s) => s.id), ...lines.map((l) => l.id)]).size);
-  const subSave = subWeeks ? Math.round(t.member * subPct) / 100 : 0;
-  const due = t.member - subSave;
-  const tipAmt = tip === "custom" ? Math.max(0, Number(custom) || 0) : Math.round(due * tip) / 100;
-  const tax = Math.round(due * TAX_RATE * 100) / 100;
-  const total = due + tax + tipAmt;
+  const o = orderTotals(lines, {
+    subscribed: subWeeks !== null,
+    tip: tip === "custom" ? { amount: Math.max(0, Number(custom) || 0) } : { pct: tip },
+    free: !!promo,
+  });
 
   return (
     <div className="min-h-dvh">
@@ -458,37 +465,41 @@ export default function Checkout() {
               </fieldset>
             </Section>
 
-            <Section title="Pay with" action={<span className="text-[12px] text-[var(--color-muted)]">Pay by bank · eZePay</span>}>
-              <div className="space-y-2" data-val="pay-with">
-                <label className={`flex cursor-pointer items-center gap-3 border p-3 ${!payOther ? "border-[var(--color-ink)]" : "border-[var(--color-hairline-strong)]"}`}>
-                  <input type="radio" name="pay-acct" checked={!payOther} onChange={() => setPayOther(false)} className="accent-[var(--color-ink)]" />
-                  <span className="grid size-10 place-items-center rounded-none border border-[var(--color-hairline-strong)] text-[var(--color-muted)]">
-                    <Landmark size={18} strokeWidth={1.4} aria-hidden />
-                  </span>
-                  <span>
-                    <span className="tnum block">{me.bank}</span>
-                    <span className="block text-[13px] text-[var(--color-muted)]">Chase · saved with eZePay</span>
-                  </span>
-                </label>
-                <label className={`flex cursor-pointer items-center gap-3 border p-3 ${payOther ? "border-[var(--color-ink)]" : "border-[var(--color-hairline-strong)]"}`}>
-                  <input type="radio" name="pay-acct" checked={payOther} onChange={() => setPayOther(true)} className="accent-[var(--color-ink)]" />
-                  <span className="text-[15px]">Use a different bank account</span>
-                </label>
-                {payOther && (
-                  <div className="grid gap-3 pt-1 sm:grid-cols-2">
-                    <label className="text-[13px] text-[var(--color-muted)]">Routing number
-                      <input inputMode="numeric" maxLength={9} value={routing} onChange={(e) => setRouting(e.target.value.replace(/\D/g, ""))} placeholder="9 digits" className="field tnum mt-1" />
-                    </label>
-                    <label className="text-[13px] text-[var(--color-muted)]">Account number
-                      <input inputMode="numeric" maxLength={17} value={acctNo} onChange={(e) => setAcctNo(e.target.value.replace(/\D/g, ""))} className="field tnum mt-1" />
-                    </label>
-                    <p className="text-[12px] text-[var(--color-muted)] sm:col-span-2">Sent straight to eZePay (Western Alliance Bank). Val never stores your bank details.</p>
+            <Section title="Payment">
+              <div data-val="payment">
+                {promo ? (
+                  <div className="flex items-center justify-between gap-4 border border-[var(--color-hairline-strong)] p-4" role="status">
+                    <p>
+                      <span className="font-medium">{promo}</span> applied. <span className="text-[var(--color-muted)]">This order is free, so there&rsquo;s nothing to pay.</span>
+                    </p>
+                    <button type="button" className="btn-text text-[14px]" onClick={() => setPromo(null)}>Remove code</button>
                   </div>
+                ) : (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void applyCode();
+                    }}
+                  >
+                    <p className="max-w-[60ch] text-[14px] text-[var(--color-muted)]">Bank payment isn&rsquo;t available yet. To place this order, enter a promo code.</p>
+                    <label htmlFor="promo" className="field-label mt-4 block">Promo code</label>
+                    <div className="flex max-w-[420px] gap-2">
+                      <input
+                        id="promo"
+                        value={codeText}
+                        onChange={(e) => { setCodeText(e.target.value); setCodeError(null); }}
+                        autoComplete="off"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        aria-invalid={!!codeError}
+                        aria-describedby={codeError ? "promo-error" : undefined}
+                        className="field uppercase"
+                      />
+                      <button className="btn btn-outline shrink-0" disabled={codeBusy || !codeText.trim()}>Apply</button>
+                    </div>
+                    {codeError && <p id="promo-error" role="alert" className="mt-2 text-[14px] text-[var(--color-clay)]">{codeError}</p>}
+                  </form>
                 )}
-                <label className="flex items-start gap-3 pt-2 text-[13px] leading-snug text-[var(--color-muted)]" data-val="ach-agree">
-                  <input type="checkbox" checked={achAgree} onChange={(e) => setAchAgree(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-ink)]" />
-                  <span>I authorize Val Dispensary to debit {money(total)} from this account by ACH, one time, through eZePay (test mode, no money moves).</span>
-                </label>
               </div>
             </Section>
 
@@ -518,53 +529,6 @@ export default function Checkout() {
                 })}
               </ul>
             </Section>
-
-            <section className="border-t border-[var(--color-hairline)] pt-8" data-subscribe-save>
-              <label className="flex cursor-pointer items-start justify-between gap-6">
-                <span className="flex gap-3">
-                  <Repeat size={18} strokeWidth={1.4} className="mt-1 shrink-0 text-[var(--color-brass)]" aria-hidden />
-                  <span>
-                    <span className="display block text-[24px] leading-tight">
-                      Subscribe &amp; Save <span className="text-[var(--color-brass)]">{subPct}%</span>
-                    </span>
-                    <span className="mt-1 block text-[14px] text-[var(--color-muted)]">
-                      Get these items on repeat and save {subPct}% today and on every delivery. Skip or cancel anytime.
-                    </span>
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  className="peer sr-only"
-                  checked={subWeeks !== null}
-                  onChange={(e) => setSubWeeks(e.target.checked ? SUBSCRIBE.default_weeks : null)}
-                />
-                <span
-                  className="relative mt-1 h-7 w-12 shrink-0 rounded-full border border-[var(--color-hairline-strong)] transition-colors peer-checked:border-[var(--color-brass)] peer-checked:bg-[var(--color-brass)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-brass)] after:absolute after:top-[3px] after:left-[3px] after:size-5 after:rounded-full after:bg-[var(--color-muted)] after:transition-all after:duration-200 peer-checked:after:left-[23px] peer-checked:after:bg-[var(--color-ink)]"
-                  aria-hidden
-                />
-              </label>
-              {subWeeks !== null && (
-                <div className="mt-4 ml-8 animate-[fade-up_240ms_var(--ease-out)_both]">
-                  <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Delivery frequency">
-                    {SUBSCRIBE.weeks.map((w) => (
-                      <button
-                        key={w}
-                        role="radio"
-                        aria-checked={subWeeks === w}
-                        onClick={() => setSubWeeks(w)}
-                        className={`h-9 border px-3.5 text-[13px] transition-colors ${subWeeks === w ? "border-[var(--color-brass)] bg-[var(--color-brass)]/12 text-[var(--color-ivory)]" : "border-[var(--color-hairline-strong)] text-[var(--color-muted)] hover:border-[var(--color-ivory)]/40"}`}
-                      >
-                        {everyLabel(w)}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-3 text-[14px] text-[var(--color-ivory)]/85">
-                    Today&rsquo;s order is the first delivery. Next: <span className="tnum">{longDate(isoIn(subWeeks * 7))}</span>. You&rsquo;ll get a text two days before.
-                  </p>
-                </div>
-              )}
-            </section>
               </div>
             )}
           </div>
@@ -576,22 +540,34 @@ export default function Checkout() {
           <aside className="lg:sticky lg:top-8 lg:self-start" aria-label="Order summary">
             <div className="rounded-[var(--radius-panel)] border border-[var(--color-hairline)] bg-[var(--color-raised)] p-6 sm:p-7">
               <h2 className="display text-[26px]">Summary</h2>
-              <dl className="mt-5 space-y-3 text-[15px]">
-                <div className="flex justify-between">
-                  <dt className="text-[var(--color-muted)]">Items ({t.count}) at retail</dt>
-                  <dd className="tnum text-[var(--color-muted)] line-through">{money(t.retail)}</dd>
+              {/* every line here adds up to the total (lib/pricing.ts) */}
+              <dl className="mt-5 space-y-3 text-[15px]" data-totals>
+                <div className="flex justify-between gap-4" data-line="items">
+                  <dt className="text-[var(--color-muted)]">Items ({o.count}), after discounts</dt>
+                  <dd className="tnum">{money(o.items)}</dd>
                 </div>
-                <div className="flex justify-between">
-                  <dt>Delivery</dt>
-                  <dd>Free</dd>
+                {promo && (
+                  <div className="flex justify-between gap-4" data-line="promo">
+                    <dt className="text-[var(--color-muted)]">Code {promo}</dt>
+                    <dd className="tnum">−{money(o.promo)}</dd>
+                  </div>
+                )}
+                <div className="flex justify-between gap-4">
+                  <dt className="text-[var(--color-muted)]">Delivery</dt>
+                  <dd className="tnum">Free</dd>
+                </div>
+                <div className="flex justify-between gap-4" data-line="fee">
+                  <dt className="text-[var(--color-muted)]">Service fee ({SERVICE_FEE_PCT}%)</dt>
+                  <dd className="tnum">{money(o.fee)}</dd>
+                </div>
+                <div className="flex justify-between gap-4" data-line="tip">
+                  <dt className="text-[var(--color-muted)]">Driver tip</dt>
+                  <dd className="tnum">{money(o.tip)}</dd>
                 </div>
               </dl>
-              <SavingsBreakdown lines={lines} className="mt-4" subscribe={subSave ? { pct: subPct, amount: subSave } : undefined} />
-
-              <fieldset className="mt-6 border-t border-[var(--color-hairline)] pt-5">
-                <legend className="flex w-full items-baseline justify-between text-[15px]">
-                  <span>Driver tip</span>
-                </legend>
+              {!promo && (
+              <fieldset>
+                <legend className="sr-only">Driver tip, as a share of the discounted items</legend>
                 <div className="mt-3 grid grid-cols-4 gap-2">
                   {[...TIPS, "custom" as const].map((v) => (
                     <label key={v} className="cursor-pointer">
@@ -609,27 +585,88 @@ export default function Checkout() {
                     <input id="tip-custom" inputMode="decimal" value={custom} onChange={(e) => setCustom(e.target.value)} className="field tnum pl-8" />
                   </div>
                 )}
-                <p className="mt-3 flex justify-between text-[15px]">
-                  <span className="text-[var(--color-muted)]">Tip</span>
-                  <span className="tnum">{money(tipAmt)}</span>
-                </p>
               </fieldset>
-
+              )}
               <dl className="mt-3 space-y-3 text-[15px]">
-                <div className="flex justify-between">
-                  <dt className="text-[var(--color-muted)]">Estimated tax <span className="text-[12px]">(demo rate {(TAX_RATE * 100).toFixed(1)}%)</span></dt>
-                  <dd className="tnum">{money(tax)}</dd>
+                <div className="flex justify-between gap-4" data-line="tax">
+                  <dt className="text-[var(--color-muted)]">Tax</dt>
+                  <dd className="tnum">{money(o.tax)}</dd>
                 </div>
-                <div className="flex items-baseline justify-between border-t border-[var(--color-hairline)] pt-4">
+                <div className="flex items-baseline justify-between border-t border-[var(--color-hairline)] pt-4" data-line="total">
                   <dt className="text-[17px] font-medium">Total</dt>
-                  <dd className="num text-[36px] leading-none">{money(total)}</dd>
+                  <dd className="num text-[36px] leading-none">{money(o.total)}</dd>
                 </div>
               </dl>
 
+              <SavingsBreakdown lines={lines} className="mt-6" subscribe={o.subscribe ? { pct: SUBSCRIBE.pct, amount: o.subscribe } : undefined} />
+
+              <section className="mt-6 border-t border-[var(--color-hairline)] pt-5" data-subscribe-save>
+                <label className="flex cursor-pointer items-start justify-between gap-4">
+                  <span className="flex gap-3">
+                    <Repeat size={18} strokeWidth={1.4} className="mt-1 shrink-0 text-[var(--color-brass)]" aria-hidden />
+                    <span>
+                      <span className="display block text-[20px] leading-tight">
+                        Subscribe &amp; Save <span className="text-[var(--color-brass)]">{SUBSCRIBE.pct}%</span>
+                      </span>
+                      <span className="mt-1 block text-[14px] text-[var(--color-muted)]">
+                        Get these items on repeat and save {SUBSCRIBE.pct}% today and on every delivery. Skip or cancel anytime.
+                      </span>
+                    </span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="peer sr-only"
+                    checked={subWeeks !== null}
+                    onChange={(e) => setSubWeeks(e.target.checked ? SUBSCRIBE.default_weeks : null)}
+                  />
+                  <span
+                    className="relative mt-1 h-7 w-12 shrink-0 rounded-full border border-[var(--color-hairline-strong)] transition-colors peer-checked:border-[var(--color-brass)] peer-checked:bg-[var(--color-brass)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-brass)] after:absolute after:top-[3px] after:left-[3px] after:size-5 after:rounded-full after:bg-[var(--color-muted)] after:transition-all after:duration-200 peer-checked:after:left-[23px] peer-checked:after:bg-[var(--color-canvas)]"
+                    aria-hidden
+                  />
+                </label>
+                {subWeeks !== null && (
+                  <div className="mt-4 animate-[fade-up_240ms_var(--ease-out)_both]">
+                    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Delivery frequency">
+                      {SUBSCRIBE.weeks.map((w) => (
+                        <button
+                          key={w}
+                          role="radio"
+                          aria-checked={subWeeks === w}
+                          onClick={() => setSubWeeks(w)}
+                          className={`h-9 border px-3.5 text-[13px] transition-colors ${subWeeks === w ? "border-[var(--color-brass)] bg-[var(--color-brass)]/12 text-[var(--color-ivory)]" : "border-[var(--color-hairline-strong)] text-[var(--color-muted)] hover:border-[var(--color-ivory)]/40"}`}
+                        >
+                          {everyLabel(w)}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-3 text-[14px] text-[var(--color-ivory)]/85">
+                      Today&rsquo;s order is the first delivery. Next: <span className="tnum">{longDate(isoIn(subWeeks * 7))}</span>. You&rsquo;ll get a text two days before.
+                    </p>
+                  </div>
+                )}
+              </section>
+
+              {checking && (
+                <p className="mt-6 text-center text-[13px] text-[var(--color-muted)]" aria-live="polite">
+                  Checking your order with the Arizona Department of Health Services…
+                </p>
+              )}
+              {payError && (
+                <p role="alert" className="mt-3 border border-[var(--color-clay)]/35 bg-[var(--color-clay)]/[0.06] px-4 py-3 text-[14px] leading-snug text-[var(--color-clay)]">
+                  {payError}
+                </p>
+              )}
+              {limitError && (
+                <p role="alert" className="mt-3 border border-[var(--color-clay)]/35 bg-[var(--color-clay)]/[0.06] px-4 py-3 text-[14px] leading-snug text-[var(--color-clay)]">
+                  {limitError}
+                </p>
+              )}
+              <p className="mt-4 text-center text-[13px] text-[var(--color-muted)]">{promo || !lines.length ? "Your driver will check your ID at the door." : "Enter a promo code under Payment to place this order."}</p>
               <button
                 data-val="place-order"
-                className="btn btn-lg btn-primary mt-6 w-full"
-                disabled={placing || lines.length === 0 || !achAgree || (payOther && (routing.length !== 9 || acctNo.length < 4))}
+                className="btn btn-lg btn-primary mt-4 w-full"
+                disabled={placing || lines.length === 0 || !promo}
                 onClick={() => {
                   setPayError(null);
                   setPlacing(true);
@@ -645,12 +682,11 @@ export default function Checkout() {
                     return;
                   }
                   void (async () => {
-                  if (!placed.current) {
                   const where = chosen.label;
                   // Each order gets its own id; trying again after a failure sends the same one.
                   const id = (orderId.current ??= newOrderId());
                   // Val keeps the order, so the team can deliver it and tracking follows its status
-                  const tracking = `/orders/${id}?tip=${tipAmt.toFixed(2)}&window=${encodeURIComponent(`${day} ${slot}`)}&to=${encodeURIComponent(where)}`;
+                  const tracking = `/orders/${id}?tip=${o.tip.toFixed(2)}&window=${encodeURIComponent(`${day} ${slot}`)}&to=${encodeURIComponent(where)}`;
                   const saved = await fetch("/api/orders", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -662,13 +698,14 @@ export default function Checkout() {
                       address_label: where,
                       address_line: chosen.line,
                       lines: lines.map((l) => ({ id: l.id, qty: l.qty })),
-                      total: Math.round(total * 100) / 100,
-                      tip: Math.round(tipAmt * 100) / 100,
+                      tip: o.tip,
+                      subscribed: subWeeks !== null,
+                      promo: promo ?? "",
                     }),
                     keepalive: true,
                   }).catch(() => null);
                   if (!saved || !saved.ok) {
-                    // 409: Val isn't taking this order right now (outside delivery hours, or the day is full), and says why
+                    // 409: Val isn't taking this order right now (the code, the hours, the day is full), and says why
                     const refused = saved?.status === 409 ? ((await saved.json().catch(() => ({}))) as { message?: string }).message : null;
                     setPlacing(false);
                     setPayError(
@@ -687,34 +724,13 @@ export default function Checkout() {
                     addressId: chosen.id,
                     ...(chosen.id === "other" ? { address: { label: chosen.label, line: chosen.line } } : {}),
                     lines: lines.map((l) => ({ id: l.id, qty: l.qty })),
-                    charged: Math.round(due * 100) / 100,
-                    tax,
-                    tip: tipAmt,
-                    total: Math.round(total * 100) / 100,
+                    charged: Math.round((o.items - o.promo) * 100) / 100,
+                    tax: o.tax,
+                    tip: o.tip,
+                    total: o.total,
                   });
                   if (subWeeks) subs.add(lines.map((l) => ({ id: l.id, qty: l.qty })), subWeeks, isoIn(subWeeks * 7));
-                  placed.current = { id, tracking };
-                  }
-                  // then pay by bank through eZePay's API, on this page
-                  const cur = placed.current;
-                  try {
-                    if (!cur.sid) {
-                      const r = await fetch("/api/ezepay/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order_id: cur.id, channel: "web", return_path: cur.tracking }) });
-                      cur.sid = ((await r.json()) as { id?: string }).id;
-                    }
-                    const r = await fetch(`/api/ezepay/sessions/${encodeURIComponent(cur.sid ?? "")}/authorize`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ agree: true, account: payOther ? { routing, account: acctNo } : "enrolled" }),
-                    });
-                    const body = (await r.json().catch(() => ({}))) as { message?: string };
-                    if (!r.ok) throw new Error(body.message || "The bank payment didn't go through.");
-                    setPaid(true);
-                    window.setTimeout(() => router.push(cur.tracking), 900);
-                  } catch (e) {
-                    setPlacing(false);
-                    setPayError(`Your order ${cur.id} is saved, but the payment didn't go through: ${(e as Error).message} Fix it and try again.`);
-                  }
+                  router.push(tracking);
                   })();
                   }, 1800);
                 }}
@@ -722,28 +738,12 @@ export default function Checkout() {
                 {placing ? (
                   <>
                     <span className="size-4 animate-spin rounded-full border-2 border-[var(--color-ink)]/30 border-t-[var(--color-ink)]" aria-hidden />
-                    {checking ? "Checking with Arizona DHS…" : paid ? "Paid · eZePay" : "Paying by bank with eZePay…"}
+                    {checking ? "Checking with Arizona DHS…" : "Placing your order…"}
                   </>
                 ) : (
                   "Place order"
                 )}
               </button>
-              {checking && (
-                <p className="mt-3 text-center text-[13px] text-[var(--color-muted)]" aria-live="polite">
-                  Checking your order with the Arizona Department of Health Services…
-                </p>
-              )}
-              {payError && (
-                <p role="alert" className="mt-3 border border-[var(--color-clay)]/35 bg-[var(--color-clay)]/[0.06] px-4 py-3 text-[14px] leading-snug text-[var(--color-clay)]">
-                  {payError}
-                </p>
-              )}
-              {limitError && (
-                <p role="alert" className="mt-3 border border-[var(--color-clay)]/35 bg-[var(--color-clay)]/[0.06] px-4 py-3 text-[14px] leading-snug text-[var(--color-clay)]">
-                  {limitError}
-                </p>
-              )}
-              <p className="mt-4 text-center text-[13px] text-[var(--color-muted)]">Your driver will check your ID at the door.</p>
             </div>
           </aside>
           )}

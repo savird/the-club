@@ -45,6 +45,11 @@ CHANNELS = ("web", "text", "phone", "team", "autopay")
 RETURN_CODES = {"R01": "Insufficient funds", "R02": "Account closed", "R03": "No account / unable to locate", "R10": "Customer advises not authorized"}
 
 
+def connected() -> bool:
+    """Whether a real bank payment can be taken. While it can't, nobody is shown a payment that looks real."""
+    return bool(shop.SETTINGS["payments"]["bank_connected"])
+
+
 def _member_profile(mid: str | None) -> dict:
     m = shop.MEMBERS.get(mid or "") or {}
     return m
@@ -118,6 +123,8 @@ def authorize(sid: str, account: Any = "enrolled") -> dict:
     s = sessions.get(sid)
     if not s:
         raise ValueError("This payment link has expired.")
+    if not connected():
+        raise ValueError("Bank payment isn't available yet. Nothing has been charged.")
     if s["status"] == "paid":
         return {"payment": get_payment(s.get("payment") or ""), "return_path": s["return_path"]}
     if account == "enrolled":

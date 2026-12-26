@@ -23,15 +23,16 @@ export function ClubSeal({ className = "" }: { className?: string }) {
  */
 export function ProductPrice({ p, size = 16, detail = false, quiet = false }: { p: Product; size?: number; detail?: boolean; quiet?: boolean }) {
   const { member } = useSession();
-  // Cards: one price, the one every member pays. Retail and the saving live on the product page and in the cart.
+  const off = Math.round((1 - p.member_price / p.retail_price) * 100);
+  // Cards: retail struck through, the price members pay, and what that saves.
   if (quiet)
     return (
-      <p className="flex items-baseline gap-2">
-        <Price value={p.member_price} size={size} />
-        <span className="text-[12px] text-[var(--color-muted)]"><ClubSeal /></span>
+      <p className="flex flex-wrap items-baseline gap-x-2" data-card-price>
+        <span className="tnum text-[13px] text-[var(--color-muted)] line-through"><span className="sr-only">Retail </span>{money(p.retail_price)}</span>
+        <span><span className="sr-only">Member price </span><Price value={p.member_price} size={size} /></span>
+        <span className="text-[12px] text-[var(--color-muted)]"><ClubSeal /> · save {off}%</span>
       </p>
     );
-  const off = Math.round((1 - p.member_price / p.retail_price) * 100);
   if (member)
     return (
       <div>

@@ -64,7 +64,9 @@ const cases = {
     ok(await until(() => p.getByRole("heading", { name: "Items (2)" }).isVisible()), "checkout: the item is removed");
     ok((await summary(p).innerText()) !== before, "checkout: summary updates");
     ok(await until(async () => (await serverCart("idris")) === [Y, Z].sort().join()), "checkout: Val's copy updates");
-    await p.locator('[data-val="ach-agree"] input').check();
+    await p.getByLabel("Promo code").fill("pilot");
+    await p.getByRole("button", { name: "Apply" }).click();
+    await p.getByText("This order is free").waitFor();
     await p.route("**/api/orders", (q) => q.fulfill({ status: 502, body: "{}" }));
     await p.locator('[data-val="place-order"]').click();
     ok(await until(() => p.getByText("Your order wasn’t placed").isVisible()), "checkout: an order that couldn't be saved says so");
