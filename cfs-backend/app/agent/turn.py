@@ -44,6 +44,14 @@ class ChatRequest(BaseModel):
     account: Literal["guest", "member"] = "guest"
     # Which demo member is signed in (members.json); ignored for guests.
     member_id: str | None = Field(default=None, max_length=40)
+    # A guest's cart id (store/guests.py), so a call they ask for is tied to their cart.
+    guest: str | None = Field(default=None, max_length=40)
+
+
+def caller(request: Any) -> dict[str, str]:
+    """Who is asking, as the shop passed it on (a text thread has no headers)."""
+    h = getattr(request, "headers", {})
+    return {"visitor": h.get("x-club-visitor", ""), "origin": h.get("x-club-origin", "")}
 
 
 def line(event: dict) -> str:
@@ -129,7 +137,8 @@ async def run_turn(req: ChatRequest, request: Request) -> AsyncIterator[str]:
 
             results = []
             for tu in tool_uses:
-                out = run_tool(tu.name, tu.input, cart, emit, member=req.account == "member", phone=req.channel == "phone", member_id=req.member_id)
+                out = run_tool(tu.name, tu.input, cart, emit, member=req.account == "member", phone=req.channel == "phone", member_id=req.member_id,
+                               guest=req.guest, **caller(request))
                 results.append({"type": "tool_result", "tool_use_id": tu.id, "content": out.content, **({"is_error": True} if out.is_error else {})})
                 for e in pending:
                     yield line(e)
