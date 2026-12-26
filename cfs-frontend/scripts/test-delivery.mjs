@@ -27,14 +27,17 @@ const drive = (id, action) => process.env.DRIVER
 const b = await chromium.launch({ channel: "chrome" });
 const view = async (id, member, size) => {
   const p = await (await b.newContext({ viewport: size })).newPage();
+  p.setDefaultNavigationTimeout(60000);
   p.on("pageerror", (e) => ok(false, `page error: ${e.message}`));
   await p.goto(`${U}/orders/${id}?nogate&as=${member}`);
+  await p.getByRole("heading", { level: 1 }).waitFor({ timeout: 45000 }); // the dev server compiles the page first
   return p;
 };
 const shows = (p, title) => p.getByRole("heading", { level: 1, name: title }).waitFor({ timeout: 9000 }).then(() => true, () => false);
 const stepNow = (p) => p.locator('ol[aria-label="Order status"] li[aria-current=step]').innerText().catch(() => "");
 const shot = async (p, n) => { if (OUT) { await p.waitForTimeout(700); await p.screenshot({ path: `${OUT}/${n}.png`, fullPage: true }); } };
 
+await call("/cart?member=scott", "PUT", { lines: LINES }); // what Scott is about to buy
 const mine = await place("scott", "Home", "418 Ocotillo Lane, Phoenix, AZ 85018");
 const other = await place("idris", "Work", "1200 Mesquite Plaza, Suite 310, Phoenix, AZ 85016");
 const [p, q] = await Promise.all([view(mine, "scott", { width: 1280, height: 900 }), view(other, "idris", { width: 390, height: 844 })]);
@@ -64,7 +67,6 @@ const mapPins = await q.locator(".club-pin-home").count();
 ok(mapPins <= 1 && !(await q.locator("body").innerText()).includes("Ocotillo"), "the other member sees only theirs");
 
 const bag = () => p.locator("#cart-button").getAttribute("aria-label");
-await call(`/cart?member=scott`, "PUT", { lines: LINES });
 ok(await shows(p, "Out for delivery"), "still out for delivery until the driver finishes");
 await drive(mine, "arrived");
 ok(await shows(p, "at your door"), "at the door shows");
@@ -73,7 +75,7 @@ await drive(mine, "delivered");
 ok(await shows(p, "Delivered at"), "delivered shows");
 ok(await p.getByRole("heading", { name: /How was your delivery/ }).isVisible(), "rating and comment prompt appears");
 await p.waitForTimeout(2500);
-console.log("      bag:", await bag(), JSON.stringify((await call("/cart?member=scott")).lines));
+ok((await bag()).includes("0 items") && !(await call("/cart?member=scott")).lines.length, `the bag is empty (${await bag()})`);
 await shot(p, "delivered");
 await p.getByLabel("5 of 5, Excellent").check({ force: true });
 await p.getByLabel("Comment (optional)").fill("Right on time");

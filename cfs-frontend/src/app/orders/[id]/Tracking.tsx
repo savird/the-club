@@ -33,6 +33,8 @@ type LiveOrder = {
   items?: number;
   day?: string;
   slot?: string;
+  address_label?: string;
+  address_line?: string;
   tracking?: string | null;
   steps?: Record<string, number>; // what the driver did, and when
   eta?: number | null; // estimated minutes for the drive; null when it isn't known (the window shows instead)
@@ -107,9 +109,9 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
   const etaClock = eta && outAt ? clock(outAt + tripMs / 1000) : null;
   const packedAt = lastAt(order, "packed");
   const idChecked = !!order?.steps?.id_checked;
-  // a saved address by its label; a typed-in one arrives as its street line
-  const known = ADDRESSES.find((x) => x.label === to);
-  const where = known ? known.line.split(",")[0] : to || (ADDRESSES.find((x) => x.id === "home")?.line.split(",")[0] ?? "");
+  const when = slot || [live?.day, live?.slot].filter(Boolean).join(" ");
+  // the order's own address (a texted link carries nothing else); the link's label only until it loads
+  const where = live?.address_line?.split(",")[0] || live?.address_label || to || "your address";
 
   // eZePay: nothing moves until the order is paid
   const unpaid = !!live?.payment && (live.payment.status === "awaiting" || live.payment.status === "returned");
@@ -165,7 +167,7 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
   ];
 
   // the member's address for the map: the live order's, else this browser's saved copy
-  const mapLine = (live as (LiveOrder & { address_line?: string }) | null | undefined)?.address_line || trip?.route.to || "";
+  const mapLine = live?.address_line || trip?.route.to || "";
   const mapStops = useMemo<MapStop[]>(() => {
     if (!mapLine) return [];
     const at = ADDRESSES.find((a) => a.line === mapLine)?.location; // saved addresses carry their spot
@@ -210,8 +212,8 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
         </h1>
         <p className="mt-3 text-[17px]">{copy[stage].sub}</p>
         <p className="tnum mt-2 text-[14px] text-[var(--color-muted)]">
-          Order {id} · Delivering to {where}
-          {slot ? ` · ${slot}` : ""}
+          Order {id} · {stage === "delivered" ? "Delivered" : "Delivering"} to {where}
+          {when ? ` · ${when}` : ""}
           {stage === "out" && etaClock ? ` · ETA ${etaClock}` : ""}
         </p>
 
@@ -325,7 +327,7 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
                 <div>
                   <dt className="text-[12px] text-[var(--color-muted)]">{eta ? "Estimated" : stage === "delivered" ? "Delivered" : "Window"}</dt>
                   <dd className={`num mt-1 leading-none ${eta ? "text-[26px]" : "text-[18px]"}`}>
-                    {stage === "delivered" ? clock(deliveredAt) ?? "Delivered" : eta ? `${eta} min` : (slot || [live.day, live.slot].filter(Boolean).join(" ")).replace(/^Today /, "") || "Today"}
+                    {stage === "delivered" ? clock(deliveredAt) ?? "Delivered" : eta ? `${eta} min` : when.replace(/^Today /, "") || "Today"}
                   </dd>
                 </div>
                 <div>
