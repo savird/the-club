@@ -6,7 +6,7 @@ from unittest import mock
 from app.agent import shop
 from app.channels import admin_text
 from app.store import admins, call_log, cart_store, guests, kv, shifts
-from tests import test_admin_access, test_calls
+from tests import people, test_admin_access, test_calls
 from tests.fake_phone import Phone
 
 ALEX, SAM, MEMBER = "+16025550111", "+16025550112", test_admin_access.MEMBER
@@ -179,7 +179,7 @@ class Carts(Base):
         self.assertTrue(name in text and shop.BY_ID[GUMMY]["name"] in text)
         await self.staff_text(ALEX, f"remove la baker from {self.one['code']}")
         self.assertEqual((self.lines(self.one), self.lines(self.two)), ({GUMMY: 1}, {}))
-        self.assertEqual([m for m in shop.MEMBERS if cart_store.lines(m)], [])
+        self.assertEqual(cart_store.lines("scott"), [])
 
     async def test_no_code_means_the_caller_they_are_talking_to(self):
         shifts.change(on=self.alex)
@@ -204,7 +204,7 @@ class Carts(Base):
             self.assertIn("out of stock", await self.staff_text(ALEX, f"add la baker to {self.one['code']}"))
 
     async def test_follows_them_into_their_account(self):
-        self.http.post("/guests/join", json={"guest": self.one["id"], "member": "scott"})
+        self.http.post("/guests/join", json={"guest": self.one["id"]}, headers=people.session("scott"))
         await self.staff_text(ALEX, f"add la baker to {self.one['code']}")
         self.assertEqual([l["id"] for l in cart_store.lines("scott")], [BAKER])
 
@@ -235,7 +235,7 @@ class Signup(Base):
                          {"details": {"name": "Dana Test", "email": "dana@example.com", "mobile": "6025550140"}})
         self.assertEqual(self.http.post("/guests/details", json={"guest": g["code"]}).status_code, 404)  # a code opens nothing
         self.assertEqual(self.http.patch(url, json={"name": "X"}).status_code, 401)
-        self.http.post("/guests/join", json={"guest": g["id"], "member": "scott"})
+        self.http.post("/guests/join", json={"guest": g["id"]}, headers=people.session("scott"))
         self.assertIsNone(guests.get(g["id"])["details"])  # not kept once they've joined
         self.assertEqual(self.http.patch(url, headers=h, json={"name": "X"}).status_code, 409)
 

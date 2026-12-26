@@ -34,7 +34,7 @@ const py = `
 import json,sys
 from app.agent.shop import order_totals
 print(json.dumps([order_totals(c["lines"], subscribed=c["o"]["subscribed"], tip=c["t"]["tip"], code="PILOT" if c["o"]["free"] else None) for c in json.load(sys.stdin)]))`;
-const server = JSON.parse(execFileSync(".venv/bin/python", ["-c", py], { cwd: new URL("../../cfs-backend/", import.meta.url), input: JSON.stringify(carts), maxBuffer: 1e8 }));
+const server = JSON.parse(execFileSync(process.env.PYTHON ?? ".venv/bin/python", ["-c", py], { cwd: new URL("../../cfs-backend/", import.meta.url), input: JSON.stringify(carts), maxBuffer: 1e8 }));
 carts.forEach(({ t }, i) => {
   const s = server[i];
   const c = (n) => Math.round(n * 100);

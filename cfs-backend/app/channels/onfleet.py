@@ -34,8 +34,6 @@ WEBHOOK_SECRET = os.getenv("ONFLEET_WEBHOOK_SECRET", "")
 TEST_MODE = os.getenv("ONFLEET_TEST_MODE", "1") != "0"
 ENABLED = bool(KEY)
 
-ADDRESSES = config.load("member.json")["addresses"]
-
 
 class OnfleetError(Exception):
     pass
@@ -105,14 +103,6 @@ def _org_id() -> str:
 
 # ------------------------------------------------------------------ tasks
 
-def _location(order: dict) -> list[float] | None:
-    """[lng, lat] for the order's address, when the member's saved address has one (demo addresses are fictional)."""
-    for a in ADDRESSES:
-        if a.get("location") and (a["label"] == order.get("address_label") or a["line"] == order.get("address_line")):
-            return a["location"]
-    return None
-
-
 def _address(line: str) -> dict:
     """"418 Ocotillo Lane, Suite 2, Phoenix, AZ 85018" as Onfleet's address fields (needed with fixed coordinates)."""
     parts = [p.strip() for p in line.split(",") if p.strip()]
@@ -144,7 +134,7 @@ def _recipient(order: dict, member: dict | None) -> dict:
 
 
 def task_body(order: dict, member: dict | None, items: list[str]) -> dict:
-    loc = _location(order)
+    loc = order.get("address_at")
     line = order.get("address_line") or ""
     # With our own coordinates, Onfleet wants the address in fields; otherwise it geocodes the line itself.
     destination: dict[str, Any] = {"address": _address(line) if loc else {"unparsed": line or "Phoenix, AZ"}}

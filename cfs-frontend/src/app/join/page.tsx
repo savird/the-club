@@ -10,7 +10,7 @@ import { MembershipFlow } from "@/components/membership/MembershipFlow";
 
 export default function Join() {
   const me = useMember();
-  const { signedIn, join } = useSession();
+  const { signedIn, ready } = useSession();
   const [done, setDone] = useState(false);
 
   return (
@@ -24,7 +24,7 @@ export default function Join() {
         <div className="absolute inset-x-12 bottom-12 text-[#FAF9F6]">
           <p className="display max-w-[14ch] text-[56px] leading-[1.02]">Join Val.</p>
           <p className="mt-5 max-w-[36ch] text-[15px] text-[#FAF9F6]/80">
-            About five minutes. Every step here is a demo. Nothing you enter is stored.
+            A few minutes: your mobile number, your ID and a plan. We don’t keep the photos of your ID.
           </p>
         </div>
       </aside>
@@ -41,19 +41,12 @@ export default function Join() {
         </header>
 
         <main className="flex flex-1 flex-col px-5 pt-6 pb-10 sm:px-10 lg:px-16">
-          {!done ? (
-            <MembershipFlow
-              skipAccount={signedIn}
-              signInHref="/signin?next=/shop"
-              onDone={() => {
-                join();
-                setDone(true);
-              }}
-            />
+          {!ready ? null : !done && !signedIn ? (
+            <MembershipFlow signInHref="/signin?next=/shop" onDone={() => setDone(true)} />
           ) : (
             <div className="max-w-[560px] animate-[fade-up_300ms_var(--ease-out)_both] pt-4">
               <ValAvatar size={88} status />
-              <h1 className="display mt-8 text-[48px] sm:text-[60px]">Welcome to Val, {me.first}.</h1>
+              <h1 className="display mt-8 text-[48px] sm:text-[60px]">{done ? "Welcome to Val" : "You’re already a member"}, {me.first}.</h1>
               <div className="mt-6 max-w-[52ch] space-y-4 text-[17px] leading-relaxed text-[var(--color-ivory)]/90">
                 <p>
                   I&rsquo;m {PERSONA.name}, your concierge. Member prices are now on across the shop. Tell me what you&rsquo;re after and
@@ -67,7 +60,7 @@ export default function Join() {
           )}
         </main>
         <footer className="border-t border-[var(--color-hairline)] px-5 py-5 text-[13px] text-[var(--color-muted)] sm:px-10">
-          Members must be 21 or older. Demo only.
+          Members must be 21 or older.
         </footer>
       </div>
     </div>

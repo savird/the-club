@@ -4,6 +4,7 @@
 //   SITE=http://localhost:3210 AGENT=http://127.0.0.1:8210 [SHOTS=dir] [ONLY=phone|computer] node scripts/test-guest-cart.mjs
 import { chromium } from "playwright";
 import { signIn } from "./admin-sign-in.mjs";
+import { customer, lastCode, newPhone } from "./customer-sign-in.mjs";
 
 const U = process.env.SITE ?? "http://localhost:3210";
 const A = process.env.AGENT ?? "http://127.0.0.1:8210";
@@ -19,7 +20,8 @@ if (sms.active && !sms.dry_run) { console.log("This backend can send real texts.
 const { catalog } = await fetch(`${A}/data`).then((r) => r.json());
 const name = (id) => catalog.find((p) => p.id === id).name;
 const [X, Y, Z] = ["edb-003", "flw-001", "vap-001"];
-const member = (m) => fetch(`${A}/cart?member=${m}`).then((r) => r.json()).then((d) => JSON.stringify(d.lines));
+const bystander = await customer(A, { first: "Scott" }); // a member who isn't part of any of this
+const member = () => fetch(`${A}/cart`, { headers: bystander.headers }).then((r) => r.json()).then((d) => JSON.stringify(d.lines));
 const SIZES = { phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 1000 } } };
 
 const b = await chromium.launch({ channel: "chrome" });
@@ -27,7 +29,7 @@ const bag = (p) => p.evaluate(() => JSON.parse(sessionStorage.getItem("club-cart
 const guestPage = async (opts, id) => {
   const p = await (await b.newContext(opts)).newPage();
   p.setDefaultTimeout(15_000);
-  await p.goto(`${U}/shop/${id}?nogate&as=guest`, { waitUntil: "domcontentloaded" });
+  await p.goto(`${U}/shop/${id}?nogate`, { waitUntil: "domcontentloaded" });
   await until(async () => {
     if ((await bag(p)) === `${id}x1`) return true;
     await p.getByRole("button", { name: "Add to cart" }).first().click({ timeout: 2000 }).catch(() => {});
@@ -45,7 +47,7 @@ for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ON
   const other = await guestPage(SIZES.computer, Y); // someone else shopping at the same time
   ok(/^[A-Z0-9]{4}$/.test(code ?? "") && code !== other.code, `${size}: each guest gets their own code (${code}, ${other.code})`);
   await p.evaluate(() => (window.__sameTab = true));
-  const scott = await member("scott");
+  const scott = await member();
 
   // the team, on the same size of screen, types in the code
   const t = await (await b.newContext(opts)).newPage();
@@ -76,7 +78,7 @@ for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ON
   ok((await bag(p)) === `${Z}x1`, `${size}: and stays gone`);
   ok(await p.evaluate(() => window.__sameTab === true), `${size}: the page never reloaded or moved`);
   ok((await bag(other.p)) === `${Y}x1`, `${size}: the other guest's cart didn't change`);
-  ok((await member("scott")) === scott, `${size}: no member's cart changed`);
+  ok((await member()) === scott, `${size}: no member's cart changed`);
 
   // an edit made while the page is away (answering the call) survives a reload
   await t.getByRole("button", { name: `One more ${name(Z)}` }).click();
@@ -87,47 +89,41 @@ for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ON
   await p.goto(`${U}/join`, { waitUntil: "domcontentloaded" });
   const next = () => p.getByRole("button", { name: "Continue", exact: true }).click();
   // the team types in what they said out loud; it's offered on the guest's page, and used only if they tap
-  const typed = { password: "Only-On-My-Screen-9" };
-  const leaked = [];
-  p.on("request", (r) => (r.postData() ?? "").includes(typed.password) && leaked.push(r.url()));
+  const mobile = newPhone();
+  const secrets = []; // what the guest types on their own screen
   await t.fill("#su-name", "Dana Test");
   await t.fill("#su-email", "dana@example.com");
-  await t.fill("#su-mobile", "602 555 0140");
+  await t.fill("#su-mobile", mobile);
   await t.getByRole("button", { name: "Send to their screen" }).click();
   const help = p.locator("[data-signup-help]");
   ok(await help.waitFor().then(() => true, () => false), `${size}: the team's details are offered on the guest's sign-up page`);
-  ok((await p.inputValue("#name")) !== "Dana Test", `${size}: nothing is filled in until they tap`);
+  ok((await p.inputValue("#name")) === "", `${size}: nothing is filled in until they tap`);
   if (shots) await p.screenshot({ path: `${shots}/signup-${size}.png`, fullPage: true });
   await help.getByRole("button", { name: "Use these" }).click();
-  ok((await p.inputValue("#name")) === "Dana Test" && (await p.inputValue("#email")) === "dana@example.com" && (await p.inputValue("#mobile")).replace(/\D/g, "").endsWith("6025550140"), `${size}: tapping fills in the three details`);
-  for (const id of ["#password", "#password-confirm"]) await p.fill(id, typed.password);
-  await sleep(3500); // long enough for the team's page to refresh
-  ok(!(await t.content()).includes(typed.password) && !leaked.length, `${size}: the password never leaves the guest's screen`);
-  ok((await t.locator('input[type="password"]').count()) === 0, `${size}: the team's page has nowhere to type a password`);
-  await until(async () => { await next().catch(() => {}); return p.getByRole("button", { name: /sample ID/ }).isVisible(); });
-  await p.getByRole("button", { name: /sample ID/ }).click();
-  await p.getByRole("button", { name: /Verify my ID/ }).click();
-  await p.getByText("ID verified").waitFor();
+  ok((await p.inputValue("#name")) === "Dana Test" && (await p.inputValue("#email")) === "dana@example.com" && (await p.inputValue("#mobile")).replace(/\D/g, "").endsWith(mobile), `${size}: tapping fills in the three details`);
   await next();
-  await p.getByText("Eligible to buy in Arizona").waitFor();
+  await p.locator("#code").waitFor();
+  secrets.push(await lastCode(A, mobile));
+  await p.fill("#code", secrets[0]);
+  await sleep(3500); // long enough for the team's page to refresh
+  ok(!(await t.content()).includes(secrets[0]), `${size}: the code never reaches the team's screen`);
+  ok((await t.locator('input[type="password"]').count()) === 0, `${size}: the team's page has nowhere to type a password`);
+  await p.getByRole("button", { name: "Confirm" }).click();
+  await p.getByLabel("Date of birth", { exact: true }).fill("01/01/1990");
+  await p.getByRole("button", { name: /sample ID/ }).click();
+  await p.getByText("ID verified").waitFor();
   await next();
   await t.fill("#add-product", name(Y));
   await t.locator("li", { hasText: name(Y) }).getByRole("button", { name: "Add" }).first().click();
-  await p.getByRole("button", { name: "Chase" }).click();
-  await p.getByRole("button", { name: "Continue to Chase" }).click();
-  await p.getByRole("button", { name: "Verify" }).click();
-  await p.getByRole("button", { name: /Link checking/ }).click();
-  await p.getByText("linked.").waitFor();
-  await next();
   await p.getByRole("button", { name: /Start membership/ }).click();
   await p.getByText(/Welcome to Val/).waitFor();
   const full = [`${Y}x1`, `${Z}x2`].sort().join();
   ok(await until(async () => (await bag(p)) === full && !(await p.evaluate(() => localStorage.getItem("club-guest")))), `${size}: the cart, with what the team added during signup, is now the member's`);
-  ok(await until(async () => { const m = JSON.parse(await member("scott")); return m.length === 2 && m.some((l) => l.id === Y) && m.some((l) => l.id === Z && l.qty === 2); }), `${size}: and it's saved to their account`);
+  const joined = { "x-member-session": (await p.context().cookies()).find((c) => c.name === "val_member").value };
+  ok(await until(async () => { const m = (await fetch(`${A}/cart`, { headers: joined }).then((r) => r.json())).lines; return m.length === 2 && m.some((l) => l.id === Y) && m.some((l) => l.id === Z && l.qty === 2); }), `${size}: and it's saved to their account`);
   await t.getByRole("button", { name: `Remove ${name(Y)}` }).click();
   ok(await until(async () => (await bag(p)) === `${Z}x2`), `${size}: the team can still edit it after they've joined`);
 
-  await fetch(`${A}/cart?member=scott`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: [] }) });
   await soon(Promise.all([p.context().close(), t.context().close(), other.p.context().close()]));
 }
 await soon(b.close());

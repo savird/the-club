@@ -11,7 +11,6 @@ import { totals } from "@/components/cart";
 import { useShop } from "./ShopState";
 import { ThemeToggle } from "./ThemeToggle";
 import { ClubSeal } from "./Price";
-import { loadOtherAddress } from "@/lib/otherAddress";
 
 /** The store's top bar, used on every shopping and account page. */
 export function ShopHeader() {
@@ -67,7 +66,7 @@ function AccountMenu() {
         {signedIn && (
           <span className="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--color-ivory)] text-[10.5px] font-medium tracking-[0.08em]">
             {me.first[0]}
-            {me.last[0]}
+            {me.last[0] ?? ""}
           </span>
         )}
         {!signedIn && <UserRound size={20} strokeWidth={1.25} className="lg:hidden" aria-hidden />}
@@ -85,7 +84,7 @@ function AccountMenu() {
               <div className="flex items-center gap-3 border-b border-[var(--color-hairline)] pb-4">
                 <span className="grid size-11 place-items-center rounded-full border border-[var(--color-ivory)] text-[13px] tracking-[0.08em]">
                   {me.first[0]}
-                  {me.last[0]}
+                  {me.last[0] ?? ""}
                 </span>
                 <div className="min-w-0">
                   <p className="display text-[20px]">
@@ -121,7 +120,7 @@ function AccountMenu() {
               <button
                 className="btn btn-sm btn-outline mt-2 w-full"
                 onClick={() => {
-                  signOut();
+                  void signOut();
                   setOpen(false);
                   router.push("/shop");
                 }}
@@ -149,13 +148,9 @@ function Header() {
   const me = useMember();
   const { lines, setCartOpen } = useShop();
   const { signedIn, member } = useSession();
-  // "Phoenix 85018", or the city and ZIP of an address the member typed in
-  const [area, setArea] = useState("Phoenix 85018");
-  useEffect(() => {
-    const parts = loadOtherAddress()?.line.split(", ") ?? [];
-    if (parts.length >= 3) setArea(`${parts[parts.length - 2]} ${parts[parts.length - 1].split(" ")[1] ?? ""}`.trim());
-    else setArea("Phoenix 85018");
-  }, [me.email]);
+  // the city and ZIP of their delivery address
+  const parts = me.addresses[0]?.line.split(", ") ?? [];
+  const area = parts.length >= 3 ? `${parts[parts.length - 2]} ${parts[parts.length - 1].split(" ")[1] ?? ""}`.trim() : "Phoenix, AZ";
   const t = totals(lines);
   const params = useSearchParams();
   const path = usePathname();

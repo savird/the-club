@@ -1,14 +1,7 @@
-// The website saves a placed order with the agent, so the Val team can deliver it (admin) and the
-// member's tracking page can follow its status.
-import { agentFetch } from "@/lib/agent/upstream";
+// A signed-in member places their order. The backend works out who they are (from their sign-in), the
+// order's number and its price, and applies every rule; the page only says what, where and when.
+import { memberProxy } from "@/lib/member/session";
 
 export const runtime = "nodejs";
 
-export async function POST(req: Request) {
-  try {
-    const r = await agentFetch(`/orders`, { method: "POST", headers: { "Content-Type": "application/json" }, body: await req.text() });
-    return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json" } });
-  } catch {
-    return Response.json({ message: "The concierge service isn't running." }, { status: 502 });
-  }
-}
+export const POST = async (req: Request) => memberProxy(req, "/orders", { method: "POST", body: await req.text() });

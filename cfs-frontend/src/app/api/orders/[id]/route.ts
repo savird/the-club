@@ -1,14 +1,13 @@
-// An order's delivery status (confirmed, packed, out, delivered) and driver, as the team sets them.
-import { agentFetch } from "@/lib/agent/upstream";
+// One order: its status, driver and times. Shown to the member who placed it, to whoever opens the link
+// texted to them (?k=), and to the team.
+import { adminHeaders } from "@/lib/admin/session";
+import { agentProxy } from "@/lib/agent/upstream";
+import { memberHeaders } from "@/lib/member/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const r = await agentFetch(`/orders/${encodeURIComponent((await params).id)}`, { cache: "no-store" });
-    return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
-  } catch {
-    return Response.json({ message: "The concierge service isn't running." }, { status: 502 });
-  }
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const k = new URL(req.url).searchParams.get("k") ?? "";
+  return agentProxy(`/orders/${encodeURIComponent((await params).id)}?k=${encodeURIComponent(k)}`, { headers: { ...memberHeaders(req), ...adminHeaders(req) } });
 }

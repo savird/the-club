@@ -1,5 +1,7 @@
 {
   "_note": "Delivery compliance settings for the trip report. The licensee, license number, fleet and agents are FICTIONAL (not shown on the report). Rule citations were checked against the Cornell LII copy of A.A.C. Title 9 Ch. 18 (R9-18-312, R9-18-312.01 eff. 11/1/2024) on 2026-12-21; have Arizona regulatory counsel confirm against the official azsos.gov text before any real use.",
+  "_registers_note": "Set registers_confirmed to true once premises, fleet and drivers below are the licensee's real ones. Until then trip reports leave them out instead of printing made-up ones.",
+  "registers_confirmed": false,
   "license_type": "Adult-use marijuana establishment",
   "rule_set": "A.A.C. Title 9, Ch. 18 (adult-use)",
   "premises": {

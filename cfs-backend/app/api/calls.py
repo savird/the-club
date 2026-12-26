@@ -7,26 +7,23 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from app.agent import shop
 from app.channels import rep_call, support
-from app.core import admin_auth
-from app.store import admins, call_log, guests, shifts
+from app.core import admin_auth, member_auth
+from app.store import accounts, admins, call_log, guests, shifts
 
 router = APIRouter()
 team = APIRouter(prefix="/admin")
 
 
 class CallPlace(BaseModel):
-    member_id: str | None = Field(default=None, max_length=40)
     phone: str = Field(default="", max_length=40)
     guest: str | None = Field(default=None, max_length=40)
 
 
 @router.post("/calls/place")
-def calls_place(req: CallPlace, request: Request):
-    """"Speak to someone". A member is called on the number in their profile, never one the page
+def calls_place(req: CallPlace, request: Request, m: dict | None = Depends(member_auth.maybe)):
+    """"Speak to someone". A signed-in member is called on their own number, never one the page
     sends; a guest gives the number to call."""
-    m = shop.MEMBERS.get(req.member_id or "")
     guest = None if m else guests.get(req.guest)
     r = rep_call.place(
         phone=m["phone"] if m else req.phone, member=m["id"] if m else None, guest=guest["code"] if guest else None, via="button",
@@ -44,7 +41,7 @@ class CallBack(BaseModel):
 def calls_back(req: CallBack, request: Request, _me: dict = Depends(admin_auth.require("calls.handle"))):
     """The team calls someone back: a member, or whoever a call in the queue came from. Following up on a call handles it."""
     prev = call_log.get(req.call) if req.call else None
-    m = shop.MEMBERS.get(req.member or (prev or {}).get("member") or "")
+    m = accounts.get(req.member or (prev or {}).get("member"))
     phone = m["phone"] if m else (prev or {}).get("phone", "")
     if not phone:
         return JSONResponse({"message": "There's no phone number to call."}, status_code=400)
@@ -73,7 +70,11 @@ async def _form(request: Request) -> dict[str, str]:
 @router.post("/calls/texml")
 async def calls_texml(request: Request, step: str = "", call: str = "", key: str = ""):
     """The phone service asks what to do next on a call."""
-    form = {**request.query_params, **await _form(request)}
+    posted = await _form(request)
+    form = {**request.query_params, **posted}
+    # Someone dialing Val: the answer names the support person's phone, so only the phone service may ask.
+    if not step and not rep_call.from_service(form, posted, str(request.url.query), request.headers):
+        return Response(rep_call.SORRY, media_type="text/xml")
     xml = await asyncio.to_thread(rep_call.texml, step, call, key, form, request.headers.get("x-club-origin", ""))
     return Response(xml, media_type="text/xml")
 

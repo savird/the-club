@@ -11,7 +11,7 @@ async function texml(req: Request) {
   try {
     const r = await agentFetch(`/calls/texml${new URL(req.url).search}`, {
       method: "POST",
-      headers: callerHeaders(req),
+      headers: { ...callerHeaders(req), "x-twilio-signature": req.headers.get("x-twilio-signature") ?? "" },
       body: req.method === "POST" ? await req.text() : "",
     });
     if (r.ok) return new Response(await r.text(), { headers: XML });

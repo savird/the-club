@@ -11,6 +11,7 @@ CALL_PROVIDER picks the service: "telnyx" (TELNYX_* settings) or "twilio" (TWILI
 CALL_API_BASE points both at a stand-in phone service for testing (tests/fake_phone.py).
 """
 import base64
+import hmac
 import html
 import json
 import logging
@@ -23,16 +24,16 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-from app.agent import shop
-from app.channels import support
+from app.channels import support, twilio_sms
 from app.core import config  # noqa: F401  (loads .env files)
-from app.store import admins, call_log, kv, shifts
+from app.store import accounts, admins, call_log, kv, shifts
 
 log = logging.getLogger("val.calls")
 
 ACTIVE_S = 120  # a call still ringing after this long lost its report; let them try again
-GUEST_LIMIT = 3  # calls to guests, per visitor and per number, in each window
-GUEST_WINDOW_S = 600
+ASK_LIMIT = 3  # calls one visitor or one number gets in each window
+ASK_WINDOW_S = 600
+DAY_LIMIT = 8  # and in a day
 
 TEAM_HAS_IT = "The team has your number and will call you back."
 # What the caller is told, by how far the call got. Nothing here says "connected" until it is.
@@ -155,11 +156,27 @@ def texml(step: str, cid: str, key: str, form: dict[str, str], origin: str) -> s
     return HANGUP
 
 
+def from_service(form: dict[str, str], posted: dict[str, str], query: str, headers: Any) -> bool:
+    """Is this really the phone service, asking about someone who dialed Val? Twilio signs what it sends.
+    Telnyx names our account, which isn't shown anywhere; CALL_INBOUND_KEY (added to the address in Telnyx as
+    ?inbound=...) is checked instead when it's set."""
+    if key := os.getenv("CALL_INBOUND_KEY", ""):
+        return hmac.compare_digest(form.get("inbound", "").encode(), key.encode())
+    p = provider()
+    if p and p[0] == "twilio":
+        url = f"{headers.get('x-club-origin', '').rstrip('/')}/api/call-rep/texml{'?' + query if query else ''}"
+        return twilio_sms.signature_ok(url, posted, headers.get("x-twilio-signature", ""), os.getenv("TWILIO_AUTH_TOKEN", ""))
+    ok = bool(p) and hmac.compare_digest(form.get("AccountSid", "").encode(), os.getenv("TELNYX_ACCOUNT_SID", "").encode())
+    if not ok:
+        log.warning("refused an inbound call request that didn't come from the phone service")
+    return ok
+
+
 def _inbound(form: dict[str, str], base: str) -> str:
     """Someone dialed Val's number: log it, then ring the representative for them."""
     phone = e164(form.get("From", "")) or form.get("From", "")[:40]
     p, rep = provider(), next_rep({"phone": phone})
-    entry = {"member": shop.member_for_phone(phone), "phone": phone, "via": "inbound", "provider": p[0] if p else ""}
+    entry = {"member": (accounts.by_phone(phone) or {}).get("id"), "phone": phone, "via": "inbound", "provider": p[0] if p else ""}
     if not (p and rep):
         _ended(call_log.add(**entry, status="missed"))
         return SORRY
@@ -211,11 +228,11 @@ def _request(name: str, to: str, frm: str, xml: str, status_url: str) -> urllib.
     )
 
 
-def _guest_allowed(phone: str, visitor: str) -> bool:
-    """Anyone can type a number here, so it can't be used to ring phones over and over."""
-    window = int(time.time() // GUEST_WINDOW_S)
-    keys = [f"club:calls:limit:{who}:{window}" for who in (phone, visitor) if who]
-    return all([kv.incr(k, GUEST_WINDOW_S) <= GUEST_LIMIT for k in keys])  # a list: count both
+def _allowed(phone: str, visitor: str) -> bool:
+    """Anyone can ask for a call, so it can't be used to ring phones over and over."""
+    windows = ((ASK_WINDOW_S, ASK_LIMIT), (60 * 60 * 24, DAY_LIMIT))
+    return all([kv.incr(f"club:calls:limit:{who}:{s}:{int(time.time() // s)}", s) <= limit  # a list: count them all
+                for who in (phone, visitor) if who for s, limit in windows])
 
 
 def _result(ok: bool, message: str, call: dict | None = None) -> dict[str, Any]:
@@ -237,7 +254,7 @@ def place(*, phone: str, via: str, member: str | None = None, guest: str | None 
         current = next((c for c in call_log.all_calls() if c["phone"] == to and c["status"] not in call_log.FINAL and now - c["at"] < ACTIVE_S), None)
         if current:
             return _result(True, MESSAGES[current["status"]], current)
-        if not member and via != "callback" and not _guest_allowed(to, visitor):
+        if via != "callback" and not _allowed(to, visitor):
             return _result(False, "That's a lot of calls in a row. Try again in a few minutes.")
         # Logged before it's placed, so the service's first report always finds it.
         call = call_log.add(member=member, guest=guest, phone=to, via=via, provider=p[0] if p else "", status="requested" if later else "calling" if p and rep else "failed")

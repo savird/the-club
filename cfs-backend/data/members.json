@@ -1,9 +1,0 @@
-{
-  "_note": "Demo member accounts. Each one starts from member.json (plan, address, likes, past orders) and overrides what's here. Passwords are demo values, checked in the browser only.",
-  "members": [
-    { "id": "savir", "first": "Savir", "last": "", "email": "savir@rla.com", "password": "rla", "phone": "(408) 689-2766" },
-    { "id": "idris", "first": "Idris", "last": "", "email": "idris@rla.com", "password": "rla", "phone": "(626) 390-1958" },
-    { "id": "simit", "first": "Simit", "last": "", "email": "simit@rla.com", "password": "rla", "phone": "(215) 869-6446" },
-    { "id": "scott", "first": "Scott", "last": "", "email": "scott@gmail.com", "password": "scott", "phone": "(602) 697-3300" }
-  ]
-}

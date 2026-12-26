@@ -11,7 +11,7 @@ const pretty = (d: string) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}
 /**
  * On the guest's own sign-up page: the name, email or mobile someone on the team typed in for them
  * during a call. Nothing goes into the form until the guest taps "Use these". It only reads: what the
- * guest types, passwords and bank details included, is never sent from here.
+ * guest types is never sent from here.
  */
 export function SignupHelp({ onUse }: { onUse: (d: SignupSuggestion) => void }) {
   const guest = useGuest();
@@ -57,7 +57,7 @@ export function SignupHelp({ onUse }: { onUse: (d: SignupSuggestion) => void }) 
         <button type="button" className="btn btn-sm btn-primary h-10 px-5" onClick={() => { onUse(found!); setHandled(key); }}>Use these</button>
         <button type="button" className="btn-text text-[14px]" onClick={() => setHandled(key)}>No thanks</button>
       </div>
-      <p className="mt-4 text-[13px] text-[var(--color-muted)]">Enter your password, ID and bank yourself, here. We’ll never ask for them on the phone.</p>
+      <p className="mt-4 text-[13px] text-[var(--color-muted)]">Enter the code we text you and your ID yourself, here. We’ll never ask for them on the phone.</p>
     </section>
   );
 }

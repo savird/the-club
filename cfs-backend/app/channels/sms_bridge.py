@@ -8,14 +8,13 @@ Two ways to carry the texts (NORA_SMS_PROVIDER):
 Run on the Mac that plays Val (Messages signed in, Full Disk Access for the terminal):
     npm run val-sms
 
-Who can text: each demo member's mobile (members.json), numbers in NORA_SMS_ALLOW, and any number
-a member registers when they join on the website. A text from a member's mobile shops as that
-member and shares their cart with the website in real time; other allowed numbers shop as the
-first member.
+Who can text: anyone with a Val account, from the mobile number they confirmed when they joined. They
+shop as themselves and share their cart with the website in real time. Numbers in NORA_SMS_ALLOW may
+text too, but without an account they're only told how to join. Everyone else is ignored.
 
 What it reads: only messages that arrive after the bridge starts, only from allowed numbers, and
 only in one-to-one threads (group chats are skipped). Nothing else in Messages is read.
-Conversations and registrations live in memory only and are gone when the bridge stops.
+Conversations live in memory only and are gone when the bridge stops.
 """
 import asyncio
 import json
@@ -25,13 +24,12 @@ import time
 import re
 import subprocess
 from typing import Any, AsyncIterator, Callable
-from urllib.parse import quote
 
+from app.store import accounts
 from app.store import admins
 from app.store import cart_store
 from app.store import kv
 from app.store import orders
-from app.store import pilot
 from app.core import config
 from app.agent import shop
 from app.channels import sendblue_sms
@@ -66,19 +64,15 @@ PROD_URL = f"https://{os.getenv('VERCEL_PROJECT_PRODUCTION_URL')}" if os.getenv(
 # (dry run) get a different tag so the website never shows a text that didn't really happen.
 SOURCE = "sms-rehearsal" if DRY_RUN else "sms"
 MAX_REPLIES = int(os.getenv("NORA_SMS_MAX_REPLIES", "60"))  # per bridge run; a runaway stops here
-MAX_REGISTERED = 10
 POLL_SECONDS = 1.5
 TYPING_SECONDS = 1.0  # a short pause before each bubble so it reads like someone typing
 
-SCRIPT = config.load("imessage-script.json")
 SETTINGS = config.load("settings.json")
-ADDRESSES = {a["id"]: a for a in config.load("member.json")["addresses"]}
 
 TurnFn = Callable[..., AsyncIterator[str]]
 
 state: dict[str, Any] = {
     "active": False, "since_rowid": 0, "replies": 0, "orders": 0, "error": None,
-    "registered": [],  # phone numbers added from the website's join flow
     "public_url": os.getenv("NORA_PUBLIC_URL", "").rstrip("/"),  # links in texts; learned from the site if unset
     "threads": {},  # handle -> {"history": [...]}
     "outbox": [],   # dry run: what would have been texted
@@ -102,13 +96,8 @@ def _digits(n: str) -> str:
     return re.sub(r"\D", "", n)[-10:]
 
 
-REG_KEY = "club:sms:registered"
 THREAD_KEY = "club:sms:thread:"
 THREAD_TTL = 60 * 60 * 24 * 14
-
-
-def _registered() -> list[str]:
-    return (kv.get(REG_KEY) or []) if HOSTED else state["registered"]
 
 
 def _tkey(handle: str) -> str:
@@ -127,44 +116,10 @@ def _save_thread(handle: str, thread: dict) -> None:
         kv.put(_tkey(handle), thread, THREAD_TTL)
 
 
-def _customer_list() -> list[str]:
-    return [*(m["phone"] for m in shop.MEMBERS.values() if m.get("phone")), *ALLOW, *_registered()]
-
-
-def _allowed_list() -> list[str]:
-    return [*_customer_list(), *(f"+1{a['phone']}" for a in admins.all_admins())]
-
-
-def _member_of(handle: str) -> str:
-    """Which member a texting number shops as."""
-    return shop.member_for_phone(handle) or shop.DEFAULT_MEMBER
-
-
 def _allowed(handle: str) -> bool:
-    return _is_customer(handle) or admins.get(handle) is not None
-
-
-def _is_customer(handle: str) -> bool:
-    allow = _customer_list()
-    if "@" in handle:
-        return handle.lower() in {a.lower() for a in allow}
-    return len(_digits(handle)) == 10 and _digits(handle) in {_digits(a) for a in allow if "@" not in a}
-
-
-def register(phone: str) -> dict:
-    """A member gave this number when joining: let it text Val as them."""
-    d = _digits(phone)
-    if len(d) != 10:
-        raise ValueError("Enter a 10-digit US mobile number.")
-    if d not in {_digits(a) for a in _customer_list() if "@" not in a}:
-        reg = _registered()
-        if len(reg) >= MAX_REGISTERED:
-            reg.pop(0)
-        reg.append(f"+1{d}")
-        if HOSTED:
-            kv.put(REG_KEY, reg, 60 * 60 * 24 * 90)
-        log.warning("registered %s to text Val", f"+1{d}")
-    return status()
+    """May Val answer this number? A store error is raised, so a text is never dropped as a stranger's."""
+    listed = handle.lower() in {a.lower() for a in ALLOW} if "@" in handle else _digits(handle) in {_digits(a) for a in ALLOW if "@" not in a}
+    return listed or accounts.by_phone(handle) is not None or admins.get(handle, strict=True) is not None
 
 
 def learn_public_url(origin: str) -> None:
@@ -233,7 +188,7 @@ def _latest_rowid() -> int:
 def _new_messages() -> list[tuple[str, str]]:
     """(handle, text) for new incoming one-to-one messages from allowed senders only."""
     clauses, args = [], [state["since_rowid"]]
-    for a in _allowed_list():
+    for a in [*ALLOW, *(m["phone"] for m in accounts.recent(500)), *(f"+1{a['phone']}" for a in admins.all_admins())]:
         if "@" in a:
             clauses.append("h.id = ? COLLATE NOCASE")
             args.append(a)
@@ -284,44 +239,41 @@ def _trimmed(history: list[dict], keep: int = 240) -> list[dict]:
     return []
 
 
-async def _place_order(mid: str, plan: dict) -> list[str]:
-    cart = cart_store.lines(mid)
-    view = shop.cart_view(cart)
-    total = shop.money(view["subtotal"] * (1 + SETTINGS["tax_rate"]))
-    oid = orders.new_id()
-    state["orders"] += 1
+async def _place_order(me: dict, plan: dict) -> list[str]:
+    """Place what's in their cart. Raises ordering.Refused, with nothing placed and the cart as it was."""
+    from app.channels import ezepay, ordering  # they import this module
+
+    cart = cart_store.lines(me["id"])
     day = plan.get("day") or "Today"
     window = plan.get("window") or SETTINGS["delivery_slots"][day][-1]
-    where = ADDRESSES.get(plan.get("address") or "home", ADDRESSES["home"])
-    n = view["item_count"]
-    path = f"/orders/{oid}?window={quote(f'{day} {window}')}&to={quote(where['label'])}"
-    if SOURCE == "sms":  # rehearsal orders never reach the delivery board
-        from app.channels import delivery  # imports this module
-
-        await delivery.dispatch(pilot.place({"id": oid, "member": mid, "source": "sms", "day": day, "slot": window, "lines": cart,
-                                             "address_label": where["label"], "address_line": where["line"], "total": total,
-                                             "payment": {"status": "awaiting", "channel": "text"}}))
-    cart_store.order_placed(
-        mid,
-        {"id": oid, "items": n, "total": total, "day": day, "window": window, "to": where["label"], "path": path},
-        source=SOURCE,
-    )
-    first = (
-        f"Order {oid} is placed: {n} item{'s' if n != 1 else ''}, ${total:.2f} with tax, free delivery. "
-        f"Arriving {day.lower()} {window} at {where['label'].lower()}, {where['line'].split(',')[0]}."
-    )
-    second = f"{SCRIPT['driver']} will bring it and check your ID at the door."
-    out = [first, second]
-    if SOURCE == "sms":
+    where = accounts.address(me, plan.get("address"))
+    if not where:
+        raise ordering.Refused("There's no delivery address on your account yet.")
+    if SOURCE != "sms":  # a rehearsal checks the same rules, but never reaches the delivery board
+        if why := ordering.refusal(cart, plan.get("promo") or ""):
+            raise ordering.Refused(why)
+        amounts = shop.order_totals(cart, code=plan.get("promo"))
+        o = {"id": "VL-00000", "lines": cart, "total": amounts["total"], "promo": amounts["promo"], "key": "rehearsal"}
+    else:
+        o = await ordering.place(me, cart, source="sms", day=day, slot=window, address=where, code=plan.get("promo") or "")
+    state["orders"] += 1
+    n = sum(l["qty"] for l in o["lines"])
+    path = f"/orders/{o['id']}"
+    cart_store.order_placed(me["id"], {"id": o["id"], "items": n, "total": o["total"], "day": day, "window": window, "to": where["label"], "path": path}, source=SOURCE)
+    out = [f"Order {o['id']} is placed: {n} item{'s' if n != 1 else ''}, {ordering.total_words(o)}. "
+           f"Arriving {day.lower()} {window} at {where['line'].split(',')[0]}.",
+           "Your driver will check your ID at the door."]
+    if SOURCE == "sms" and not o["promo"] and (sess := ezepay.create_session(o["id"], "text", path)):
         # eZePay text-to-pay: the order goes to a driver once it's paid
-        from app.channels import ezepay
-
-        sess = ezepay.create_session(oid, "text", f"/orders/{oid}")
-        if sess:
-            out.append(f"To pay ${total:.2f} by bank with eZePay, tap: {_link_base()}/pay/ezepay/{sess['id']}")
+        out.append(f"To pay ${o['total']:.2f} by bank with eZePay, tap: {_link_base()}/pay/ezepay/{sess['id']}")
     if _link_base():
-        out.append(f"{_link_base()}{path}")
+        out.append(_track_link(o))
     return out
+
+
+def _track_link(o: dict) -> str:
+    """The order's page. The link carries its own key, so it opens on the phone it was texted to without signing in."""
+    return f"{_link_base()}/orders/{o['id']}?k={o['key']}" if o.get("key") else f"{_link_base()}/orders/{o['id']}"
 
 
 class _Connected:
@@ -332,8 +284,12 @@ class _Connected:
 
 async def _reply(handle: str, text: str) -> None:
     from app.agent.turn import ChatRequest  # imported here: turn imports tools, which import this package
+    from app.channels import ordering
 
-    mid = _member_of(handle)
+    me = accounts.by_phone(handle)
+    if not me:
+        return
+    mid = me["id"]
     thread = _load_thread(handle)
     sent_first = thread.pop("sent_first", None)  # a text Val sent first (weekly picks), so "1" or "2" makes sense
     if sent_first:
@@ -383,36 +339,16 @@ async def _reply(handle: str, text: str) -> None:
             await flush(final=True)
             thread["history"].extend(e["messages"])
             _save_thread(handle, thread)
-    async def not_open(why: str) -> None:
-        msg = f"I couldn't place the order. {why} Your cart is still here."
-        await _say(handle, msg)
-        thread = _load_thread(handle)
-        thread["sent_first"] = f'after your last reply, the order was NOT placed and the cart is unchanged. You texted: "{msg}"'
-        _save_thread(handle, thread)
-
     if order_plan and cart_store.lines(mid):
-        closed = pilot.problem()  # the order hours and the day's cap
-        if closed:
-            return await not_open(closed)
-        await _say(handle, "Checking your order with the Arizona Department of Health Services…")
-        await asyncio.sleep(2)  # a beat, as if the state is answering (demo: the check is Val's own rule)
-        cart = cart_store.lines(mid)
-        problem = shop.limit_problem(cart)
-        if problem:
-            msg = f"I couldn't place the order. {problem} {shop.limit_fix(cart)}"
+        try:
+            placed = await _place_order(accounts.get(mid) or me, order_plan)
+        except ordering.Refused as ex:
+            msg = f"I couldn't place the order. {ex} Your cart is still here."
             await _say(handle, msg)
             thread = _load_thread(handle)
-            thread["sent_first"] = (
-                f"after your last reply, Arizona's purchase-limit check failed, so the order was NOT placed and the cart "
-                f"is unchanged. You texted: \"{msg}\" Help them get under the limit, then place it again"
-            )
+            thread["sent_first"] = f'after your last reply, the order was NOT placed and the cart is unchanged. You texted: "{msg}"'
             _save_thread(handle, thread)
             return
-        await _say(handle, "All clear.")
-        try:
-            placed = await _place_order(mid, order_plan)
-        except pilot.Closed as ex:  # the last place went while we were checking
-            return await not_open(str(ex))
         for line in placed:
             await _say(handle, line)
 
@@ -435,12 +371,13 @@ async def _handle(handle: str, texts: list[str]) -> None:
     texts = shopping
     if not texts:
         return
-    if not _is_customer(handle):
+    if not accounts.by_phone(handle):
         if admins.get(handle):
             await _say(handle, "This number isn't on a member account, so I can't shop with you here. Text admin for team controls.")
+        elif _link_base():
+            await _say(handle, f"This number isn't on a Val account yet. Join here, then text me: {_link_base()}/join")
         return
     if HOSTED:
-        import time
         n = kv.incr(f"club:sms:replies:{time.strftime('%Y%m%d')}:{_digits(handle)}", 60 * 60 * 36)
         if n > DAILY_REPLIES:
             if n == DAILY_REPLIES + 1:
@@ -478,7 +415,7 @@ async def _loop() -> None:
                     if text and _allowed(handle):
                         batch.setdefault(handle, []).append(text[:2000])
                     elif text:
-                        log.warning("ignored a text from %s (not a member or registered)", handle)
+                        log.warning("ignored a text from %s (no account has that number)", handle)
             while _inbox and not _inbox.empty():
                 handle, msg = _inbox.get_nowait()
                 batch.setdefault(handle, []).append(msg)
@@ -490,6 +427,7 @@ async def _loop() -> None:
                 except Exception as ex:
                     log.exception("reply failed")
                     state["error"] = str(ex)
+                    await _sorry(handle)
             await asyncio.sleep(3.0 if PROVIDER == "sendblue" else POLL_SECONDS)  # go easy on Sendblue's API
     except asyncio.CancelledError:
         pass
@@ -550,21 +488,19 @@ def stop() -> None:
 
 
 def reset() -> dict:
-    """Forget every conversation, registration and the cart (between rehearsals)."""
+    """Forget every conversation (between rehearsals)."""
     state["threads"].clear()
-    state["registered"].clear()
     state["replies"] = 0
     state["orders"] = 0  # every rehearsal starts at the same order number
     state["outbox"] = []
-    cart_store.reset()
     return status()
 
 
 def _order_text(o: dict, status: str, first: str) -> str | None:
     """What Val texts when the Val team moves a delivery along. None: nothing to say for this step."""
     oid, d = o["id"], o.get("driver") or {}
-    where = (o.get("address_label") or "your address").lower()
-    link = f" Track it here: {_link_base()}/orders/{oid}" if _link_base() else ""
+    where = o.get("address_label") or "your address"
+    link = f" Track it here: {_track_link(o)}" if _link_base() else ""
     if status == "packed":
         return f"Hi {first}, it's {config.load('persona.json')['name']}. Your order {oid} is packed and waiting for a driver. I'll text you when it's on the way."
     if status == "out":
@@ -583,7 +519,7 @@ def _order_text(o: dict, status: str, first: str) -> str | None:
 async def notify_order(o: dict, status: str) -> dict:
     """Text the member that their delivery moved (the admin's Deliveries board calls this)."""
     mid = o.get("member")
-    m = shop.MEMBERS.get(mid or "")
+    m = accounts.get(mid)
     if not m or len(_digits(m.get("phone", ""))) != 10:
         return {"sent": False, "reason": "No mobile number on file for this order."}
     text = _order_text(o, status, m["first"])
@@ -602,54 +538,45 @@ async def notify_order(o: dict, status: str) -> dict:
     return {"sent": True, "to": m["phone"], "text": text, "dry_run": DRY_RUN}
 
 
-async def admin_checkout(mid: str, day: str, window: str, address: str, notify: bool = True) -> dict:
-    """The Val team checks out a member's cart for them (admin). Same rules as checking out by text:
-    Arizona's purchase limit, tax, free delivery. The cart empties and the order lands on the board."""
-    m = shop.MEMBERS.get(mid)
+async def admin_checkout(mid: str, day: str, window: str, address: str = "", address_line: str = "", promo: str = "", notify: bool = True) -> dict:
+    """The Val team checks out a member's cart for them (admin). The same rules as the website: a promo code
+    while no bank is connected, the limits, the service fee and tax. The cart empties and the order lands on
+    the board. `address` is a saved one's id or label; `address_line` is one they gave on the phone."""
+    from app.channels import ordering  # it imports this module
+
+    m = accounts.get(mid)
     if not m:
         raise ValueError("No such member.")
-    cart = cart_store.lines(mid)
-    if not cart:
-        raise ValueError("The cart is empty.")
-    problem = shop.limit_problem(cart)
-    if problem:
-        raise ValueError(f"{problem} {shop.limit_fix(cart)}")
+    where = {"label": address_line.split(",")[0][:40], "line": address_line} if address_line.strip() else accounts.address(m, address)
+    if not where:
+        raise ValueError("There's no delivery address on their account. Ask them for one and type it in.")
     slots = SETTINGS["delivery_slots"]
     day = day if day in slots else "Today"
     window = window if window in slots[day] else slots[day][-1]
-    where = ADDRESSES.get(address, ADDRESSES["home"])
-    view = shop.cart_view(cart)
-    total = shop.money(view["subtotal"] * (1 + SETTINGS["tax_rate"]))
-    n = view["item_count"]
-    from app.channels import delivery  # imports this module
-
     try:
-        o = pilot.place({"member": mid, "source": "admin", "day": day, "slot": window, "lines": cart,
-                         "address_label": where["label"], "address_line": where["line"], "total": total,
-                         "payment": {"status": "awaiting", "channel": "team"}})
-    except pilot.Closed as ex:
-        raise ValueError(str(ex))
-    o = await delivery.dispatch(o)
-    # the team charges the member's enrolled account through eZePay (a CSR payment)
-    from app.channels import ezepay
+        o = await ordering.place(m, cart_store.lines(mid), source="admin", day=day, slot=window, address=where, code=promo)
+    except ordering.Refused as ex:
+        raise ValueError(str(ex)) from None
+    total, n = o["total"], sum(l["qty"] for l in o["lines"])
+    if not o["promo"]:  # a bank is connected: the team charges the account they enrolled with eZePay (a CSR payment)
+        from app.channels import ezepay
 
-    try:
-        ezepay.pay_with_enrolled(o["id"], "team")
-        o = orders.get(o["id"]) or o
-    except ValueError as ex:
-        log.warning("eZePay team payment for %s: %s", o["id"], ex)
-    path = f"/orders/{o['id']}?window={quote(f'{day} {window}')}&to={quote(where['label'])}"
+        try:
+            ezepay.pay_with_enrolled(o["id"], "team")
+            o = orders.get(o["id"]) or o
+        except ValueError as ex:
+            log.warning("eZePay team payment for %s: %s", o["id"], ex)
     cart_store.order_placed(
-        mid, {"id": o["id"], "items": n, "total": total, "day": day, "window": window, "to": where["label"], "path": path}, source="admin",
+        mid, {"id": o["id"], "items": n, "total": total, "day": day, "window": window, "to": where["label"], "path": f"/orders/{o['id']}"}, source="admin",
     )
     texted: dict = {"sent": False, "reason": "Texting was off for this order."}
     if notify and len(_digits(m.get("phone", ""))) == 10:
         handle = f"+1{_digits(m['phone'])}"
         text = (
             f"Hi {m['first']}, it's {config.load('persona.json')['name']}. The Val team placed order {o['id']} for you: "
-            f"{n} item{'s' if n != 1 else ''}, ${total:.2f} with tax, free delivery. "
-            f"Arriving {day.lower()} {window} at {where['label'].lower()}."
-            + (f" {_link_base()}{path}" if _link_base() else "")
+            f"{n} item{'s' if n != 1 else ''}, {ordering.total_words(o)}. "
+            f"Arriving {day.lower()} {window} at {where['label']}."
+            + (f" {_track_link(o)}" if _link_base() else "")
         )
         try:
             await asyncio.to_thread(_send, handle, text)
@@ -663,24 +590,12 @@ async def admin_checkout(mid: str, day: str, window: str, address: str, notify: 
     return {"order": o, "texted": texted}
 
 
-async def send_weekly() -> dict:
-    """Val texts this week's picks to every registered number (the Friday routine, on demand)."""
-    if not state["active"]:
-        raise RuntimeError("Texting isn't on.")
-    handles = _registered() or ALLOW
-    if not handles:
-        raise RuntimeError("No phone number is registered yet. Join with your mobile first.")
-    picks = shop.MEMBERS[shop.DEFAULT_MEMBER].get("weekly_picks", [])
-    names = ", ".join(f"{i}. {shop.BY_ID[p['id']]['name']} (id {p['id']})" for i, p in enumerate(picks, 1))
-    for handle in handles[-3:]:
-        await _say(handle, f"Hi {shop.member(_member_of(handle))['first']}, it's {config.load('persona.json')['name']}. Here are my picks for you this week:")
-        for b in _picks_bubbles(picks):
-            await _say(handle, b)
-        await _say(handle, 'Reply 1 or 2 and I\'ll add it to your cart. Or text "the usual" and I\'ll set up your last order.')
-        thread = _load_thread(handle)
-        thread["sent_first"] = f"this week's picks, numbered {names}; and an offer to set up the usual."
-        _save_thread(handle, thread)
-    return {"ok": True, "sent_to": len(handles[-3:])}
+async def _sorry(handle: str) -> None:
+    """Something broke while answering. Silence would leave them, or the team, thinking it was done."""
+    try:
+        await _say(handle, "Sorry, something went wrong on my side and I may not have finished that. Please try again in a minute.")
+    except Exception:
+        log.exception("couldn't even say sorry")
 
 
 async def handle_incoming(turn: TurnFn, handle: str, text: str, message_id: str = "") -> bool:
@@ -692,14 +607,20 @@ async def handle_incoming(turn: TurnFn, handle: str, text: str, message_id: str 
     text = (text or "").strip()
     if not text or not handle:
         return False
-    if message_id and not kv.claim(f"club:sms:seen:{message_id}", 60 * 60 * 24 * 3):
+    seen = f"club:sms:seen:{message_id}"
+    if message_id and not kv.claim(seen, 60 * 60 * 24 * 3):
         return False  # already answered (the other path got it first)
-    if not _allowed(handle):
-        log.info("ignored a text from %s (not a member or registered)", handle)
-        return False
     who = _digits(handle) or handle.lower()
     inbox, lock = f"club:sms:inbox:{who}", f"club:sms:lock:{who}"
-    kv.push(inbox, text[:2000], 600)
+    try:
+        if not _allowed(handle):
+            log.info("ignored a text from a number without an account")
+            return False
+        kv.push(inbox, text[:2000], 600)
+    except kv.Unavailable:
+        if message_id:
+            kv.delete(seen)  # not answered after all: the catch-up tries it again
+        raise
     while kv.claim(lock, 240):
         try:
             while texts := kv.pop_all(inbox):
@@ -709,6 +630,7 @@ async def handle_incoming(turn: TurnFn, handle: str, text: str, message_id: str 
                 except Exception as ex:
                     log.exception("reply failed")
                     state["error"] = str(ex)
+                    await _sorry(handle)
         finally:
             kv.delete(lock)
         if not kv.length(inbox):  # one that slipped in as the lock was released
@@ -747,7 +669,7 @@ def receive_webhook(provider: str, handle: str, text: str, message_id: str = "")
             return False
         _seen.add(message_id)
     if not _allowed(handle):
-        log.info("ignored a text from %s (not registered)", handle)
+        log.info("ignored a text from %s (no account has that number)", handle)
         return False
     _inbox.put_nowait((handle, text.strip()[:2000]))
     return True
@@ -758,7 +680,7 @@ def inject(handle: str, text: str) -> None:
     if not DRY_RUN:
         raise RuntimeError("inject works only with NORA_SMS_DRY_RUN=1")
     if not _allowed(handle):
-        raise RuntimeError(f"{handle} is not allowed to text Val (not in NORA_SMS_ALLOW or registered)")
+        raise RuntimeError(f"{handle} is not allowed to text Val (no account has it, and it isn't in NORA_SMS_ALLOW)")
     if not state["active"]:
         raise RuntimeError("The bridge isn't running.")
     _inbox.put_nowait((handle, text))
@@ -772,7 +694,7 @@ def status() -> dict:
     return {
         "active": state["active"], "dry_run": DRY_RUN, "provider": PROVIDER, "nora_number": NORA_NUMBER,
         **({"inbound": WEBHOOK.inbound} if WEBHOOK else {}),
-        "allow": ALLOW, "registered": _registered(), "hosted": HOSTED, "public_url": state["public_url"], "link_url": _link_base(),
+        "allow": ALLOW, "hosted": HOSTED, "public_url": state["public_url"], "link_url": _link_base(),
         "replies": state["replies"], "max_replies": MAX_REPLIES, "threads": len(state["threads"]),
         "orders": state["orders"], "error": state["error"], **({"outbox": state["outbox"]} if DRY_RUN else {}),
     }

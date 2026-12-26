@@ -13,14 +13,14 @@ const HIDDEN = ["/pay", "/admin", "/signin", "/join", "/checkout", "/come-back-l
  */
 export function ConciergeDock() {
   const path = usePathname() || "/";
-  const { memberId, joined } = useSession();
+  const { memberId } = useSession();
   if (HIDDEN.some((p) => path === p || path.startsWith(`${p}/`)) || path.endsWith("/trip")) return null; // the trip report is a document
   return (
     <>
       {/* room for the bottom bar (Speak to someone, Ask Val) on phones */}
       <div className="h-[76px] sm:hidden" aria-hidden />
       {/* a new account starts a new conversation; the last one was with someone else */}
-      <ValChat key={joined?.email ?? memberId ?? "guest"} />
+      <ValChat key={memberId ?? "guest"} />
     </>
   );
 }

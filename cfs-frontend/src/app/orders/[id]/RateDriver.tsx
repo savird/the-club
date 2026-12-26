@@ -8,7 +8,7 @@ export type Rating = { stars: number; comment: string };
 const LABELS = ["Poor", "Fair", "Good", "Very good", "Excellent"];
 
 /** After the delivery: rate the driver out of five, with an optional comment. One rating per order. */
-export function RateDriver({ id, driver, saved }: { id: string; driver?: string; saved: Rating | null }) {
+export function RateDriver({ id, k, driver, saved }: { id: string; k: string; driver?: string; saved: Rating | null }) {
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -19,7 +19,7 @@ export function RateDriver({ id, driver, saved }: { id: string; driver?: string;
   const send = async () => {
     setBusy(true);
     setError("");
-    const r = await fetch(`/api/orders/${encodeURIComponent(id)}/rating`, {
+    const r = await fetch(`/api/orders/${encodeURIComponent(id)}/rating?k=${encodeURIComponent(k)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ stars, comment }),

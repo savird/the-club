@@ -6,7 +6,7 @@ from typing import Any
 
 from app.agent import shop
 from app.channels import onfleet, sms_bridge
-from app.store import cart_store, orders
+from app.store import accounts, cart_store, orders
 
 log = logging.getLogger("val")
 
@@ -25,7 +25,7 @@ async def dispatch(o: dict[str, Any]) -> dict[str, Any]:
     if not onfleet.ENABLED or not orders.payable(o) or (o.get("onfleet") or {}).get("task"):
         return o
     try:
-        info = await asyncio.to_thread(onfleet.create_task, o, shop.MEMBERS.get(o.get("member") or ""), _items(o))
+        info = await asyncio.to_thread(onfleet.create_task, o, accounts.get(o.get("member")), _items(o))
     except Exception as e:
         log.warning("onfleet task for %s: %s", o["id"], e)
         info = {"error": str(e)[:200]}

@@ -14,7 +14,7 @@ type CallState = "idle" | "calling" | "done" | "error";
 
 type Placed = { ok: boolean; message?: string; call?: string | null };
 
-async function placeCall(body: { member_id?: string; phone?: string; guest?: string }): Promise<Placed> {
+async function placeCall(body: { phone?: string; guest?: string }): Promise<Placed> {
   try {
     const r = await fetch("/api/call-rep", {
       method: "POST",
@@ -183,14 +183,13 @@ export function CallRepButton({ hidden = false }: { hidden?: boolean }) {
   const [callId, setCallId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const now = useCall(callId);
-  const { signedIn, memberId } = useSession();
-  const bridged = signedIn && !!memberId;
+  const { signedIn: bridged } = useSession();
 
   const call = async () => {
     if (!bridged) return setAsking(true);
     if (state === "calling" || (state === "done" && now && !now.done)) return;
     setState("calling");
-    const r = await placeCall({ member_id: memberId });
+    const r = await placeCall({});
     setMessage(r.message ?? "Tap to try again");
     setCallId(r.call ?? null);
     setState(r.ok || r.call ? "done" : "error");

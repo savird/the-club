@@ -7,10 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.agent import shop
 from app.channels import support
 from app.channels.team import TeamError
-from app.core import admin_auth
+from app.core import admin_auth, member_auth
 from app.store import admins, call_log, cart_store, guests, kv
 
 router = APIRouter(prefix="/guests")
@@ -25,25 +24,24 @@ def guest_new():
 
 class GuestJoin(BaseModel):
     guest: str = Field(max_length=40)
-    member: str = Field(max_length=40)
 
 
 @router.post("/join")
-def guest_join(req: GuestJoin):
+def guest_join(req: GuestJoin, me: dict = Depends(member_auth.signed_in)):
     """The guest signed up or signed in: what's in their cart, team edits included, becomes the
     member's cart. An empty one leaves the member's cart as it was."""
-    if req.member not in shop.MEMBERS:
-        raise HTTPException(400, "No such member.")
     with kv.lock(f"club:guest-join:{req.guest}"):  # two tabs joining at once move it once
         g = guests.get(req.guest)
         if not g:
             raise HTTPException(404, "That guest cart is gone.")
         if not g["member"]:
-            guests.joined(g, req.member)  # first, so a team edit from here on lands in the member's cart
+            guests.joined(g, me["id"])  # first, so a team edit from here on lands in the member's cart
             lines = cart_store.lines(g["id"])
             if lines:
-                cart_store.replace(req.member, lines, source="web")
-    return cart_store.since(g["member"] or req.member, 0)
+                cart_store.replace(me["id"], lines, source="web")
+        elif g["member"] != me["id"]:
+            raise HTTPException(404, "That guest cart is gone.")
+    return cart_store.since(me["id"], 0)
 
 
 # ------------------------------------------------------------ the team's side

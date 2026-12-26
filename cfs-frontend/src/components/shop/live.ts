@@ -207,7 +207,7 @@ export function useLiveVoice(handlers: LiveHandlers) {
     [runCalls],
   );
 
-  /** Opens the live voice. `body` goes to /api/val/voice/session (account, member id, what was said so far). */
+  /** Opens the live voice. `body` goes to /api/val/voice/session (what was said so far). */
   const start = useCallback(
     async (body: object): Promise<boolean> => {
       if (conn.current) return true;

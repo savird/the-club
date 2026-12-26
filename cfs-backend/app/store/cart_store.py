@@ -1,6 +1,6 @@
 """Each member's cart, shared by the website and that member's text thread.
 
-There is one cart per demo member (members.json), keyed by member id. Every change bumps a
+Carts are kept by id: a member's account id, or a guest's (guests.py, "g_..."). Every change bumps a
 version and appends an event, so the site can show what changed and where it came from
 ("Added by text: ...").
 
@@ -23,24 +23,12 @@ TTL_S = 60 * 60 * 24 * 14  # a cart nobody touches for two weeks is dropped
 SHARED = kv.SHARED
 
 
-def _mid(mid: str | None) -> str:
-    if mid and mid.startswith("g_"):  # a guest's cart (guests.py); never a member's
-        return mid
-    return shop.member(mid)["id"]
+def _load(cart: str) -> dict[str, Any]:
+    return _or_new(kv.fetch(KEY + cart))
 
 
-def _load(mid: str | None) -> dict[str, Any]:
-    return kv.get(KEY + _mid(mid)) or {"v": 0, "lines": [], "events": []}
-
-
-def _save(mid: str | None, state: dict[str, Any]) -> None:
-    kv.put(KEY + _mid(mid), state, TTL_S)
-
-
-def _held(mid: str | None):
-    """Holds one cart while it's read, changed and written back, so a shopper and the team changing it at
-    the same moment both count. Not re-entrant on the shared store: never nest it for the same cart."""
-    return kv.lock(KEY + _mid(mid))
+def _or_new(state: dict | None) -> dict[str, Any]:
+    return state or {"v": 0, "lines": [], "events": []}
 
 
 def _event(state: dict, source: str, kind: str, **data: Any) -> None:
@@ -49,8 +37,8 @@ def _event(state: dict, source: str, kind: str, **data: Any) -> None:
     del state["events"][:-MAX_EVENTS]
 
 
-def lines(mid: str | None) -> list[dict]:
-    return [dict(l) for l in _load(mid)["lines"]]
+def lines(cart: str) -> list[dict]:
+    return [dict(l) for l in _load(cart)["lines"]]
 
 
 class Moved(Exception):
@@ -61,26 +49,28 @@ class Moved(Exception):
         self.cart = cart
 
 
-def replace(mid: str | None, new_lines: list[dict], source: str, base: int | None = None) -> int:
+def replace(cart: str, new_lines: list[dict], source: str, base: int | None = None) -> int:
     """The website sends its whole cart after a change it made itself. `base` is the version that change
     was made from; if someone else has changed the cart since, nothing is saved and Moved is raised."""
-    with _held(mid):
-        state = _load(mid)
-        clean = [{"id": l["id"], "qty": int(l["qty"])} for l in new_lines if l.get("id") in shop.BY_ID and int(l.get("qty", 0)) > 0]
+    clean = [{"id": l["id"], "qty": int(l["qty"])} for l in new_lines if l.get("id") in shop.BY_ID and int(l.get("qty", 0)) > 0]
+
+    def edit(state: dict | None) -> dict | None:
+        state = _or_new(state)
         if clean == state["lines"]:
-            return state["v"]
+            return None
         if base is not None and base != state["v"]:
-            raise Moved({"v": state["v"], "lines": [dict(l) for l in state["lines"]]})
+            raise Moved({"v": state["v"], "lines": state["lines"]})
         state["lines"] = clean
         _event(state, source, "sync")
-        _save(mid, state)
-        return state["v"]
+        return state
+
+    return _or_new(kv.change(KEY + cart, edit, TTL_S))["v"]
 
 
-def apply(mid: str | None, op: str, pid: str, qty: int, source: str) -> None:
+def apply(cart: str, op: str, pid: str, qty: int, source: str) -> None:
     """One change from Val (add / set / remove), mirrored from her tool calls."""
-    with _held(mid):
-        state = _load(mid)
+    def edit(state: dict | None) -> dict | None:
+        state = _or_new(state)
         line = next((l for l in state["lines"] if l["id"] == pid), None)
         if op == "add":
             if line:
@@ -92,19 +82,23 @@ def apply(mid: str | None, op: str, pid: str, qty: int, source: str) -> None:
         elif op == "remove" and line:
             state["lines"].remove(line)
         else:
-            return
+            return None
         _event(state, source, op, id=pid, qty=qty)
-        _save(mid, state)
+        return state
+
+    kv.change(KEY + cart, edit, TTL_S)
 
 
-def order_placed(mid: str | None, order: dict, source: str) -> None:
+def order_placed(cart: str, order: dict, source: str) -> None:
     """Val or the team placed the whole cart as an order: the cart empties."""
-    with _held(mid):
-        state = _load(mid)
+    def edit(state: dict | None) -> dict:
+        state = _or_new(state)
         state["lines"] = []
         _bought(state, order.get("id"))
         _event(state, source, "order", order=order)
-        _save(mid, state)
+        return state
+
+    kv.change(KEY + cart, edit, TTL_S)
 
 
 def _bought(state: dict, oid: str | None) -> bool:
@@ -117,38 +111,40 @@ def _bought(state: dict, oid: str | None) -> bool:
     return True
 
 
-def order_done(mid: str | None, oid: str, lines: list[dict], source: str = "system") -> bool:
+def order_done(cart: str | None, oid: str, lines: list[dict], source: str = "system") -> bool:
     """Take a paid or delivered order's items out of its member's cart, once per order. Only the bought
     quantities go; anything added since stays. False when there was nothing to do (already taken out, or
-    no such member)."""
-    if mid not in shop.MEMBERS:
+    an order with no member)."""
+    if not cart:
         return False
-    with _held(mid):
-        state = _load(mid)
-        if not _bought(state, oid):
-            return False
-        bought: dict[str, int] = {}
-        for l in lines:
-            bought[l["id"]] = bought.get(l["id"], 0) + int(l["qty"])
+    bought: dict[str, int] = {}
+    for l in lines:
+        bought[l["id"]] = bought.get(l["id"], 0) + int(l["qty"])
+    did = [False]
+
+    def edit(state: dict | None) -> dict | None:
+        state = _or_new(state)
+        did[0] = _bought(state, oid)
+        if not did[0]:
+            return None
         left = [{"id": l["id"], "qty": l["qty"] - bought.get(l["id"], 0)} for l in state["lines"]]
         left = [l for l in left if l["qty"] > 0]
         if left != state["lines"]:
             state["lines"] = left
             _event(state, source, "sync")
-        _save(mid, state)
-        return True
+        return state
+
+    kv.change(KEY + cart, edit, TTL_S)
+    return did[0]
 
 
-def since(mid: str | None, v: int) -> dict:
-    state = _load(mid)
+def since(cart: str, v: int) -> dict:
+    state = _load(cart)
     return {"v": state["v"], "lines": [dict(l) for l in state["lines"]], "events": [e for e in state["events"] if e["v"] > v]}
 
 
-def reset() -> None:
-    """Empty every member's cart."""
-    for mid in shop.MEMBERS:
-        with _held(mid):
-            state = _load(mid)
-            state["lines"] = []
-            _event(state, "system", "reset")
-            _save(mid, state)
+
+def many(carts: list[str]) -> dict[str, dict]:
+    """Several carts at once, as since(cart, 0) gives them."""
+    found = kv.fetch_all([KEY + c for c in carts])
+    return {c: {k: _or_new(s)[k] for k in ("v", "lines", "events")} for c, s in zip(carts, found)}

@@ -7,7 +7,7 @@ import re
 import time
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, Query
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -15,20 +15,24 @@ from app.agent import shop
 from app.channels import onfleet, team
 from app.channels.team import drivers  # noqa: F401  (the driver app imports it from here)
 from app.core import admin_auth, trip_report
-from app.store import admins, call_log, cart_store, guests, kv, orders, pilot
+from app.store import accounts, admins, call_log, cart_store, guests, kv, orders, pilot
 
 router = APIRouter(prefix="/admin")
 
 @router.get("/overview")
 def overview(me: dict = Depends(admin_auth.require("orders.view"))):
     """Everything the dashboard shows: each member with their live cart, the call log, the orders."""
-    members = [{**{k: v for k, v in m.items() if k != "password"}, "cart": cart_store.since(mid, 0)} for mid, m in shop.MEMBERS.items()]
+    placed = orders.all_orders()
+    people = {a["id"]: a for a in accounts.recent()}
+    people |= accounts.some({o.get("member") for o in placed} - set(people))
+    carts = cart_store.many(list(people))
+    members = [{**a, "cart": carts[mid]} for mid, a in people.items()]
     return {
         "at": int(time.time() * 1000),
         "me": admin_auth.profile(me),  # the dashboard shows only what this role can use
         "members": members,
         "calls": call_log.all_calls(),
-        "orders": orders.all_orders(),
+        "orders": [{k: v for k, v in o.items() if k != "key"} for o in placed],
         "drivers": drivers(),
         "shared": kv.SHARED,  # False: carts and orders live in this process only (no Upstash)
         "onfleet": onfleet.ENABLED,
@@ -45,7 +49,7 @@ class CartChange(BaseModel):
 @router.post("/cart")
 def change_cart(req: CartChange, _me: dict = Depends(admin_auth.require("carts.change"))):
     """The team changes a member's cart; the member's open site shows a "From the Val team" card."""
-    if req.member not in shop.MEMBERS:
+    if not accounts.get(req.member):
         return JSONResponse({"message": "Bad request."}, status_code=400)
     if req.id not in shop.BY_ID:
         return JSONResponse({"message": "No such product."}, status_code=400)
@@ -75,28 +79,26 @@ def _digits(s: str) -> str:
     return re.sub(r"\D", "", s or "")
 
 
+SEARCHED = 5000  # accounts a name or email search looks through, newest first
+
+
 def find_members(q: str) -> list[dict]:
     """Members a search names. A username (the member's id), email or phone matches exactly;
     otherwise a part of the username, email or name will do."""
     q = q.strip().lower().lstrip("@")
     if not q:
         return []
-    exact = [
-        m for mid, m in shop.MEMBERS.items()
-        if q == mid.lower() or q == (m.get("email") or "").lower()
-        or (len(_digits(q)) >= 7 and _digits(q)[-10:] == _digits(m.get("phone") or "")[-10:])
-    ]
-    if exact:
-        return exact
-    def name(m: dict) -> str:
-        return " ".join(p for p in (m.get("first"), m.get("last")) if p).lower()
-    return [m for mid, m in shop.MEMBERS.items() if q in mid.lower() or q in (m.get("email") or "").lower() or q in name(m)]
+    if one := accounts.by_phone(q) or accounts.get(q):
+        return [one]
+    everyone = accounts.recent(SEARCHED)
+    return ([a for a in everyone if q == a["email"].lower()]
+            or [a for a in everyone if q in a["id"].lower() or q in a["email"].lower() or q in accounts.name(a).lower()])
 
 
 def _trip_row(o: dict) -> dict:
     """One delivery as the trip-report search lists it. A delivery still on the road has no filed
     report yet; its report page shows the record as it fills in."""
-    rec = o.get("trip_report")
+    rec = trip_report.current(o)
     report = None
     if rec:
         checks = rec.get("checks") or []
@@ -108,8 +110,8 @@ def _trip_row(o: dict) -> dict:
             "retail_value": rec.get("retail_value"),
             "charged": rec.get("charged"),
             "checks_passed": sum(1 for c in checks if c.get("status") == "pass"),
-            "checks_total": len(checks),
-            "intact": trip_report.verify(rec),  # False: the record changed after it was filed
+            "checks_total": sum(1 for c in checks if c.get("status") in ("pass", "fail")),  # the rest weren't recorded
+            "intact": trip_report.verify(o["trip_report"]),  # False: the record changed after it was filed
         }
     return {
         "order": o["id"],
@@ -127,8 +129,7 @@ def _trip_row(o: dict) -> dict:
 def trips(username: str = Query("", max_length=80), _me: dict = Depends(admin_auth.require("trips.view"))):
     """Trip reports by member: every delivery for the member(s) the username names, newest first."""
     found = find_members(username)
-    ids = {m["id"] for m in found}
-    rows = [_trip_row(o) for o in orders.all_orders() if o.get("member") in ids]
+    rows = [_trip_row(o) for m in found[:20] for o in orders.of(m["id"], 200)]
     rows.sort(key=lambda r: r["placed_at"] or 0, reverse=True)
     return {
         "query": username.strip(),
@@ -142,7 +143,8 @@ def find_cart(q: str = Query("", max_length=80), _me: dict = Depends(admin_auth.
     """Find someone's cart by name, phone, email, username or order number."""
     found = find_members(q)
     if not found and _digits(q):
-        found = [shop.MEMBERS[o["member"]] for o in orders.all_orders() if _digits(o["id"]) == _digits(q) and o.get("member") in shop.MEMBERS]
+        o = orders.get(f"VL-{_digits(q)}")
+        found = [a for a in [accounts.get((o or {}).get("member"))] if a]
     return {"query": q.strip(), "carts": [
         {"kind": "member", "id": m["id"], "name": " ".join(p for p in (m.get("first"), m.get("last")) if p), "phone": m.get("phone") or "",
          "lines": cart_store.lines(m["id"])}
@@ -161,20 +163,21 @@ class CodeRequest(BaseModel):
 
 
 @router.post("/auth/code")
-async def auth_code(req: CodeRequest):
+async def auth_code(req: CodeRequest, request: Request):
     if not admins.phone10(req.phone):
         return JSONResponse({"message": "Enter a 10-digit US mobile number."}, status_code=400)
-    await admin_auth.send_code(req.phone)
-    return {"ok": True}  # the same answer whether or not the number is an admin's
+    # the same answer whether or not the number is an admin's
+    return {"ok": True, "request": await admin_auth.send_code(req.phone, request.headers.get("x-club-visitor", ""))}
 
 
 class CodeCheck(CodeRequest):
+    request: str = Field(max_length=60)  # what /auth/code answered
     code: str = Field(min_length=1, max_length=12)
 
 
 @router.post("/auth/verify")
 def auth_verify(req: CodeCheck):
-    done = admin_auth.sign_in(req.phone, req.code)
+    done = admin_auth.sign_in(req.phone, req.request, req.code)
     if not done:
         return JSONResponse({"message": "That code didn't work. Check it, or send a new one."}, status_code=401)
     token, a = done

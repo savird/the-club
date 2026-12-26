@@ -4,7 +4,10 @@
 
 Every number here is made up (555-01xx), nothing is dialed, and carts and calls live in memory.
 """
+import base64
+import hmac
 import os
+import time
 import unittest
 from unittest import mock
 
@@ -23,6 +26,7 @@ from app.agent.tools import run_tool  # noqa: E402
 from app.core import admin_auth  # noqa: E402
 from app.main import app  # noqa: E402
 from app.store import call_log, kv  # noqa: E402
+from tests import people
 from tests.fake_phone import Phone  # noqa: E402
 
 assert not kv.SHARED
@@ -36,8 +40,7 @@ class _Ok:
 
 class Calls(unittest.TestCase):
     def setUp(self):
-        for d in (kv._mem, kv._mem_exp, kv._mem_lists):
-            d.clear()
+        people.fresh(), people.add("scott")
         self.http = TestClient(app)
         self.phone = Phone(post=self._report, pause=0)
         self.pending: list[dict] = []
@@ -132,7 +135,15 @@ class Calls(unittest.TestCase):
         self.assertEqual([c["id"] for c in call_log.all_calls() if not c["resolved"]], [r["call"]])
 
     def test_dialing_vals_number(self):
-        xml = self.http.post("/calls/texml", data={"From": GUEST}).text
+        for forged in ({"From": GUEST}, {"From": GUEST, "AccountSid": "guess"}):
+            self.assertNotIn(REP, self.http.post("/calls/texml", data=forged).text)  # a stranger asking doesn't learn who answers
+        self.assertEqual(call_log.all_calls(), [])
+        with mock.patch.dict(os.environ, CALL_PROVIDER="twilio"):
+            self.assertNotIn(REP, self.http.post("/calls/texml", data={"From": GUEST, "AccountSid": "AC"}).text)
+            h = {"x-club-origin": "https://shop.test"}
+            h["x-twilio-signature"] = base64.b64encode(hmac.new(b"t", f"https://shop.test/api/call-rep/texmlFrom{GUEST}".encode(), "sha1").digest()).decode()
+            self.assertIn(REP, self.http.post("/calls/texml", data={"From": GUEST}, headers=h).text)
+        xml = self.http.post("/calls/texml", data={"From": GUEST, "AccountSid": "a"}).text
         call = {"rang": [], "heard": [], "joined": False}
         self.phone.follow(call, xml, VAL)
         self.assertEqual((call["rang"], call["joined"]), ([REP], True))
@@ -170,9 +181,21 @@ class Calls(unittest.TestCase):
         self.assertIn("No call was placed", out.content)
 
     def test_a_member_is_only_called_on_their_own_number(self):
-        r = self.http.post("/calls/place", json={"member_id": "scott", "phone": "6025550123"}).json()
+        r = self.http.post("/calls/place", json={"phone": "6025550123"}, headers=people.session("scott")).json()
         self.assertTrue(r["ok"])
-        self.assertNotEqual(self.pending[0]["to"], GUEST)
+        self.assertEqual(self.pending[0]["to"], people.PHONES["scott"])
+
+    def test_nobody_can_have_a_member_rung_by_naming_them(self):
+        r = self.http.post("/calls/place", json={"member_id": "scott"}).json()
+        self.assertFalse(r["ok"])
+        self.assertEqual(self.pending, [])
+
+    def test_one_number_is_only_rung_so_often(self):
+        rung, t = 0, (time.time() // 86400 + 1) * 86400  # the start of a day, so the count can't reset partway
+        for n in range(20):
+            with mock.patch.object(time, "time", return_value=t + n * 700):  # past the short limit each time
+                rung += self.ask(ip=f"3.3.3.{n}")["ok"]
+        self.assertEqual(rung, 8)
 
 
 if __name__ == "__main__":

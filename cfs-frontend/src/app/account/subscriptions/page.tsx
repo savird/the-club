@@ -205,7 +205,7 @@ function AutoPay() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const q = `/api/ezepay/autopay?member=${encodeURIComponent(memberId ?? "")}`;
+  const q = "/api/ezepay/autopay";
 
   const load = useCallback(async () => {
     const r = await fetch(q, { cache: "no-store" }).catch(() => null);

@@ -66,12 +66,12 @@ def send(to: str, body: str) -> str:
     return _call("/Messages.json", {"To": to, "From": FROM, "Body": body[:1600]}, "POST").get("sid", "")
 
 
-def signature_ok(url: str, params: dict[str, str], signature: str) -> bool:
+def signature_ok(url: str, params: dict[str, str], signature: str, token: str = TOKEN) -> bool:
     """Twilio signs the full webhook URL followed by every POST field, sorted by name."""
-    if not (TOKEN and signature):
+    if not (token and signature):
         return False
     payload = url + "".join(k + params[k] for k in sorted(params))
-    expected = base64.b64encode(hmac.new(TOKEN.encode(), payload.encode(), hashlib.sha1).digest()).decode()
+    expected = base64.b64encode(hmac.new(token.encode(), payload.encode(), hashlib.sha1).digest()).decode()
     return hmac.compare_digest(expected, signature)
 
 

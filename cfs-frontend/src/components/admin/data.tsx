@@ -19,11 +19,7 @@ export type Member = {
   phone: string;
   since: string;
   plan: string;
-  address: string;
-  bank: string;
-  likes: string[];
-  dislikes: string[];
-  pastOrders: { id: string; date: string; items: string[]; total: number }[];
+  addresses: { id: string; label: string; line: string }[];
   cart: Cart;
 };
 export type Call = {
@@ -130,7 +126,7 @@ type Api = {
   /** Check out a member's cart for them. Returns an error message, or the placed order and whether they were texted. */
   checkout: (
     member: string,
-    plan: { day: string; slot: string; address: string; notify: boolean },
+    plan: { day: string; slot: string; address: string; address_line: string; promo: string; notify: boolean },
   ) => Promise<{ error: string } | { order: Order; texted: { sent: boolean; reason?: string } }>;
   updateOrder: (id: string, change: { status?: OrderStatus; driver?: string | null; notify?: boolean }) => Promise<string | null>;
   /** Ring a member, or whoever a call in the queue came from. Returns an error message, or null. */

@@ -15,9 +15,7 @@ import copy
 import json
 import urllib.error
 import urllib.request
-from typing import Literal
 
-from app.agent import shop
 from app.agent.prompt import SYSTEM_PROMPT
 from app.agent.tools import _TOOLS
 from app.core import config
@@ -38,9 +36,9 @@ Live voice (this conversation)
 - Speak English unless they speak to you in another language."""
 
 
-def _account_line(account: Literal["guest", "member"], member_id: str | None) -> str:
-    if account == "member":
-        first = shop.member(member_id)["first"]
+def _account_line(account: dict | None) -> str:
+    if account:
+        first = account["first"]
         return f'\nWho you are talking to\n- The shopper is "[account: member, {first}]": a signed-in member named {first}.'
     return '\nWho you are talking to\n- The shopper is "[account: guest]": not signed in and not a member.'
 
@@ -68,16 +66,16 @@ def _tools() -> list[dict]:
     return out
 
 
-def instructions(account: Literal["guest", "member"], member_id: str | None, transcript: list[dict]) -> str:
-    return SYSTEM_PROMPT + "\n" + LIVE_VOICE + _account_line(account, member_id) + _recent(transcript)
+def instructions(account: dict | None, transcript: list[dict]) -> str:
+    return SYSTEM_PROMPT + "\n" + LIVE_VOICE + _account_line(account) + _recent(transcript)
 
 
-async def client_secret(account: Literal["guest", "member"], member_id: str | None, transcript: list[dict]) -> dict:
+async def client_secret(account: dict | None, transcript: list[dict]) -> dict:
     """A short-lived secret the browser uses to open Val's live voice with OpenAI."""
     session = {
         "type": "realtime",
         "model": config.REALTIME_MODEL,
-        "instructions": instructions(account, member_id, transcript),
+        "instructions": instructions(account, transcript),
         "tools": _tools(),
         "tool_choice": "auto",
         "max_output_tokens": 1024,

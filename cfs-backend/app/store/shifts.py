@@ -13,7 +13,7 @@ KEY = "club:shift"
 
 
 def _load() -> dict[str, Any]:
-    return kv.get(KEY) or {"on": [], "off": []}
+    return kv.fetch(KEY) or {"on": [], "off": []}
 
 
 def on_shift() -> list[dict[str, Any]]:
@@ -38,9 +38,10 @@ def _without(people: list[dict], phone: str) -> list[dict]:
 
 def change(*, on: dict[str, Any] | None = None, off: dict[str, Any] | None = None) -> None:
     """Put `on` on, take `off` off, or both at once (a hand-off: the replacement takes their place)."""
-    with kv.lock(KEY):
-        s = _load()
-        entry = {"phone": on["phone"], "id": on["id"], "since": time.time()} if on else None
+    entry = {"phone": on["phone"], "id": on["id"], "since": time.time()} if on else None
+
+    def edit(s: dict | None) -> dict:
+        s = s or {"on": [], "off": []}
         at = next((i for i, p in enumerate(s["on"]) if off and p["phone"] == off["phone"]), None)
         if off:
             s["on"] = _without(s["on"], off["phone"])
@@ -49,4 +50,6 @@ def change(*, on: dict[str, Any] | None = None, off: dict[str, Any] | None = Non
             s["off"] = [p for p in s["off"] if p != on["phone"]]
             if not any(p["phone"] == on["phone"] for p in s["on"]):
                 s["on"].insert(len(s["on"]) if at is None else at, entry)
-        kv.put(KEY, s)
+        return s
+
+    kv.change(KEY, edit)

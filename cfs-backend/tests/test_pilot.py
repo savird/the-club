@@ -7,6 +7,7 @@ from unittest import mock
 from app.agent import shop
 from app.channels import sms_bridge
 from app.store import cart_store, kv, orders, pilot
+from tests import people
 from tests.test_admin_access import MEMBER, OWNER, STAFF, Base, api
 
 PID = next(p["id"] for p in shop.CATALOG if p["category"] not in ("Vapes", "Concentrates"))
@@ -20,10 +21,21 @@ def at(day, hour, minute=0):
 
 
 def web(**kw):
-    return api.post("/orders", json={"member": "scott", "lines": [{"id": PID, "qty": 1}], "promo": "PILOT", **kw})
+    return api.post("/orders", headers=SCOTT, json={"lines": [{"id": PID, "qty": 1}], "promo": "PILOT", "slot": "7:00–8:00 PM", "address_line": people.HOME["scott"], **kw})
+
+
+SCOTT: dict = {}
 
 
 class Limits(Base):
+    def setUp(self):
+        super().setUp()
+        SCOTT.update(people.session("scott"))
+        # the days these tests pretend it is are past the sign-in's end
+        p = mock.patch.dict(kv._mem_exp, clear=True)
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_nothing_set_blocks_nothing(self):
         self.assertEqual(pilot.settings(), pilot.UNSET)
         for h in (0, 12, 23):
@@ -45,10 +57,10 @@ class Limits(Base):
             first = web().json()["id"]
             cart_store.apply("scott", "add", PID, 1, source="web")
             h = self.sign_in(OWNER)
-            self.assertEqual(api.post("/orders/checkout", headers=h, json={"member": "scott", "notify": False}).status_code, 200)
+            self.assertEqual(api.post("/orders/checkout", headers=h, json={"member": "scott", "notify": False, "promo": "PILOT"}).status_code, 200)
             self.assertEqual(web().status_code, 409)
             cart_store.apply("scott", "add", PID, 1, source="web")
-            self.assertEqual(api.post("/orders/checkout", headers=h, json={"member": "scott", "notify": False}).status_code, 400)
+            self.assertEqual(api.post("/orders/checkout", headers=h, json={"member": "scott", "notify": False, "promo": "PILOT"}).status_code, 400)
             self.assertTrue(cart_store.lines("scott"))
             orders.update(first, status="canceled")
             self.assertEqual(web().status_code, 200)
@@ -65,7 +77,7 @@ class Limits(Base):
     async def test_by_text(self):
         async def turn(req, _conn):
             yield json.dumps({"t": "text", "d": "Placing it."})
-            yield json.dumps({"t": "checkout", "pay": True, "day": "Today"})
+            yield json.dumps({"t": "checkout", "pay": True, "day": "Today", "promo": "pilot"})
             yield json.dumps({"t": "done", "messages": []})
 
         with at(0, 9):  # carts expire, so fill it on the pretend day
@@ -83,16 +95,17 @@ class Limits(Base):
                 self.assertEqual([o["source"] for o in orders.all_orders()], ["sms"])
                 self.assertEqual(cart_store.lines("scott"), [])
 
-    def test_a_refused_order_id_is_not_counted_and_can_be_sent_again(self):
+    def test_a_refused_order_is_not_counted_and_can_be_sent_again(self):
         pilot.save("10:00", "20:00", None, 1)
         with at(0, 9):
             for _ in range(3):
-                r = web(id="VL-30001")
+                r = web(key="again")
                 self.assertEqual((r.status_code, r.json()["message"]), (409, "Val takes orders from 10 AM to 8 PM, Phoenix time."))
         self.assertEqual(orders.all_orders(), [])
         with at(0, 11):
-            self.assertEqual(web(id="VL-30001").json()["id"], "VL-30001")
-            self.assertEqual(web(id="VL-30002").status_code, 409)
+            self.assertEqual(web(key="again").status_code, 200)
+            self.assertEqual(web(key="again").json()["id"], orders.all_orders()[0]["id"])  # sent twice: the same order
+            self.assertEqual(web(key="another").status_code, 409)
         self.assertEqual(len(orders.all_orders()), 1)
 
     def test_existing_orders_carry_on_when_closed(self):
@@ -101,12 +114,24 @@ class Limits(Base):
             pilot.save("10:00", "13:00", None, None)
         with at(0, 22):
             self.assertEqual(web().status_code, 409)
-            self.assertEqual(api.get(f"/orders/{oid}").status_code, 200)
-            self.assertEqual(api.post("/ezepay/sessions", json={"order_id": oid}).status_code, 200)
+            self.assertEqual(api.get(f"/orders/{oid}", headers=SCOTT).status_code, 200)
+            self.assertEqual(api.post("/ezepay/sessions", headers=SCOTT, json={"order_id": oid}).status_code, 200)
 
     def test_store_down_blocks_instead_of_guessing(self):
-        with mock.patch.object(kv, "fetch", side_effect=OSError("down")):
+        real = kv.fetch
+
+        def down(key, default=None):
+            if key == pilot.KEY:
+                raise kv.Unavailable("down")
+            return real(key, default)
+
+        with mock.patch.object(kv, "fetch", down):
             self.assertEqual(web().status_code, 409)
+        with mock.patch.object(orders, "all_orders", side_effect=kv.Unavailable("down")):
+            pilot.save(None, None, None, 5)
+            self.assertEqual(web().status_code, 409)  # can't count today's orders: no order, rather than one too many
+        with mock.patch.object(kv, "fetch", side_effect=kv.Unavailable("down")):
+            self.assertEqual(web().status_code, 503)
 
     def test_only_owners_set_them_and_bad_values_are_refused(self):
         self.staff()

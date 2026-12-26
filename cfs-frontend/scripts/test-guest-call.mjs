@@ -28,7 +28,7 @@ async function run([size, opts], i) {
   const status = page.locator("[role=dialog] [data-call-status]");
   const is = (s) => page.locator(`[role=dialog] [data-call-status="${s}"]`).waitFor({ timeout: 20000 }).then(() => true, () => false);
   const num = `60255501${String((n + i * 5) % 90 + 10)}`;
-  await page.goto(`${U}/shop?nogate&as=guest`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${U}/shop?nogate`, { waitUntil: "domcontentloaded" });
   const ask = async () => {
     // a cold dev server can show the button before the page is ready for a tap
     for (let t = 0; t < 20 && !(await page.locator("#call-phone").count()); t++) {
@@ -89,4 +89,5 @@ for (const { size, opts, num } of runs) {
   for (let t = 0; t < 40 && !(await dialed()).filter((c) => c.to === `+1${num}`).at(-1).joined; t++) await team.waitForTimeout(250);
   ok((await dialed()).filter((c) => c.to === `+1${num}`).at(-1).joined, `${size} admin: the call back connected`);
 }
-await b.close();
+await Promise.race([b.close(), new Promise((r) => setTimeout(r, 5000))]); // Chrome can hang while closing
+process.exit();

@@ -6,7 +6,7 @@ from typing import Any
 
 from app.agent import shop
 from app.channels.team import TeamError
-from app.store import admins, call_log, cart_store, guests, kv, shifts
+from app.store import accounts, admins, call_log, cart_store, guests, kv, shifts
 
 log = logging.getLogger("val.support")
 
@@ -34,7 +34,7 @@ def text(admin: dict[str, Any], message: str) -> bool:
 
 def who(call: dict[str, Any]) -> str:
     """Who a call is with, for the team: a name and number, and a guest's cart code."""
-    m = shop.MEMBERS.get(call.get("member") or "")
+    m = accounts.get(call.get("member"))
     name = " ".join(p for p in (m.get("first"), m.get("last")) if p) if m else "A guest"
     code = f", cart {call['guest']}" if call.get("guest") else ""
     return f"{name} {us_phone(call['phone'])}{code}"
@@ -143,7 +143,7 @@ def callers_cart(admin: dict[str, Any]) -> tuple[str, str]:
     if c and c.get("guest"):
         return cart_named(c["guest"])
     if c and c.get("member"):
-        return c["member"], f"{shop.MEMBERS[c['member']]['first']}'s cart"
+        return c["member"], f"{(accounts.get(c['member']) or {}).get('first', 'their')}'s cart"
     raise TeamError(400, "Whose cart? Add the 4-character code on their screen, like: add 2 gummies to K7PM")
 
 
