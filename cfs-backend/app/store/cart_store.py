@@ -24,6 +24,8 @@ SHARED = kv.SHARED
 
 
 def _mid(mid: str | None) -> str:
+    if mid and mid.startswith("g_"):  # a guest's cart (guests.py); never a member's
+        return mid
     return shop.member(mid)["id"]
 
 

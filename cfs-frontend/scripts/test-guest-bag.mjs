@@ -1,0 +1,79 @@
+// A guest's bag on the server: the team can change it live, and it goes with them when they sign in.
+// Same throwaway setup as test-bag-remove.mjs.
+import { chromium } from "playwright";
+const U = process.env.SITE ?? "http://localhost:3203";
+const A = process.env.AGENT ?? "http://127.0.0.1:8203";
+const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok   " : "FAIL ", m); };
+const until = async (fn, ms = 12000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
+const sms = await fetch(`${A}/sms/status`).then((r) => r.json()).catch(() => ({}));
+if (sms.active && !sms.dry_run) { console.log("This backend can send real texts. Use a throwaway one."); process.exit(1); }
+const members = (await fetch(`${A}/data`).then((r) => r.json())).members.members;
+const post = (u, b, method = "POST") => fetch(`${A}${u}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
+const cart = async (q) => { const r = await fetch(`${A}/cart?${q}`); return r.ok ? (await r.json()).lines.map((l) => `${l.id}x${l.qty}`).sort().join() : r.status; };
+const [X, Y, Z] = ["edb-003", "flw-001", "vap-001"];
+const line = (...ids) => ids.map((id) => ({ id, qty: 1 }));
+
+const b = await chromium.launch({ channel: "chrome" });
+const open = async (init) => {
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+  if (init) await ctx.addInitScript(init);
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(20000);
+  p.on("pageerror", (e) => ok(false, `page error: ${e.message}`));
+  return p;
+};
+const guestOf = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("club-guest")));
+const hydrated = (l) => until(() => l.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps"))));
+const addTo = async (p) => { const btn = p.getByRole("button", { name: "Add to cart" }).first(); await hydrated(btn); await btn.click(); };
+
+// A guest whose server cart is gone keeps what's on their screen.
+async function expired() {
+  const p = await open(() => { if (!localStorage.getItem("club-guest")) localStorage.setItem("club-guest", JSON.stringify({ id: "g_" + "0".repeat(32), code: "AAAA" })); });
+  await p.goto(`${U}/shop/${X}?nogate`, { waitUntil: "domcontentloaded" });
+  await addTo(p);
+  ok(await until(async () => { const n = await guestOf(p); return n && n.code !== "AAAA" && (await cart(`guest=${n.id}`)) === `${X}x1`; }), "an expired guest cart is replaced, items kept");
+}
+
+async function shopping() {
+const p = await open();
+const guest = () => guestOf(p);
+const addX = () => addTo(p);
+const count = async (n) => (await p.locator("#cart-button").getAttribute("aria-label")).includes(`, ${n} item`);
+const go = (path) => p.goto(`${U}${path}`, { waitUntil: "domcontentloaded" });
+const signIn = async (m) => {
+  await p.locator('input[type="password"]').fill(m.password);
+  await p.locator("form input").first().fill(m.email);
+  await p.locator('form button[type="submit"], form button:not([type])').last().click();
+};
+for (const m of members) await post(`/cart?member=${m.id}`, { lines: line(Z) }, "PUT"); // nobody's cart may change by accident
+await go(`/shop/${X}?nogate&as=guest`);
+await p.waitForTimeout(1500);
+ok(!(await guest()), "no server cart until something is in the bag");
+await addX();
+ok(await until(async () => !!(await guest())), "adding an item starts one");
+let g = await guest();
+ok(await until(async () => (await cart(`guest=${g.id}`)) === `${X}x1`), "the item reaches the server");
+await post(`/admin/guests/${g.code}/cart`, { op: "add", id: Y });
+ok(await until(() => count(2)), "an item the team adds shows up");
+await p.getByRole("button", { name: /^Remove / }).first().click();
+ok(await until(async () => (await cart(`guest=${g.id}`)) === `${Y}x1`), "the guest's removal reaches the server");
+await p.reload({ waitUntil: "domcontentloaded" });
+ok(await until(() => count(1)), "still gone after a reload");
+ok((await Promise.all(members.map((m) => cart(`member=${m.id}`)))).every((c) => c === `${Z}x1`), "no member's cart was touched");
+
+// signing in: the guest cart comes along, with a team edit the page hasn't seen yet
+await go("/signin?next=/shop");
+await hydrated(p.locator("form input").first());
+await p.route("**/api/val/cart**", (r) => (r.request().url().includes("guest=") && r.request().method() === "GET" ? r.abort() : r.continue()));
+await post(`/admin/guests/${g.code}/cart`, { op: "add", id: X, qty: 2 });
+await signIn(members[1]);
+ok(await until(async () => (await cart(`member=${members[1].id}`)) === `${X}x2,${Y}x1`), "signing in brings the guest cart, team edits included");
+ok(await until(async () => !(await guest())), "the guest is forgotten");
+await p.unroute("**/api/val/cart**");
+ok(await until(async () => (await p.locator("#cart-button").count()) && count(3)), "the page shows it");
+await post(`/admin/guests/${g.code}/cart`, { op: "remove", id: Y });
+ok(await until(() => count(2)), "the team, still on the call, keeps editing the right cart");
+
+}
+await Promise.all([shopping(), expired()].map((r) => r.catch((e) => ok(false, e.message.split("\n")[0]))));
+await b.close();
