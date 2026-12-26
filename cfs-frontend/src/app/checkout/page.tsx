@@ -170,6 +170,7 @@ export default function Checkout() {
   const [payError, setPayError] = useState<string | null>(null);
   const [paid, setPaid] = useState(false);
   const placed = useRef<{ id: string; tracking: string; sid?: string } | null>(null); // a retry pays the same order
+  const orderId = useRef<string | null>(null);
   const [checking, setChecking] = useState(false); // Arizona purchase-limit check before placing
   const [limitError, setLimitError] = useState<string | null>(null);
   const [address, setAddress] = useState(ADDRESSES[0].id); // last used
@@ -645,24 +646,10 @@ export default function Checkout() {
                   }
                   void (async () => {
                   if (!placed.current) {
-                  if (subWeeks) subs.add(lines.map((l) => ({ id: l.id, qty: l.qty })), subWeeks, isoIn(subWeeks * 7));
                   const where = chosen.label;
-                  // Each order gets its own id and a saved snapshot; the delivery trip report is built from it.
-                  const id = newOrderId();
-                  saveOrder({
-                    id,
-                    placedAt: new Date().toISOString(),
-                    day,
-                    slot,
-                    addressId: chosen.id,
-                    ...(chosen.id === "other" ? { address: { label: chosen.label, line: chosen.line } } : {}),
-                    lines: lines.map((l) => ({ id: l.id, qty: l.qty })),
-                    charged: Math.round(due * 100) / 100,
-                    tax,
-                    tip: tipAmt,
-                    total: Math.round(total * 100) / 100,
-                  });
-                  // and with Val, so the team can deliver it and tracking follows its status
+                  // Each order gets its own id; trying again after a failure sends the same one.
+                  const id = (orderId.current ??= newOrderId());
+                  // Val keeps the order, so the team can deliver it and tracking follows its status
                   const tracking = `/orders/${id}?tip=${tipAmt.toFixed(2)}&window=${encodeURIComponent(`${day} ${slot}`)}&to=${encodeURIComponent(where)}`;
                   const saved = await fetch("/api/orders", {
                     method: "POST",
@@ -680,7 +667,32 @@ export default function Checkout() {
                     }),
                     keepalive: true,
                   }).catch(() => null);
-                  if (!saved || !saved.ok) { router.push(tracking); return; }
+                  if (!saved || !saved.ok) {
+                    // 409: Val isn't taking this order right now (outside delivery hours, or the day is full), and says why
+                    const refused = saved?.status === 409 ? ((await saved.json().catch(() => ({}))) as { message?: string }).message : null;
+                    setPlacing(false);
+                    setPayError(
+                      refused
+                        ? `${refused} Your order wasn’t placed, and nothing was charged. Your cart is still here.`
+                        : "Your order wasn’t placed, and nothing was charged. Your cart is still here. Please try again.",
+                    );
+                    return;
+                  }
+                  // It's placed: keep a snapshot here (the delivery trip report is built from it) and start any subscription.
+                  saveOrder({
+                    id,
+                    placedAt: new Date().toISOString(),
+                    day,
+                    slot,
+                    addressId: chosen.id,
+                    ...(chosen.id === "other" ? { address: { label: chosen.label, line: chosen.line } } : {}),
+                    lines: lines.map((l) => ({ id: l.id, qty: l.qty })),
+                    charged: Math.round(due * 100) / 100,
+                    tax,
+                    tip: tipAmt,
+                    total: Math.round(total * 100) / 100,
+                  });
+                  if (subWeeks) subs.add(lines.map((l) => ({ id: l.id, qty: l.qty })), subWeeks, isoIn(subWeeks * 7));
                   placed.current = { id, tracking };
                   }
                   // then pay by bank through eZePay's API, on this page

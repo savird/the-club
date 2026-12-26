@@ -65,8 +65,18 @@ const cases = {
     ok((await summary(p).innerText()) !== before, "checkout: summary updates");
     ok(await until(async () => (await serverCart("idris")) === [Y, Z].sort().join()), "checkout: Val's copy updates");
     await p.locator('[data-val="ach-agree"] input').check();
+    await p.route("**/api/orders", (q) => q.fulfill({ status: 502, body: "{}" }));
     await p.locator('[data-val="place-order"]').click();
-    await p.waitForURL("**/orders/**", { timeout: 25000 });
+    ok(await until(() => p.getByText("Your order wasn’t placed").isVisible()), "checkout: an order that couldn't be saved says so");
+    ok(p.url().includes("/checkout") && (await removeBtn(p, Y).count()) === 1, "checkout: and the bag is kept");
+    await p.unroute("**/api/orders");
+    await p.route("**/api/orders", (q) => q.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ message: "We're closed until 9 AM.", closed: true }) }));
+    await p.locator('[data-val="place-order"]').click();
+    ok(await until(() => p.getByText("We're closed until 9 AM. Your order wasn’t placed").isVisible()), "checkout: a refused order shows why");
+    ok(p.url().includes("/checkout") && (await removeBtn(p, Y).count()) === 1 && !(await p.evaluate(() => JSON.stringify(localStorage))).includes("placedAt"), "checkout: the bag is kept and no order is recorded");
+    await p.unroute("**/api/orders");
+    await p.locator('[data-val="place-order"]').click(); // try again
+    await p.waitForURL("**/orders/**", { timeout: 45000 });
     const id = new URL(p.url()).pathname.split("/").pop();
     const o = await fetch(`${A}/orders/${id}`).then((r) => r.json());
     ok(o.lines.map((l) => l.id).sort().join() === [Y, Z].sort().join(), "checkout: the order holds only what was left");
