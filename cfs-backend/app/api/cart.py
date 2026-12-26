@@ -21,13 +21,19 @@ GONE = JSONResponse({"message": "That guest cart is gone."}, status_code=404)  #
 SIGN_IN = JSONResponse({"message": "Sign in to your Val account."}, status_code=401)
 
 
+def _still(me: dict | None, member: str) -> bool:
+    """The page says whose cart it's showing. If someone else has signed in since (in another tab), it must
+    look again first, not write one person's cart into the other's."""
+    return bool(me) and (not member or member == me["id"])
+
+
 def _guest(gid: str) -> dict | None:
     g = guests.get(gid)
     return g if g and not g["member"] else None
 
 
 @router.get("/cart")
-def cart_get(request: Request, since: int = 0, guest: str = "", me: dict | None = Depends(member_auth.maybe)):
+def cart_get(request: Request, since: int = 0, guest: str = "", member: str = "", me: dict | None = Depends(member_auth.maybe)):
     """The signed-in member's shared cart, or a guest's. The site polls this so changes made by text or by the team
     appear right away."""
     origin = request.headers.get("x-club-origin")
@@ -36,11 +42,11 @@ def cart_get(request: Request, since: int = 0, guest: str = "", me: dict | None 
     if guest:
         g = _guest(guest)
         return cart_store.since(g["id"], since) if g else GONE
-    return cart_store.since(me["id"], since) if me else SIGN_IN
+    return cart_store.since(me["id"], since) if _still(me, member) else SIGN_IN
 
 
 @router.put("/cart")
-def cart_put(req: CartPut, guest: str = "", me: dict | None = Depends(member_auth.maybe)):
+def cart_put(req: CartPut, guest: str = "", member: str = "", me: dict | None = Depends(member_auth.maybe)):
     """The site's own changes (adds, removals, quantity, Val in the web chat). 409 with the current cart when
     someone else changed it since `base`; the site combines the two and sends again."""
     if guest:
@@ -49,7 +55,7 @@ def cart_put(req: CartPut, guest: str = "", me: dict | None = Depends(member_aut
             return GONE
         guests.touch(g)
         cart = g["id"]
-    elif me:
+    elif me and _still(me, member):
         cart = me["id"]
     else:
         return SIGN_IN

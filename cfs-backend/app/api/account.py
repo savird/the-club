@@ -151,11 +151,11 @@ def add_address(req: Address, a: dict = Depends(member_auth.signed_in)):
 
 @router.get("/orders")
 def my_orders(a: dict = Depends(member_auth.signed_in)):
-    """Their past orders, and what the member prices have saved them on the ones that weren't canceled."""
+    """Their past orders, and what member prices and discounts (not promo codes) have saved them on the ones that weren't canceled."""
     mine, saved = orders.of(a["id"]), 0.0
     for o in mine:
         if o["status"] != "canceled" and (m := o.get("amounts")):
-            saved += m["retail"] - (m["items"] - m["promo_off"])
+            saved += m["retail"] - m["items"]
     return {"saved": round(saved, 2), "orders": [
         {"id": o["id"], "placed_at": o["placed_at"], "status": o["status"], "total": o["total"], "lines": o["lines"],
          "items": [f"{shop.BY_ID[l['id']]['name']}{f' × {l["qty"]}' if l['qty'] > 1 else ''}" for l in o["lines"] if l["id"] in shop.BY_ID]}

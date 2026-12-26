@@ -32,7 +32,7 @@ def overview(me: dict = Depends(admin_auth.require("orders.view"))):
         "me": admin_auth.profile(me),  # the dashboard shows only what this role can use
         "members": members,
         "calls": call_log.all_calls(),
-        "orders": placed,
+        "orders": [{k: v for k, v in o.items() if k != "key"} for o in placed],
         "drivers": drivers(),
         "shared": kv.SHARED,  # False: carts and orders live in this process only (no Upstash)
         "onfleet": onfleet.ENABLED,
@@ -98,7 +98,7 @@ def find_members(q: str) -> list[dict]:
 def _trip_row(o: dict) -> dict:
     """One delivery as the trip-report search lists it. A delivery still on the road has no filed
     report yet; its report page shows the record as it fills in."""
-    rec = o.get("trip_report")
+    rec = trip_report.current(o)
     report = None
     if rec:
         checks = rec.get("checks") or []
@@ -111,7 +111,7 @@ def _trip_row(o: dict) -> dict:
             "charged": rec.get("charged"),
             "checks_passed": sum(1 for c in checks if c.get("status") == "pass"),
             "checks_total": sum(1 for c in checks if c.get("status") in ("pass", "fail")),  # the rest weren't recorded
-            "intact": trip_report.verify(rec),  # False: the record changed after it was filed
+            "intact": trip_report.verify(o["trip_report"]),  # False: the record changed after it was filed
         }
     return {
         "order": o["id"],

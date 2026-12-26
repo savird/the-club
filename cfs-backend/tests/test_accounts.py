@@ -93,7 +93,7 @@ class Private(Base):
 
     def test_the_texted_link_leaves_out_the_trip_report(self):
         oid = self.buy(self.scott).json()["id"]
-        orders.set_trip(oid, {"number": "TP-1", "filed_at": 1.0, "consumer": {"dob": "1980-05-05"}})
+        orders.set_trip(oid, {"version": 2, "number": "TP-1", "filed_at": 1.0, "consumer": {"dob": "1980-05-05"}})
         shared = api.get(f"/orders/{oid}?k={orders.get(oid)['key']}")
         self.assertNotIn("1980-05-05", shared.text)
         self.assertEqual(shared.json()["trip_filed"]["number"], "TP-1")

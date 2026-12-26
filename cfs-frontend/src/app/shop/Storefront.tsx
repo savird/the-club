@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, MessageCircle, Repeat } from "lucide-react";
+import { Repeat } from "lucide-react";
 import {
-  BOX, CATEGORIES, MEMBER_SAVE_PCT, MEMBER_SAVED, PAST_ORDERS, PERSONA, PRODUCTS, USUAL, WEEKLY_PICKS,
-  byId, money, plateCutout, type Product,
+  BOX, CATEGORIES, MEMBER_SAVE_PCT, PERSONA, PRODUCTS,
+  byId, findProduct, money, plateCutout, type Product,
 } from "@/lib/data";
+import { fetchHistory, type History } from "@/lib/account";
+import { itemTotals } from "@/lib/pricing";
 import { BoxMeter } from "@/components/cart";
 import { useSession, useMember } from "@/lib/session";
 import { ValAvatar } from "@/components/brand";
@@ -54,42 +56,29 @@ function Thumb({ id }: { id: string }) {
   );
 }
 
-/** Members: the usual in one tap, this week's picks from Val, and what the membership has saved them. */
+/** Members who have ordered before: their last order again in one tap, and what member prices have saved them. */
 function ForYou() {
   const me = useMember();
   const { add, setCartOpen } = useShop();
-  const [texting, setTexting] = useState(false);
-  const [sent, setSent] = useState<"idle" | "busy" | "sent" | string>("idle");
-
+  const [history, setHistory] = useState<History | null>(null);
   useEffect(() => {
-    fetch("/api/val/sms/info", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => setTexting(!!d.texting))
-      .catch(() => {});
-  }, []);
+    let stop = false;
+    fetchHistory().then((h) => !stop && setHistory(h));
+    return () => {
+      stop = true;
+    };
+  }, [me.id]);
 
-  const addAll = (ls: { id: string; qty: number }[]) => {
-    ls.forEach((l) => add(l.id, l.qty, false));
-    setCartOpen(true);
-  };
-
-  const textPicks = async () => {
-    setSent("busy");
-    try {
-      const r = await fetch("/api/val/sms/weekly", { method: "POST" });
-      const d = await r.json();
-      setSent(r.ok ? "sent" : d.message || "Couldn't text right now.");
-    } catch {
-      setSent("Couldn't text right now.");
-    }
-  };
+  const last = history?.orders.find((o) => o.status !== "canceled");
+  const usual = last?.lines.filter((l) => findProduct(l.id)?.in_stock) ?? [];
+  if (!history || !last || !usual.length) return null;
 
   return (
-    <section aria-label={`For ${me.first}`} className="grid gap-12 lg:grid-cols-[1fr_1.35fr_0.85fr] lg:gap-14">
+    <section aria-label={`For ${me.first}`} className="grid gap-12 lg:grid-cols-[1.6fr_1fr] lg:gap-14">
       <div className={panel} data-usual>
         <h2 className={panelTitle}>Your usual</h2>
         <ul className="mt-4 space-y-3">
-          {USUAL.lines.map((l) => (
+          {usual.map((l) => (
             <li key={l.id} className="flex items-center gap-3">
               <Thumb id={l.id} />
               <span className="min-w-0">
@@ -101,10 +90,17 @@ function ForYou() {
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-[13px] text-[var(--color-muted)]">Last ordered {USUAL.date}</p>
-        <div className="mt-auto pt-4">
-          <button className="btn btn-primary w-full" onClick={() => addAll(USUAL.lines)} data-reorder>
-            <Repeat size={13} strokeWidth={1.5} aria-hidden /> Reorder · {money(USUAL.total)}
+        <p className="mt-4 text-[13px] text-[var(--color-muted)]">Last ordered {new Date(last.placed_at * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "America/Phoenix" })}</p>
+        <div className="mt-auto max-w-[420px] pt-4">
+          <button
+            className="btn btn-primary w-full"
+            onClick={() => {
+              usual.forEach((l) => add(l.id, l.qty, false));
+              setCartOpen(true);
+            }}
+            data-reorder
+          >
+            <Repeat size={13} strokeWidth={1.5} aria-hidden /> Reorder · {money(itemTotals(usual).items)}
           </button>
           <p className="mt-2.5 text-center text-[12px] text-[var(--color-muted)]">
             Or text {PERSONA.name} &ldquo;the usual, tonight&rdquo;
@@ -112,49 +108,10 @@ function ForYou() {
         </div>
       </div>
 
-      <div className={panel} data-weekly>
-        <div className="flex items-center gap-3">
-          <ValAvatar size={34} />
-          <div>
-            <h2 className={panelTitle}>This week from {PERSONA.name}</h2>
-            <p className="text-[13px] text-[var(--color-muted)]">Chosen for you, from what you like</p>
-          </div>
-        </div>
-        <ul className="mt-4 space-y-3.5">
-          {WEEKLY_PICKS.map((w) => {
-            const p = byId(w.id);
-            return (
-              <li key={w.id} className="flex gap-3">
-                <Thumb id={w.id} />
-                <span className="min-w-0 flex-1">
-                  <Link href={`/shop/${p.id}`} className="block text-[14px] font-medium underline-offset-4 hover:underline">
-                    {p.name} <span className="tnum font-normal text-[var(--color-muted)]">· {money(p.member_price)}</span>
-                  </Link>
-                  <span className="mt-0.5 block text-[13px] leading-snug text-[var(--color-ivory)]/80">{w.reason}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-4">
-          <button className="btn btn-sm btn-outline" onClick={() => addAll(WEEKLY_PICKS.map((w) => ({ id: w.id, qty: 1 })))}>
-            Add both
-          </button>
-          {texting && (
-            <button className="btn btn-sm btn-outline" onClick={textPicks} disabled={sent === "busy" || sent === "sent"} data-text-picks>
-              {sent === "sent" ? <><Check size={14} className="text-[var(--color-brass)]" aria-hidden /> Sent to your phone</> : <><MessageCircle size={14} aria-hidden /> Text me these</>}
-            </button>
-          )}
-          {sent !== "idle" && sent !== "busy" && sent !== "sent" && <p className="w-full text-[12px] text-[var(--color-clay)]">{sent}</p>}
-        </div>
-      </div>
-
       <div className="flex flex-col bg-[var(--color-ivory)] text-[var(--color-canvas)] p-7" data-saved>
         <h2 className="display text-[26px] leading-tight">Your membership</h2>
-        <p className="display mt-6 text-[56px] leading-none">{money(MEMBER_SAVED)}</p>
-        <p className="mt-3 text-[14px] leading-snug opacity-75">
-          saved since {me.since.split(" ")[0]}, across {PAST_ORDERS.length} orders. Delivery was free every time.
-        </p>
+        <p className="display mt-6 text-[56px] leading-none">{money(history.saved)}</p>
+        <p className="mt-3 text-[14px] leading-snug opacity-75">saved with member prices and discounts since {me.since}.</p>
         <Link href="/account" className="btn-text smallcaps mt-auto self-start pt-6">
           See your orders
         </Link>
@@ -181,9 +138,7 @@ function BoxBand() {
   );
 }
 
-/** The box Val put together for the signed-in member this week: the four items in the hero photo. */
-const NORA_BOX = ["pre-002", "vap-004", "top-002", "edb-005"];
-/** What guests see in the hero: a still life of the house range, chosen by hand (not the best-seller list).
+/** The hero: a still life of the house range, chosen by hand (not the best-seller list).
  *  x is the centre across the picture, h the height as a share of it; later items stand in front. */
 const GUEST_STILL = [
   // h can pass 100: each cut-out has clear space around the product, and the edges are clipped
@@ -192,9 +147,8 @@ const GUEST_STILL = [
   { id: "cnc-001", x: 73, h: 84, y: -8 },
 ];
 
-/** PLACEHOLDER: the approved headline goes here. The delivery-by-eight promise was removed on purpose,
- *  and "sun-grown" waits for Copper State Farms to confirm it. */
-const GUEST_HEADLINE = "Lorem ipsum dolor sit amet, consectetur.";
+/** DRAFT: the owner is choosing between three. The delivery-by-eight promise was removed on purpose. */
+const GUEST_HEADLINE = "Tell us what you want. We bring it to your door.";
 
 /** The house range, one category at a time, so the rail never repeats the Flower rail below it. */
 function houseMix() {
@@ -206,47 +160,7 @@ function houseMix() {
   return out;
 }
 
-/** Signed-in members: the photo of the box Val curated, with one tap to put all of it in the cart. */
-function ValBoxPlate() {
-  const { add, setCartOpen, setChatOpen } = useShop();
-  const items = NORA_BOX.map(byId);
-  const total = items.reduce((s, p) => s + p.member_price, 0);
-  const addBox = () => {
-    items.forEach((p) => add(p.id, 1, false));
-    setCartOpen(true);
-  };
-  return (
-    <figure className="relative min-h-[440px] overflow-hidden sm:min-h-[600px]">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/img/hero/val-box.webp"
-        alt={`A basket ${PERSONA.name} curated for you: ${items.map((p) => p.name).join(", ")}`}
-        className="absolute inset-0 size-full animate-[fade-in_1400ms_var(--ease-out)_both] object-cover object-[52%_50%] lg:[mask-image:linear-gradient(to_right,transparent,#000_22%)]"
-      />
-      <figcaption className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 bg-gradient-to-t from-[#bea586] via-[#bea586]/85 to-transparent p-6 pt-16 text-[#111111] sm:p-8 sm:pt-24 lg:pr-[max(2rem,calc(50vw-800px+3rem))]">
-        <span className="min-w-0">
-          <span className="flex items-center gap-2 text-[12px] text-[#111111]/75">
-            <ValAvatar size={22} /> Curated by {PERSONA.name} for you
-          </span>
-          <span className="display mt-2 block text-[26px] leading-tight sm:text-[30px]">Your box this week</span>
-          <span className="mt-1 block text-[13px] text-[#111111]/75">
-            {items.length} pieces · <span className="tnum">{money(total)}</span>, {BOX.pct}% off as a box
-          </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-6">
-          <button onClick={() => setChatOpen(true)} className="btn-text smallcaps text-[#111111]">
-            Change it
-          </button>
-          <button onClick={addBox} className="btn btn-primary">
-            Add the box
-          </button>
-        </span>
-      </figcaption>
-    </figure>
-  );
-}
-
-/** Guests: three house pieces standing together on the tan, each one a way into its page. The way into
+/** Three house pieces standing together on the tan, each one a way into its page. The way into
  *  the house sits above them: at the bottom, "Speak to someone" and "Ask Val" covered it on load. */
 function GuestStill() {
   return (
@@ -297,7 +211,7 @@ export function Storefront() {
   return (
     <div className="pb-32">
       <RevealOnScroll />
-      {/* The hero takes the tan backdrop of Val's box photo, for members and guests alike. The picture
+      {/* The picture
           runs to the right edge of the screen; the words stay on the page's 1600px column. */}
       <section className="val-hero">
         <div className="grid items-stretch lg:grid-cols-[1.1fr_1fr]">
@@ -306,7 +220,7 @@ export function Storefront() {
             <p className="flex animate-[fade-in_900ms_var(--ease-out)_both] items-center gap-2.5 text-[12px] text-[var(--color-muted)]">
               <ClubSeal /> {member ? `Member prices are on · you save ${MEMBER_SAVE_PCT}%` : `Open to browse · members save ${MEMBER_SAVE_PCT}%`}
             </p>
-            <h1 className="display mt-7 max-w-[13ch] text-[46px] leading-[1] tracking-[-0.015em] sm:text-[68px] xl:text-[84px]">
+            <h1 className="display mt-7 max-w-[15ch] text-[42px] leading-[1.02] tracking-[-0.015em] sm:text-[60px] xl:text-[72px]">
               <span className="rise"><span>{member ? `Welcome back, ${me.first}.` : GUEST_HEADLINE}</span></span>
             </h1>
             <p className="mt-7 max-w-[44ch] animate-[fade-up_1000ms_var(--ease-out)_400ms_both] text-[15px] leading-relaxed text-[var(--color-muted)] sm:text-[16px]">
@@ -330,11 +244,7 @@ export function Storefront() {
             )}
           </div>
 
-          {member ? (
-            <ValBoxPlate />
-          ) : (
-            <GuestStill />
-          )}
+          <GuestStill />
         </div>
       </section>
 

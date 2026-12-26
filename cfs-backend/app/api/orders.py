@@ -9,7 +9,7 @@ from app.agent import shop
 from app.agent.turn import CartLine
 from app.api import driver
 from app.channels import ordering, sms_bridge
-from app.core import admin_auth, member_auth
+from app.core import admin_auth, member_auth, trip_report
 from app.store import admins, orders
 
 router = APIRouter()
@@ -85,7 +85,7 @@ def orders_get(oid: str, k: str = "", me: dict | None = Depends(member_auth.mayb
     out["payment"] = ({k: pay.get(k) for k in ("status", "id", "channel", "account", "method", "processor", "amount", "return_code", "session", "authorized_at")}
                       if pay else None)
     # The filed record holds their date of birth, so the texted link alone doesn't show it: they sign in.
-    rec = o.get("trip_report")
+    rec = trip_report.current(o)
     out["trip_report"] = rec if rec and _seen(oid, me, "", x_admin_session) else None
     out["trip_filed"] = {"number": rec["number"], "filed_at": rec["filed_at"]} if rec else None
     return out

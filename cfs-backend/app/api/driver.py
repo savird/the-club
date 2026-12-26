@@ -10,7 +10,7 @@ import math
 import time
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -18,7 +18,7 @@ from app.agent import shop
 from app.api.admin import drivers
 from app.channels import delivery, onfleet
 from app.core import config, trip_report
-from app.store import orders
+from app.store import kv, orders
 
 router = APIRouter(prefix="/driver")
 
@@ -28,6 +28,18 @@ PREMISES_AT = [-112.024, 33.4373]  # [lng, lat] of Val (the Onfleet hub)
 # Demo pay: guaranteed base plus distance, plus the member's whole tip.
 BASE_PAY = 5.50
 PER_MILE = 0.65
+
+
+TRIES, TRIES_S = 10, 60 * 15  # guesses at the driver app's sign-in, from one place
+
+
+@router.post("/login/try")
+def login_try(request: Request):
+    """The shop asks before it checks a driver app sign-in, so the password can't be guessed over and over."""
+    who = request.headers.get("x-club-visitor") or "unknown"
+    if kv.incr(f"club:driver-login:{who}:{int(time.time() // TRIES_S)}", TRIES_S) > TRIES:
+        return JSONResponse({"message": "Too many tries."}, status_code=429)
+    return {"ok": True}
 
 
 def _miles(a: list[float], b: list[float]) -> float:

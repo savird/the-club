@@ -132,7 +132,8 @@ function Live({ ok }: { ok: boolean }) {
 /** Sign in with an approved number and the code Val texts to it. */
 function Login({ onIn }: { onIn: () => void }) {
   const [phone, setPhone] = useState("");
-  const [sent, setSent] = useState(false);
+  const [request, setRequest] = useState(""); // the code request, sent back with the code
+  const sent = !!request;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
@@ -145,7 +146,7 @@ function Login({ onIn }: { onIn: () => void }) {
     const d = await r?.json().catch(() => null);
     setBusy(false);
     if (!r?.ok) setError(typeof d?.message === "string" ? d.message : "Couldn’t sign in. Check the number and try again.");
-    return !!r?.ok;
+    return r?.ok ? (d as { request?: string }) : null;
   };
 
   return (
@@ -164,11 +165,12 @@ function Login({ onIn }: { onIn: () => void }) {
           onSubmit={async (e) => {
             e.preventDefault();
             if (!sent) {
-              if (await post("code", { phone })) setSent(true);
+              const r = await post("code", { phone });
+              if (r?.request) setRequest(r.request);
               return;
             }
             const code = String(new FormData(e.currentTarget).get("code") ?? "");
-            if (await post("verify", { phone, code })) onIn();
+            if (await post("verify", { phone, request, code })) onIn();
           }}
         >
           <div className="lg:hidden">
@@ -197,8 +199,8 @@ function Login({ onIn }: { onIn: () => void }) {
             </button>
             {sent && (
               <div className="flex justify-between">
-                <button type="button" className="btn-text text-[13px]" onClick={() => { setSent(false); setError(""); setNote(""); }}>Use another number</button>
-                <button type="button" className="btn-text text-[13px]" disabled={busy} onClick={async () => { if (await post("code", { phone })) setNote("If 30 seconds have passed since the last code, a new one is on its way."); }}>Send a new code</button>
+                <button type="button" className="btn-text text-[13px]" onClick={() => { setRequest(""); setError(""); setNote(""); }}>Use another number</button>
+                <button type="button" className="btn-text text-[13px]" disabled={busy} onClick={async () => { const r = await post("code", { phone }); if (r?.request) { setRequest(r.request); setNote("If 30 seconds have passed since the last code, a new one is on its way."); } }}>Send a new code</button>
               </div>
             )}
           </div>

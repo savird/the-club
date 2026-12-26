@@ -80,7 +80,7 @@ function combine(base: Line[], mine: Line[], theirs: Line[]): Line[] {
 }
 
 export function ShopProvider({ children }: { children: ReactNode }) {
-  const { member, ready, memberId } = useSession();
+  const { member, ready, memberId, recheck } = useSession();
   const guest = useGuest();
   const who = member && memberId ? `member=${encodeURIComponent(memberId)}` : !member && guest ? guestWho(guest.id) : "";
   const [lines, setLines] = useState<Line[]>(START);
@@ -179,6 +179,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         clearGuest();
         return;
       }
+      if (r.status === 401 && member) return recheck();
       if (!r.ok) return;
       const d: { v: number; lines: Line[]; events: CartEvent[] } = await r.json();
       if (stop) return;
@@ -226,7 +227,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         from = { who: guestWho(guestId), v: d.v, lines: d.lines };
       }
       if (stop) return;
-      const r = await fetch("/api/val/guests/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ guest: guestId, member: memberId }) });
+      const r = await fetch("/api/val/guests/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ guest: guestId }) });
       if (stop) return;
       if (r.ok) {
         const d: { v: number; lines: Line[] } = await r.json();
@@ -275,7 +276,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", onVisible);
       window.clearTimeout(timer);
     };
-  }, [member, memberId, ready, loaded, who]);
+  }, [member, memberId, ready, loaded, who, recheck]);
 
   // send the site's own changes shortly after they're made (a cart that just came from the agent isn't a change)
   useEffect(() => {

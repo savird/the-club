@@ -253,7 +253,7 @@ export function ProductDetail({ id }: { id: string }) {
   const router = useRouter();
   const { add, lines, setChatOpen } = useShop();
   const [qty, setQty] = useState(1);
-  const { member, signedIn } = useSession();
+  const { member } = useSession();
   const inCart = lines.find((l) => l.id === p.id)?.qty ?? 0;
   const dist = distribution(p.rating);
   const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -331,7 +331,7 @@ export function ProductDetail({ id }: { id: string }) {
             <div className="flex gap-3 text-[var(--color-muted)]">
               <MapPin size={16} strokeWidth={1.25} className="mt-0.5 shrink-0" aria-hidden />
               <dt className="sr-only">Address</dt>
-              <dd>{signedIn ? `Deliver to ${me.first}, Phoenix 85018` : "Delivering across Phoenix"}</dd>
+              <dd>{me.addresses[0] ? `Deliver to ${me.first}, ${me.addresses[0].label}` : "Delivering across Phoenix"}</dd>
             </div>
             <div className="flex gap-3 text-[var(--color-muted)]">
               <IdCard size={16} strokeWidth={1.25} className="mt-0.5 shrink-0" aria-hidden />

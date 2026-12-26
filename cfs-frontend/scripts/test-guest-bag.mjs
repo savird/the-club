@@ -2,16 +2,17 @@
 // Same throwaway setup as test-bag-remove.mjs.
 import { chromium } from "playwright";
 import { adminHeader } from "./admin-sign-in.mjs";
+import { customer, lastCode } from "./customer-sign-in.mjs";
 const U = process.env.SITE ?? "http://localhost:3203";
 const A = process.env.AGENT ?? "http://127.0.0.1:8203";
 const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok   " : "FAIL ", m); };
 const until = async (fn, ms = 12000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
 const sms = await fetch(`${A}/sms/status`).then((r) => r.json()).catch(() => ({}));
 if (sms.active && !sms.dry_run) { console.log("This backend can send real texts. Use a throwaway one."); process.exit(1); }
-const members = (await fetch(`${A}/data`).then((r) => r.json())).members.members;
+const members = await Promise.all(["Ana", "Ben", "Cam"].map((first) => customer(A, { first })));
 const admin = await adminHeader(A);
-const post = (u, b, method = "POST") => fetch(`${A}${u}`, { method, headers: { "Content-Type": "application/json", ...(u.startsWith("/admin") ? admin : {}) }, body: JSON.stringify(b) });
-const cart = async (q) => { const r = await fetch(`${A}/cart?${q}`); return r.ok ? (await r.json()).lines.map((l) => `${l.id}x${l.qty}`).sort().join() : r.status; };
+const post = (u, b, method = "POST", as) => fetch(`${A}${u}`, { method, headers: { "Content-Type": "application/json", ...as?.headers, ...(u.startsWith("/admin") ? admin : {}) }, body: JSON.stringify(b) });
+const cart = async (q) => { const r = await (typeof q === "string" ? fetch(`${A}/cart?${q}`) : fetch(`${A}/cart`, { headers: q.headers })); return r.ok ? (await r.json()).lines.map((l) => `${l.id}x${l.qty}`).sort().join() : r.status; };
 const [X, Y, Z] = ["edb-003", "flw-001", "vap-001"];
 const line = (...ids) => ids.map((id) => ({ id, qty: 1 }));
 
@@ -43,12 +44,14 @@ const addX = () => addTo(p);
 const count = async (n) => (await p.locator("#cart-button").getAttribute("aria-label")).includes(`, ${n} item`);
 const go = (path) => p.goto(`${U}${path}`, { waitUntil: "domcontentloaded" });
 const signIn = async (m) => {
-  await p.locator('input[type="password"]').fill(m.password);
-  await p.locator("form input").first().fill(m.email);
-  await p.locator('form button[type="submit"], form button:not([type])').last().click();
+  await p.fill("#phone", m.phone);
+  await p.getByRole("button", { name: "Text me a code" }).click();
+  await p.locator("#code").waitFor();
+  await p.fill("#code", await lastCode(A, m.phone));
+  await p.getByRole("button", { name: "Confirm" }).click();
 };
-for (const m of members) await post(`/cart?member=${m.id}`, { lines: line(Z) }, "PUT"); // nobody's cart may change by accident
-await go(`/shop/${X}?nogate&as=guest`);
+for (const m of members) await post("/cart", { lines: line(Z) }, "PUT", m); // nobody's cart may change by accident
+await go(`/shop/${X}?nogate`);
 await p.waitForTimeout(1500);
 ok(!(await guest()), "no server cart until something is in the bag");
 await addX();
@@ -61,15 +64,15 @@ await p.getByRole("button", { name: /^Remove / }).first().click();
 ok(await until(async () => (await cart(`guest=${g.id}`)) === `${Y}x1`), "the guest's removal reaches the server");
 await p.reload({ waitUntil: "domcontentloaded" });
 ok(await until(() => count(1)), "still gone after a reload");
-ok((await Promise.all(members.map((m) => cart(`member=${m.id}`)))).every((c) => c === `${Z}x1`), "no member's cart was touched");
+ok((await Promise.all(members.map((m) => cart(m)))).every((c) => c === `${Z}x1`), "no member's cart was touched");
 
 // signing in: the guest cart comes along, with a team edit the page hasn't seen yet
 await go("/signin?next=/shop");
-await hydrated(p.locator("form input").first());
+await hydrated(p.locator("#phone"));
 await p.route("**/api/val/cart**", (r) => (r.request().url().includes("guest=") && r.request().method() === "GET" ? r.abort() : r.continue()));
 await post(`/admin/guests/${g.code}/cart`, { op: "add", id: X, qty: 2 });
 await signIn(members[1]);
-ok(await until(async () => (await cart(`member=${members[1].id}`)) === `${X}x2,${Y}x1`), "signing in brings the guest cart, team edits included");
+ok(await until(async () => (await cart(members[1])) === `${X}x2,${Y}x1`), "signing in brings the guest cart, team edits included");
 ok(await until(async () => !(await guest())), "the guest is forgotten");
 await p.unroute("**/api/val/cart**");
 ok(await until(async () => (await p.locator("#cart-button").count()) && count(3)), "the page shows it");
@@ -78,4 +81,5 @@ ok(await until(() => count(2)), "the team, still on the call, keeps editing the 
 
 }
 await Promise.all([shopping(), expired()].map((r) => r.catch((e) => ok(false, e.message.split("\n")[0]))));
-await b.close();
+await Promise.race([b.close(), new Promise((r) => setTimeout(r, 5000))]); // Chrome can hang while closing
+process.exit();

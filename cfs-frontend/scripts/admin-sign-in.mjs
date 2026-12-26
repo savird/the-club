@@ -17,10 +17,10 @@ export async function signIn(page, agent, phone) {
 /** The same sign-in for scripts that call the backend directly: the header to send with /admin requests. */
 export async function adminHeader(agent, phone = process.env.OWNER ?? "6025550105") {
   const post = (path, body) => fetch(agent + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
-  await post("/admin/auth/code", { phone });
+  const { request } = await post("/admin/auth/code", { phone });
   const { outbox } = await fetch(`${agent}/sms/status`).then((r) => r.json());
   const code = outbox?.findLast((m) => m.to === `+1${phone}` && /sign-in code/.test(m.text))?.text.slice(0, 6);
-  const { token } = await post("/admin/auth/verify", { phone, code: code ?? "none" });
+  const { token } = await post("/admin/auth/verify", { phone, request, code: code ?? "none" });
   if (!token) throw new Error(`Couldn't sign ${phone} in. Start the backend with NORA_SMS_DRY_RUN=1 and VAL_OWNER_PHONES=+1${phone}; a number gets one code every 30 seconds.`);
   return { "x-admin-session": token };
 }

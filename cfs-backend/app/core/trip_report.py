@@ -177,6 +177,18 @@ def build(o: dict[str, Any]) -> dict[str, Any]:
     return rec
 
 
+def current(o: dict[str, Any]) -> dict[str, Any] | None:
+    """The order's filed report as it should be shown. One filed by an older version had made-up details, so
+    it's worked out again from what the order really recorded, under the number and time it was filed with.
+    The record on file isn't changed."""
+    rec = o.get("trip_report")
+    if not rec or rec.get("version") == VERSION:
+        return rec
+    fresh = {**build(o), "number": rec["number"], "filed_at": rec["filed_at"], "retain_until": rec.get("retain_until") or build(o)["retain_until"]}
+    fresh["digest"] = _digest({k: v for k, v in fresh.items() if k != "digest"})
+    return fresh
+
+
 def _clock(at: float | None) -> str:
     return f"{datetime.fromtimestamp(at, AZ):%-I:%M %p}" if at else "at a time that wasn't recorded"
 

@@ -117,8 +117,6 @@ export function ValChat() {
   const session = useSession();
   const memberRef = useRef(session.member);
   memberRef.current = session.member;
-  const memberIdRef = useRef(session.memberId);
-  memberIdRef.current = session.memberId;
   /** A guest's cart id, so a call they ask Val for is tied to their cart. */
   const guestId = async () => (memberRef.current ? undefined : (await ensureGuest())?.id);
   const end = useRef<HTMLLIElement>(null);
@@ -194,8 +192,6 @@ export function ValChat() {
           name,
           arguments: args,
           cart: linesRef.current.map(({ id, qty }) => ({ id, qty })),
-          account: memberRef.current ? "member" : "guest",
-          member_id: memberIdRef.current,
           guest: await guestId(),
         }),
       });
@@ -507,8 +503,6 @@ export function ValChat() {
           history: history.current,
           ...input,
           cart: linesRef.current.map(({ id, qty }) => ({ id, qty })),
-          account: memberRef.current ? "member" : "guest",
-          member_id: memberIdRef.current,
           guest: "message" in input ? await guestId() : undefined,
         }),
         signal: abort.current.signal,
@@ -599,7 +593,7 @@ export function ValChat() {
       setVoiceMode(true);
       liveBubble.current = false;
       void live
-        .start({ account: memberRef.current ? "member" : "guest", member_id: memberIdRef.current, transcript: transcript() })
+        .start({ transcript: transcript() })
         .then((ok) => !ok && voiceOff());
       return;
     }
