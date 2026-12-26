@@ -70,6 +70,7 @@ const cases = {
     const id = new URL(p.url()).pathname.split("/").pop();
     const o = await fetch(`${A}/orders/${id}`).then((r) => r.json());
     ok(o.lines.map((l) => l.id).sort().join() === [Y, Z].sort().join(), "checkout: the order holds only what was left");
+    ok(await until(async () => (await serverCart("idris")) === "") && await until(async () => (await p.evaluate(() => sessionStorage.getItem("club-cart"))) === "[]"), "checkout: paid items leave the bag");
     await ctx.close();
   },
   async empty() {
@@ -103,7 +104,9 @@ const cases = {
     await until(async () => (await label(one.p)).includes("2 items"));
     await removeBtn(one.p, X).click();
     await fetch(`${A}/admin/cart`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ member: "scott", op: "add", id: Z, qty: 1 }) });
-    await sleep(9000); // several slow round trips: refused, fetched, combined, sent again
+    // several slow round trips: refused, fetched, combined, sent again
+    await until(async () => (await serverCart("scott")) === [Y, Z].sort().join(), 25000);
+    await sleep(2500); // and it stays that way
     ok(!(await serverCart("scott")).includes(X) && (await removeBtn(one.p, X).count()) === 0, "slow connection: a change by the team doesn't bring a removed item back");
     ok((await serverCart("scott")).includes(Z), "slow connection: the team's change is kept");
     await one.ctx.close(); await two.ctx.close();
