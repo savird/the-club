@@ -7,10 +7,13 @@ just a customer talking to Val: route() returns None and Val answers as usual.
 To add a command, add it to this file, or to a module this file imports at the bottom:
 
     @command("packed", action="orders.pack", help="packed 20612: mark an order packed")
-    async def packed(admin, args): return "Order VL-20612 is packed."
+    async def packed(admin, args, text): return "Order VL-20612 is packed."
 
-args is the text after the command word. Return one text or a list of them. The role is checked
-before the command runs. Raise team.TeamError(status, message) to answer with a problem.
+admin is their entry in the list ({"phone", "name", "role"}), args is what follows the command word and
+text is the whole message. match= adds other phrasings: a pattern the whole message has to fit.
+anywhere=True lets a listed number use the command without texting "admin" first; leave it off unless
+the text can't be mistaken for shopping. Return one text or a list of them. The role is checked before
+the command runs. Raise team.TeamError(status, message) to answer with a problem.
 """
 import logging
 import re
@@ -28,7 +31,7 @@ IDLE_S = 30 * 60
 MODE = "club:admin:mode:"
 EXIT = ("exit", "customer")
 
-Run = Callable[[dict[str, Any], str], Awaitable[str | list[str]]]
+Run = Callable[[dict[str, Any], str, str], Awaitable[str | list[str]]]
 
 
 @dataclass
@@ -37,20 +40,27 @@ class Command:
     action: str
     help: str
     run: Run
+    match: re.Pattern | None = None
+    anywhere: bool = False
 
 
 COMMANDS: dict[str, Command] = {}
 
 
-def command(name: str, *, action: str, help: str):
+def command(name: str, *, action: str, help: str, match: str | None = None, anywhere: bool = False):
     assert action in admins.ACTIONS, f"unknown action {action}"
     assert name not in COMMANDS and name not in (*EXIT, "admin", "help"), f"{name} is taken"
 
     def add(run: Run) -> Run:
-        COMMANDS[name] = Command(name, action, help, run)
+        COMMANDS[name] = Command(name, action, help, run, re.compile(match, re.I) if match else None, anywhere)
         return run
 
     return add
+
+
+def _find(word: str, text: str) -> Command | None:
+    bare = text.strip().rstrip(".!? ").replace("\u2019", "'")  # phones type a curly apostrophe
+    return COMMANDS.get(word) or next((c for c in COMMANDS.values() if c.match and c.match.fullmatch(bare)), None)
 
 
 def _mode_on(a: dict[str, Any]) -> bool:
@@ -76,24 +86,28 @@ async def route(handle: str, text: str) -> list[str] | None:
     if word == "admin" and not args.strip():
         _stay_on(a)
         return [f"Admin mode is on, {a['name']}. Text help for commands, or exit to shop. It turns off after 30 minutes without a text."]
+    c = _find(word, text)
     if not _mode_on(a):
-        return None
+        return await _run(a, c, args, text) if c and c.anywhere else None
     if word in EXIT and not args.strip():
         kv.delete(MODE + a["phone"])
         return ["Admin mode is off. You're shopping with Val again."]
     _stay_on(a)
     if word == "help":
         return [_help(a)]
-    c = COMMANDS.get(word)
     if not c:
         return ["That isn't an admin command. Text help for the list, or exit to shop with Val."]
+    return await _run(a, c, args, text)
+
+
+async def _run(a: dict[str, Any], c: Command, args: str, text: str) -> list[str]:
     try:
         admins.check(a, c.action)
-        out = await c.run(a, args.strip())
+        out = await c.run(a, args.strip(), text.strip())
     except (admins.Refused, team.TeamError) as e:
         return [e.message]
     except Exception:
-        log.exception("admin command %s failed", word)
+        log.exception("admin command %s failed", c.name)
         return ["Something went wrong with that. Check the dashboard before trying again."]
     return [out] if isinstance(out, str) else out
 
@@ -124,7 +138,7 @@ def _line(o: dict) -> str:
 
 
 @command("orders", action="orders.view", help="orders: every active order")
-async def _orders(a, args):
+async def _orders(a, args, text):
     active = [o for o in orders.all_orders() if o["status"] in ("confirmed", "packed", "out")]
     if not active:
         return "No active orders."
@@ -133,7 +147,7 @@ async def _orders(a, args):
 
 
 @command("order", action="orders.view", help="order 20612: one order's details")
-async def _order(a, args):
+async def _order(a, args, text):
     o = find_order(args)
     items = [f"{l['qty']} x {shop.BY_ID[l['id']]['name']}" for l in o["lines"] if l["id"] in shop.BY_ID]
     return "\n".join([_line(o), *items, f"Total ${o['total']:.2f}", o.get("address_line") or ""]).strip()
@@ -152,22 +166,22 @@ async def _move(a: dict, args: str, status: str) -> str:
 
 
 @command("packed", action="orders.pack", help="packed 20612: mark it packed")
-async def _packed(a, args):
+async def _packed(a, args, text):
     return await _move(a, args, "packed")
 
 
 @command("out", action="orders.send_out", help="out 20612: mark it out for delivery")
-async def _out(a, args):
+async def _out(a, args, text):
     return await _move(a, args, "out")
 
 
 @command("delivered", action="orders.deliver", help="delivered 20612: mark it delivered")
-async def _delivered(a, args):
+async def _delivered(a, args, text):
     return await _move(a, args, "delivered")
 
 
 @command("cancel", action="orders.cancel", help="cancel 20612: cancel it (asks you to confirm)")
-async def _cancel(a, args):
+async def _cancel(a, args, text):
     ref, _, yes = args.partition(" ")
     o = find_order(ref)
     if yes.strip().lower() != "yes" and o["status"] not in ("delivered", "canceled"):
@@ -176,12 +190,12 @@ async def _cancel(a, args):
 
 
 @command("drivers", action="orders.view", help="drivers: who can deliver")
-async def _drivers(a, args):
+async def _drivers(a, args, text):
     return "\n".join(f"{d['name']}, {d.get('vehicle') or 'no vehicle listed'}" for d in team.drivers()) or "No drivers."
 
 
 @command("assign", action="orders.assign_driver", help="assign 20612 Marcus: give it to a driver (or none)")
-async def _assign(a, args):
+async def _assign(a, args, text):
     ref, _, name = args.partition(" ")
     o, name = find_order(ref), name.strip().lower()
     if o["status"] in ("delivered", "canceled"):

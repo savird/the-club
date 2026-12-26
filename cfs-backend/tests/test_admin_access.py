@@ -123,6 +123,26 @@ class Texts(Base):
         self.assertIsNone(orders.get(o["id"])["driver"])
 
 
+    async def test_phrases_and_commands_that_work_without_admin_mode(self):
+        self.staff()
+        sms_bridge.state["registered"].append(STAFF)
+        got = []
+
+        async def run(a, args, text):
+            got.append((a["name"], args, text))
+            return "ok"
+
+        with mock.patch.dict(admin_text.COMMANDS):
+            admin_text.command("on", action="calls.handle", help="on", match=r"i'?m (working|on)|clocking in", anywhere=True)(run)
+            admin_text.command("test", action="carts.change", help="test", match=r"add .+ to \w{4}")(run)
+            self.assertEqual(await self.text(STAFF, "I\u2019m working."), ["ok"])
+            await self.text(STAFF, "add 2 LA Baker to K7PM")
+            await self.text(MEMBER, "I'm working")
+            self.assertEqual([t for _, t in self.customer], ["add 2 LA Baker to K7PM", "I'm working"])
+            await self.text(STAFF, "admin", "add 2 LA Baker to K7PM")
+        self.assertEqual([g[2] for g in got], ["I\u2019m working.", "add 2 LA Baker to K7PM"])
+
+
 class Roles(Base):
     def test_every_action_has_a_known_role(self):
         for action, roles in admins.ACTIONS.items():
