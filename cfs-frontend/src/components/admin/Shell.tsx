@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, Landmark, LayoutGrid, LogOut, Phone, Truck, Users } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { Wordmark } from "@/components/brand";
-import { ACTIVE, AdminDataProvider, needsFollowUp, useAdmin } from "./data";
+import { AdminDataProvider, useAdmin } from "./data";
+import { VIEWS, isOn, type View } from "./views";
 
-/** The admin app: sign-in, then a sidebar (Dashboard, Clients, Calls, Deliveries) around each page. */
+/** The admin app: sign-in, then a sidebar (views.ts) around each page. */
 export function AdminShell({ children }: { children: ReactNode }) {
   const [state, setState] = useState<"checking" | "out" | "in">("checking");
   useEffect(() => {
@@ -26,23 +27,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
   );
 }
 
-const NAV = [
-  { href: "/admin", label: "Dashboard", Icon: LayoutGrid },
-  { href: "/admin/clients", label: "Clients", Icon: Users },
-  { href: "/admin/calls", label: "Calls", Icon: Phone },
-  { href: "/admin/deliveries", label: "Deliveries", Icon: Truck },
-  { href: "/admin/trips", label: "Trip reports", Icon: FileText },
-  { href: "/admin/payments", label: "Payments", Icon: Landmark },
-] as const;
-
 function Frame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { data, error, signOut } = useAdmin();
-  const badges: Record<string, number> = {
-    "/admin/calls": data?.calls.filter(needsFollowUp).length ?? 0,
-    "/admin/deliveries": data?.orders.filter((o) => ACTIVE.has(o.status)).length ?? 0,
-  };
-  const on = (href: string) => (href === "/admin" ? path === "/admin" : path.startsWith(href));
+  const allowed = (v: View) => !!data?.me.actions.includes(v.action);
+  const views = VIEWS.filter(allowed);
+  const on = (href: string) => isOn(href, path);
+  const badge = (v: View) => (data && v.badge ? v.badge(data) : 0);
+  const here = VIEWS.find((v) => on(v.href));
 
   return (
     <div className="min-h-dvh bg-[var(--color-canvas)] lg:grid lg:grid-cols-[248px_1fr]">
@@ -53,7 +45,7 @@ function Frame({ children }: { children: ReactNode }) {
           <p className="label-caps mt-2 text-[10.5px] text-[var(--color-muted)]">Team console</p>
         </div>
         <nav className="mt-10 flex flex-col gap-1" aria-label="Admin">
-          {NAV.map(({ href, label, Icon }) => (
+          {views.map((v) => { const { href, label, Icon } = v; return (
             <Link
               key={href}
               href={href}
@@ -64,22 +56,22 @@ function Frame({ children }: { children: ReactNode }) {
             >
               <Icon size={17} strokeWidth={1.6} aria-hidden />
               <span className="flex-1">{label}</span>
-              {badges[href] > 0 && (
+              {badge(v) > 0 && (
                 <span
                   className={`tnum min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 ${
-                    href === "/admin/calls" ? "bg-[var(--color-clay)] text-white" : on(href) ? "bg-[var(--color-canvas)]/20" : "bg-[var(--color-ink)]/10"
+                    v.alert ? "bg-[var(--color-clay)] text-white" : on(href) ? "bg-[var(--color-canvas)]/20" : "bg-[var(--color-ink)]/10"
                   }`}
                 >
-                  {badges[href]}
+                  {badge(v)}
                 </span>
               )}
             </Link>
-          ))}
+          ); })}
         </nav>
         <div className="mt-auto space-y-4 border-t border-[var(--color-hairline)] px-2 pt-5">
           <Live ok={!error} />
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-[13px] text-[var(--color-muted)]">admin@rla.com</span>
+            <span className="truncate text-[13px] text-[var(--color-muted)]">{data?.me.name}</span>
             <button className="icon-btn p-2 text-[var(--color-muted)]" onClick={signOut} aria-label="Sign out" title="Sign out">
               <LogOut size={16} strokeWidth={1.6} aria-hidden />
             </button>
@@ -99,7 +91,7 @@ function Frame({ children }: { children: ReactNode }) {
           </div>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-2 pb-2" aria-label="Admin">
-          {NAV.map(({ href, label }) => (
+          {views.map((v) => { const { href, label } = v; return (
             <Link
               key={href}
               href={href}
@@ -107,9 +99,9 @@ function Frame({ children }: { children: ReactNode }) {
               className={`shrink-0 px-3 py-1.5 text-[13px] ${on(href) ? "bg-[var(--color-ink)] text-[var(--color-canvas)]" : "text-[var(--color-muted)]"}`}
             >
               {label}
-              {badges[href] > 0 && <span className="tnum ml-1.5 opacity-70">{badges[href]}</span>}
+              {badge(v) > 0 && <span className="tnum ml-1.5 opacity-70">{badge(v)}</span>}
             </Link>
-          ))}
+          ); })}
         </nav>
       </header>
 
@@ -119,7 +111,7 @@ function Frame({ children }: { children: ReactNode }) {
             {error}
           </p>
         )}
-        <div className="mx-auto max-w-[1280px]">{data ? children : <p className="text-[var(--color-muted)]">Loading…</p>}</div>
+        <div className="mx-auto max-w-[1280px]">{!data ? <p className="text-[var(--color-muted)]">Loading…</p> : here && !allowed(here) ? <p>Your role can’t open this page. Ask an owner.</p> : children}</div>
       </main>
     </div>
   );
@@ -137,9 +129,25 @@ function Live({ ok }: { ok: boolean }) {
   );
 }
 
+/** Sign in with an approved number and the code Val texts to it. */
 function Login({ onIn }: { onIn: () => void }) {
+  const [phone, setPhone] = useState("");
+  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+
+  const post = async (step: "code" | "verify", body: unknown) => {
+    setBusy(true);
+    setError("");
+    setNote("");
+    const r = await fetch(`/api/admin/auth/${step}`, { method: "POST", body: JSON.stringify(body) }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    setBusy(false);
+    if (!r?.ok) setError(typeof d?.message === "string" ? d.message : "Couldn’t sign in. Check the number and try again.");
+    return !!r?.ok;
+  };
+
   return (
     <div className="grid min-h-dvh bg-[var(--color-canvas)] lg:grid-cols-[1fr_1.1fr]">
       <div className="hidden flex-col justify-between bg-[var(--color-ink)] p-12 text-[var(--color-canvas)] lg:flex">
@@ -155,40 +163,44 @@ function Login({ onIn }: { onIn: () => void }) {
           className="w-full max-w-[400px]"
           onSubmit={async (e) => {
             e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            setBusy(true);
-            const r = await fetch("/api/admin/login", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ email: f.get("email"), password: f.get("password") }),
-            }).catch(() => null);
-            setBusy(false);
-            if (r?.ok) return onIn();
-            setError((await r?.json().catch(() => null))?.message ?? "Couldn’t sign in. Try again.");
+            if (!sent) {
+              if (await post("code", { phone })) setSent(true);
+              return;
+            }
+            const code = String(new FormData(e.currentTarget).get("code") ?? "");
+            if (await post("verify", { phone, code })) onIn();
           }}
         >
           <div className="lg:hidden">
             <Wordmark href="/admin" />
           </div>
           <h1 className="display mt-8 text-[40px] leading-none lg:mt-0">Team sign in</h1>
-          <p className="mt-3 text-[15px] text-[var(--color-muted)]">For the Val team only.</p>
+          <p className="mt-3 text-[15px] text-[var(--color-muted)]">
+            {sent ? `If ${phone} is on the team list, Val just texted it a 6-digit code.` : "For the Val team only. Val texts a code to your number."}
+          </p>
           <div className="mt-10 space-y-5">
-            <div>
-              <label htmlFor="a-email" className="field-label">Email</label>
-              <input id="a-email" name="email" type="email" autoComplete="username" className="field" required aria-invalid={!!error} onChange={() => setError("")} />
-            </div>
-            <div>
-              <label htmlFor="a-pw" className="field-label">Password</label>
-              <input id="a-pw" name="password" type="password" autoComplete="current-password" className="field" required aria-invalid={!!error} onChange={() => setError("")} />
-              {error && (
-                <p role="alert" className="mt-2 text-[13px] text-[var(--color-clay)]">
-                  {error}
-                </p>
-              )}
-            </div>
+            {sent ? (
+              <div>
+                <label htmlFor="a-code" className="field-label">Code</label>
+                <input key="code" id="a-code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="field tnum" required autoFocus aria-invalid={!!error} onChange={() => setError("")} />
+              </div>
+            ) : (
+              <div>
+                <label htmlFor="a-phone" className="field-label">Mobile number</label>
+                <input key="phone" id="a-phone" name="phone" type="tel" autoComplete="tel" className="field tnum" required value={phone} aria-invalid={!!error} onChange={(e) => { setPhone(e.target.value); setError(""); }} />
+              </div>
+            )}
+            {error && <p role="alert" className="text-[13px] text-[var(--color-clay)]">{error}</p>}
+            {note && <p role="status" className="text-[13px] text-[var(--color-muted)]">{note}</p>}
             <button className="btn btn-lg btn-primary w-full" disabled={busy}>
-              {busy ? "Signing in…" : "Sign in"}
+              {busy ? "One moment…" : sent ? "Sign in" : "Text me a code"}
             </button>
+            {sent && (
+              <div className="flex justify-between">
+                <button type="button" className="btn-text text-[13px]" onClick={() => { setSent(false); setError(""); setNote(""); }}>Use another number</button>
+                <button type="button" className="btn-text text-[13px]" disabled={busy} onClick={async () => { if (await post("code", { phone })) setNote("If 30 seconds have passed since the last code, a new one is on its way."); }}>Send a new code</button>
+              </div>
+            )}
           </div>
         </form>
       </main>

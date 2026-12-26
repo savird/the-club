@@ -2,11 +2,12 @@
 tab and the member's auto-pay. See app/channels/ezepay.py for what each part models."""
 from typing import Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from app.channels import ezepay
+from app.core import admin_auth
 
 router = APIRouter()
 
@@ -64,9 +65,9 @@ async def postback(request: Request):
     return r if r.get("ok") else JSONResponse(r, status_code=401)
 
 
-# ---------- admin (the shop's /api/admin/payments checks the team sign-in) ----------
+# ---------- admin (signed-in admins only, by role) ----------
 
-@router.get("/admin/payments")
+@router.get("/admin/payments", dependencies=[Depends(admin_auth.require("payments.view"))])
 def admin_payments():
     return ezepay.admin_view()
 
@@ -80,7 +81,7 @@ class PhonePayment(BaseModel):
     order_id: str = Field(max_length=20)
 
 
-@router.post("/admin/payments/phone")
+@router.post("/admin/payments/phone", dependencies=[Depends(admin_auth.require("payments.take"))])
 def admin_phone_payment(req: PhonePayment):
     try:
         return {"payment": ezepay.pay_with_enrolled(req.order_id, "phone")}
@@ -88,13 +89,13 @@ def admin_phone_payment(req: PhonePayment):
         return JSONResponse({"message": str(e)}, status_code=400)
 
 
-@router.get("/admin/payments/reconciliation")
+@router.get("/admin/payments/reconciliation", dependencies=[Depends(admin_auth.require("payments.view"))])
 def admin_reconciliation(date: str = Query("", max_length=10)):
     body, name = ezepay.reconciliation_csv(date)
     return Response(body, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
-@router.post("/admin/payments/{pid}")
+@router.post("/admin/payments/{pid}", dependencies=[Depends(admin_auth.require("payments.update"))])
 def admin_payment_action(pid: str, req: PaymentAction):
     p = ezepay.settle(pid) if req.action == "settle" else ezepay.return_payment(pid, req.code)
     if not p:

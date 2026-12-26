@@ -1,0 +1,13 @@
+"""Backend tests. From cfs-backend/: .venv/bin/python -m unittest discover -s tests -t .
+
+They use made-up 555 numbers, the in-memory store and dry-run texting. Nothing is texted, called,
+charged or sent to Onfleet, whatever .env.local holds.
+"""
+import os
+
+for _k in ("KV_REST_API_URL", "KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "ONFLEET_API_KEY",
+           "NORA_AGENT_SECRET", "NORA_SMS_PROVIDER", "NORA_SMS_ALLOW", "NORA_SMS_SEND_ONLY", "NORA_SMS_BRIDGE", "NORA_PUBLIC_URL",
+           "ANTHROPIC_API_KEY", "ANTHROPIC_KEY", "OPENAI_API_KEY", "VERCEL"):
+    os.environ[_k] = ""
+os.environ["NORA_SMS_DRY_RUN"] = "1"
+os.environ["VAL_OWNER_PHONES"] = "+1 602 555 0101"

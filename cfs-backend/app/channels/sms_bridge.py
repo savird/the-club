@@ -27,6 +27,7 @@ import subprocess
 from typing import Any, AsyncIterator, Callable
 from urllib.parse import quote
 
+from app.store import admins
 from app.store import cart_store
 from app.store import kv
 from app.store import orders
@@ -125,8 +126,12 @@ def _save_thread(handle: str, thread: dict) -> None:
         kv.put(_tkey(handle), thread, THREAD_TTL)
 
 
-def _allowed_list() -> list[str]:
+def _customer_list() -> list[str]:
     return [*(m["phone"] for m in shop.MEMBERS.values() if m.get("phone")), *ALLOW, *_registered()]
+
+
+def _allowed_list() -> list[str]:
+    return [*_customer_list(), *(f"+1{a['phone']}" for a in admins.all_admins())]
 
 
 def _member_of(handle: str) -> str:
@@ -135,7 +140,11 @@ def _member_of(handle: str) -> str:
 
 
 def _allowed(handle: str) -> bool:
-    allow = _allowed_list()
+    return _is_customer(handle) or admins.get(handle) is not None
+
+
+def _is_customer(handle: str) -> bool:
+    allow = _customer_list()
     if "@" in handle:
         return handle.lower() in {a.lower() for a in allow}
     return len(_digits(handle)) == 10 and _digits(handle) in {_digits(a) for a in allow if "@" not in a}
@@ -146,7 +155,7 @@ def register(phone: str) -> dict:
     d = _digits(phone)
     if len(d) != 10:
         raise ValueError("Enter a 10-digit US mobile number.")
-    if d not in {_digits(a) for a in _allowed_list() if "@" not in a}:
+    if d not in {_digits(a) for a in _customer_list() if "@" not in a}:
         reg = _registered()
         if len(reg) >= MAX_REGISTERED:
             reg.pop(0)
@@ -397,6 +406,24 @@ DAILY_REPLIES = int(os.getenv("NORA_SMS_DAILY_REPLIES", "200"))  # hosted: per n
 
 
 async def _handle(handle: str, texts: list[str]) -> None:
+    from app.channels import admin_text  # its commands import this module
+
+    # An approved admin number in admin mode gets staff controls; everything else is a customer's text.
+    shopping = []
+    for t in texts:
+        answer = await admin_text.route(handle, t)
+        if answer is None:
+            shopping.append(t)
+            continue
+        for line in answer:
+            await _say(handle, line)
+    texts = shopping
+    if not texts:
+        return
+    if not _is_customer(handle):
+        if admins.get(handle):
+            await _say(handle, "This number isn't on a member account, so I can't shop with you here. Text admin for team controls.")
+        return
     if HOSTED:
         import time
         n = kv.incr(f"club:sms:replies:{time.strftime('%Y%m%d')}:{_digits(handle)}", 60 * 60 * 36)

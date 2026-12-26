@@ -1,10 +1,12 @@
-// The team changes a guest's cart; the guest's open page shows it within about a second.
-import { denied, isAdmin } from "@/lib/admin/auth";
-import { agentProxy } from "@/lib/agent/upstream";
+// Help a guest by their cart code. The guest's open page shows either change within about a second.
+//   POST   change their cart
+//   PATCH  suggest their name, email or mobile while they sign up (nothing else is accepted)
+import { adminProxy } from "@/lib/admin/session";
 
 export const runtime = "nodejs";
 
-export async function POST(req: Request, { params }: { params: Promise<{ code: string }> }) {
-  if (!isAdmin(req)) return denied();
-  return agentProxy(`/admin/guests/${encodeURIComponent((await params).code)}/cart`, { method: "POST", body: await req.text() });
-}
+type Ctx = { params: Promise<{ code: string }> };
+const at = async ({ params }: Ctx, what: string) => `/admin/guests/${encodeURIComponent((await params).code)}/${what}`;
+
+export const POST = async (req: Request, ctx: Ctx) => adminProxy(req, await at(ctx, "cart"), { method: "POST", body: await req.text() });
+export const PATCH = async (req: Request, ctx: Ctx) => adminProxy(req, await at(ctx, "details"), { method: "PATCH", body: await req.text() });

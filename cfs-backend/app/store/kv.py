@@ -36,8 +36,7 @@ def _redis(*cmd: Any) -> Any:
 
 def get(key: str, default: Any = None) -> Any:
     if not SHARED:
-        v = _mem.get(key)
-        return json.loads(v) if v is not None else default
+        return json.loads(_mem[key]) if _alive(key) else default
     try:
         raw = _redis("GET", key)
         return json.loads(raw) if raw else default
@@ -47,14 +46,32 @@ def get(key: str, default: Any = None) -> Any:
 
 
 def put(key: str, value: Any, ttl_s: int | None = None) -> None:
-    raw = json.dumps(value)
-    if not SHARED:
-        _mem[key] = raw
-        return
     try:
-        _redis("SET", key, raw, *(["EX", ttl_s] if ttl_s else []))
+        save(key, value, ttl_s)
     except Exception as e:
         log.warning("shared store unreachable: %s", e)
+
+
+# The same two, but a store error is raised. For data where a missed read or write can't pass quietly
+# (who is an admin, whether ordering is open).
+
+def fetch(key: str, default: Any = None) -> Any:
+    if not SHARED:
+        return get(key, default)
+    raw = _redis("GET", key)
+    return json.loads(raw) if raw else default
+
+
+def save(key: str, value: Any, ttl_s: int | None = None) -> None:
+    raw = json.dumps(value)
+    if not SHARED:
+        import time
+        _mem[key] = raw
+        _mem_exp.pop(key, None)
+        if ttl_s:
+            _mem_exp[key] = time.time() + ttl_s
+        return
+    _redis("SET", key, raw, *(["EX", ttl_s] if ttl_s else []))
 
 
 # --- small primitives for the hosted texting bridge (one reply per text, one writer per thread) ---

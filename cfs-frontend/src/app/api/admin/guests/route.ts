@@ -1,11 +1,7 @@
 // Guests who called lately, with their live carts; ?code= finds one by the code they read out.
-import { denied, isAdmin } from "@/lib/admin/auth";
-import { agentProxy } from "@/lib/agent/upstream";
+import { adminProxy } from "@/lib/admin/session";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
-  if (!isAdmin(req)) return denied();
-  const code = new URL(req.url).searchParams.get("code") ?? "";
-  return agentProxy(`/admin/guests?code=${encodeURIComponent(code)}`);
-}
+export const GET = (req: Request) => adminProxy(req, `/admin/guests?code=${encodeURIComponent((new URL(req.url).searchParams.get("code") ?? "").slice(0, 10))}`);
