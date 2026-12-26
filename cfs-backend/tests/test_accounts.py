@@ -19,9 +19,9 @@ class Joining(Base):
         r = api.post("/account/code", json={"phone": phone})
         return r.json().get("request"), re.match(r"\d{6}", self.sent(phone)[n:][0])[0]
 
-    def ticket(self):
-        request, code = self.code(NEW)
-        return api.post("/account/verify", json={"phone": NEW, "request": request, "code": code}).json()["ticket"]
+    def ticket(self, phone=NEW):
+        request, code = self.code(phone)
+        return api.post("/account/verify", json={"phone": phone, "request": request, "code": code}).json()["ticket"]
 
     def test_joining_makes_an_account_and_signs_in(self):
         t = self.ticket()
@@ -60,6 +60,22 @@ class Joining(Base):
         with mock.patch.object(account, "SAMPLE_ID", False):
             r = api.post("/account/id", json={"ticket": t, "name": "New Person", "dob": "1990-01-02", "sample": True})
         self.assertEqual(r.status_code, 400)
+
+    def test_on_a_live_site_only_an_owner_can_use_a_sample_card(self):
+        from app.api import account
+        from app.store import admins
+        staff = "+16025550178"
+        admins.add(staff, "Sam", admins.STAFF, "test")
+        card = {"ok": True, "problems": [], "fields": {"marked_sample": True}}
+        body = {"name": "New Person", "dob": "1990-01-02"}
+        with mock.patch.object(account, "SAMPLE_ID", False), mock.patch.object(account.id_api, "verify_document", side_effect=lambda _: {**card, "problems": []}):
+            for phone, may in ((NEW, False), (staff, False), (OWNER, True)):
+                t = self.ticket(phone)
+                photo = api.post("/account/id", json={"ticket": t, **body, "image": "x" * 40}).json()
+                self.assertEqual(photo["ok"], may, phone)
+                self.assertEqual(api.post("/account/id", json={"ticket": t, **body, "sample": True}).status_code, 200 if may else 400, phone)
+            young = api.post("/account/id", json={"ticket": t, "name": "New Person", "dob": f"{time.gmtime().tm_year - 19}-01-02", "sample": True}).json()
+            self.assertFalse(young["ok"])  # the age rule still applies
 
 
 class Private(Base):

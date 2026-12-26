@@ -225,7 +225,7 @@ export function MembershipFlow({
                   {joining?.sampleId && !idFront && (
                     // only a test site (texting in rehearsal mode) offers or accepts this
                     <button className="btn-text text-[14px] text-[var(--color-muted)]" disabled={!dobOk} onClick={() => void runId(true)}>
-                      Test site: use a sample ID
+                      Use a sample ID (owners only)
                     </button>
                   )}
                 </div>

@@ -15,11 +15,16 @@ from app.agent import verify as id_check
 from app.api import verify as id_api
 from app.channels import sms_bridge
 from app.core import codes, member_auth
-from app.store import accounts, orders
+from app.store import accounts, admins, orders
 
 router = APIRouter(prefix="/account")
 
-SAMPLE_ID = sms_bridge.DRY_RUN  # rehearsals and tests may join without a real card; a live site never can
+SAMPLE_ID = sms_bridge.DRY_RUN  # rehearsals and tests may join without a real card
+
+
+def _sample_ok(phone: str) -> bool:
+    """May this confirmed number join with a sample ID? On a live site only an owner of Val can, to try it out."""
+    return SAMPLE_ID or (admins.get(phone) or {}).get("role") == admins.OWNER
 
 
 def _say(status: int, message: str, **more: Any) -> JSONResponse:
@@ -54,7 +59,7 @@ def verify(req: CodeCheck):
         return _say(401, "That code didn't work. Check it, or send a new one.")
     if "account" in done:
         return {"token": done["token"], "account": view(done["account"])}
-    return {"ticket": done["ticket"], "sample_id": SAMPLE_ID}
+    return {"ticket": done["ticket"], "sample_id": _sample_ok(req.phone)}
 
 
 class IdPhotos(BaseModel):
@@ -72,9 +77,11 @@ GONE = "Your sign-up timed out. Confirm your mobile number again."
 @router.post("/id")
 async def check_id(req: IdPhotos):
     """Check their ID against the name and birth date they gave. Only the result is kept, never the photos."""
-    if not member_auth.ticket(req.ticket):
+    t = member_auth.ticket(req.ticket)
+    if not t:
         return _say(401, GONE)
-    if req.sample and SAMPLE_ID:
+    sample_ok = _sample_ok(t["phone"])
+    if req.sample and sample_ok:
         read = {"readable": True, "document_kind": "passport", "full_name": req.name, "date_of_birth": req.dob,
                 "expiration_date": "2099-01-01", "document_number": "SAMPLE0000", "issuer": "Sample", "marked_sample": True}
         result: Any = id_check.check_id(read, req.name, req.dob)
@@ -84,7 +91,7 @@ async def check_id(req: IdPhotos):
         result = await id_api.verify_document(id_api.VerifyRequest(kind="id", image=req.image, back=req.back, name=req.name, dob=req.dob))
         if isinstance(result, JSONResponse):
             return result
-        if result["ok"] and result["fields"].get("marked_sample"):
+        if result["ok"] and result["fields"].get("marked_sample") and not sample_ok:
             result.update(ok=False, problems=["That's a sample card. Use your own ID."])
     member_auth.note_id(req.ticket, {"ok": result["ok"], "name": req.name.strip(), "at": time.time()})
     return result
