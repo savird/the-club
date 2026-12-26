@@ -6,11 +6,13 @@ from typing import Any
 
 from app.agent import shop
 from app.channels import onfleet, sms_bridge
-from app.store import orders
+from app.store import cart_store, orders
 
 log = logging.getLogger("val")
 
-TEXTED = ("packed", "out", "delivered", "canceled")  # the steps Val texts the member about
+# The steps Val texts the member about, as approved 2026-12-26. Packed and driver assigned show on the
+# tracking page only.
+TEXTED = ("out", "delivered", "canceled")
 
 
 def _items(o: dict) -> list[str]:
@@ -37,6 +39,9 @@ async def move(oid: str, *, status: str | None = None, driver: dict | None = Non
     o = orders.update(oid, status=status, driver=driver, set_driver=set_driver)
     if not o:
         return None
+    if status == "delivered" and before != "delivered":
+        # delivered: anything from this order still in the member's bag comes out (once; newer items stay)
+        cart_store.order_done(o.get("member"), oid, o.get("lines") or [])
     if status and status != before and status in TEXTED and notify:
         t = await sms_bridge.notify_order(o, status)
         texted = {"status": status, "sent": bool(t.get("sent"))}

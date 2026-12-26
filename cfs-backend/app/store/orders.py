@@ -156,6 +156,25 @@ def set_payment(oid: str, info: dict[str, Any]) -> dict[str, Any] | None:
     return o
 
 
+def set_rating(oid: str, rating: dict[str, Any]) -> dict[str, Any] | None:
+    """The member's rating of the driver ({stars, comment, driver}). Saved once: the first one is kept."""
+    orders = all_orders()
+    o = next((x for x in orders if x["id"] == oid), None)
+    if not o:
+        return None
+    if not o.get("rating"):
+        o["rating"] = {**rating, "at": time.time()}
+        kv.put(KEY, orders, TTL_S)
+    return o
+
+
+def sole_stop(o: dict[str, Any]) -> bool:
+    """This is the only order its driver has on the road. Otherwise the drive time to this member isn't
+    known, and the tracking page shows the delivery window instead of minutes (never the other stops)."""
+    did = (o.get("driver") or {}).get("id")
+    return not did or not any(x["id"] != o["id"] and x["status"] == "out" and (x.get("driver") or {}).get("id") == did for x in all_orders())
+
+
 def payable(o: dict[str, Any]) -> bool:
     """May go to a driver: paid through eZePay (authorized or settled), or from before payments existed."""
     pay = o.get("payment")

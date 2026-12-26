@@ -59,6 +59,7 @@ export type Order = {
   driver: Driver | null;
   updated: number;
   history: { status: OrderStatus; at: number }[];
+  rating?: { stars: number; comment: string; at: number } | null; // the member's rating of the driver
   texts?: { status: OrderStatus; at: number; sent: boolean; text?: string; reason?: string }[];
 };
 export type Me = { phone: string; name: string; role: "owner" | "staff"; actions: string[] };
