@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.agent import shop
 from app.agent.turn import CartLine
+from app.api import driver
 from app.channels import delivery, sms_bridge
 from app.store import cart_store, orders
 
@@ -86,6 +87,8 @@ def orders_get(oid: str):
     out["promo"] = o.get("promo")
     out["tracking"] = (o.get("onfleet") or {}).get("tracking")  # Onfleet's live driver map, once connected
     out["steps"] = o.get("steps") or {}
+    out["eta"] = driver.drive_minutes(o)  # None: the page shows the delivery window instead
+    out["rating"] = {k: o["rating"].get(k) for k in ("stars", "comment")} if o.get("rating") else None
     pay = o.get("payment")
     out["payment"] = ({k: pay.get(k) for k in ("status", "id", "channel", "account", "method", "processor", "amount", "return_code", "session", "authorized_at")}
                       if pay else None)
@@ -93,8 +96,27 @@ def orders_get(oid: str):
     return out
 
 
+class Rating(BaseModel):
+    stars: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=500)
+
+
+@router.post("/orders/{oid}/rating")
+def orders_rate(oid: str, req: Rating):
+    """The member rates the driver once the order is delivered (one rating per order)."""
+    o = orders.get(oid)
+    if not o:
+        return JSONResponse({"message": "No such order."}, status_code=404)
+    if o["status"] != "delivered":
+        return JSONResponse({"message": "You can rate your driver once the order is delivered."}, status_code=409)
+    if o.get("rating"):
+        return JSONResponse({"message": "This delivery is already rated."}, status_code=409)
+    o = orders.set_rating(oid, {"stars": req.stars, "comment": req.comment.strip(), "driver": (o.get("driver") or {}).get("id")}) or o
+    return {"rating": {k: o["rating"].get(k) for k in ("stars", "comment")}}
+
+
 class OrderNotify(BaseModel):
-    status: Literal["packed", "out", "delivered", "canceled"]
+    status: Literal["out", "delivered", "canceled"]  # the approved texts (delivery.TEXTED)
 
 
 @router.post("/orders/{oid}/notify")

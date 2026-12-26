@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { money } from "@/lib/data";
 import { useMember } from "@/lib/session";
-import { buildTrip, clock, COMPLIANCE, fallbackOrder, fetchLiveOrder, loadOrder, snapshotFromLive, type Check, type LiveOrder, type Trip } from "@/lib/trip";
+import { buildTrip, clock, COMPLIANCE, fetchLiveOrder, loadOrder, snapshotFromLive, type Check, type LiveOrder, type Trip } from "@/lib/trip";
 import { memberById } from "@/lib/data";
 import { Monogram } from "@/components/brand";
 import { SiteFooter } from "@/components/SiteChrome";
@@ -101,7 +101,7 @@ const thead = "border-y border-[var(--color-hairline-strong)] bg-[var(--color-ca
 export function TripReport({ id }: { id: string }) {
   const me = useMember();
   const [trip, setTrip] = useState<Trip | null>(null);
-  const [saved, setSaved] = useState(true);
+  const [missing, setMissing] = useState(false);
   const [live, setLive] = useState<LiveOrder | null>(null);
   // The order as Val has it (driver, times, status), refreshed while the trip is still open,
   // so the report fills in as the order is packed, driven, handed off and the car comes back.
@@ -112,12 +112,18 @@ export function TripReport({ id }: { id: string }) {
       const l = await fetchLiveOrder(id);
       if (stop) return;
       const local = loadOrder(id);
+      if (!l) {
+        // not found, or the service didn't answer: keep what's shown and look again
+        setMissing(true);
+        timer = window.setTimeout(tick, 5000);
+        return;
+      }
+      setMissing(false);
       setLive(l);
-      setSaved(!!local || !!l);
-      const t = buildTrip(local ?? (l ? snapshotFromLive(l) : fallbackOrder(id)), l);
+      const t = buildTrip(local ?? snapshotFromLive(l), l);
       setTrip(t);
       // Polls until the driver app files the final report (it then never changes).
-      if (!l?.trip_report && t.phase !== "closed" && t.phase !== "canceled") timer = window.setTimeout(tick, 5000);
+      if (!l.trip_report && t.phase !== "closed" && t.phase !== "canceled") timer = window.setTimeout(tick, 5000);
     };
     tick();
     return () => {
@@ -126,12 +132,15 @@ export function TripReport({ id }: { id: string }) {
     };
   }, [id]);
 
-  if (!trip) {
+  // The report names the actual driver and vehicle, so there's nothing to show before one is assigned.
+  if (!trip || !live || (!live.driver && !live.trip_report)) {
     return (
       <div className="min-h-dvh">
         <ThemeSync />
         <ShopHeader />
-        <main className="container-club py-24 text-[var(--color-muted)]">Preparing trip report…</main>
+        <main className="container-club py-24 text-[var(--color-muted)]">
+          {trip ? "The trip report starts once a driver is assigned." : missing ? `No trip report for order ${id}.` : "Preparing trip report…"}
+        </main>
       </div>
     );
   }
@@ -195,12 +204,6 @@ export function TripReport({ id }: { id: string }) {
             Print or save PDF
           </button>
         </div>
-
-        {!saved && (
-          <p className="mx-auto mb-6 max-w-[1060px] rounded-none border border-[var(--color-hairline-strong)] p-3.5 text-[14px] text-[var(--color-muted)] print:hidden">
-            This order wasn&rsquo;t placed in this browser, so the report shows the member&rsquo;s usual order as sample contents.
-          </p>
-        )}
 
         <article className="mx-auto max-w-[1060px] border border-[var(--color-hairline-strong)] bg-[var(--color-raised)] shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-12px_rgb(0_0_0/0.12)] print:max-w-none print:border-0 print:shadow-none">
           {/* Classification bar */}

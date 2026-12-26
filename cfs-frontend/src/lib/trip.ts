@@ -3,7 +3,7 @@
 // seeded by the order id, so the driver, vehicle and usage log are random per order but stable on reload.
 // Money that matters for compliance is computed here from the catalog, never typed in.
 
-import { ADDRESSES, COMPLIANCE, findProduct, USUAL, type Compliance } from "./data";
+import { ADDRESSES, COMPLIANCE, findProduct, type Compliance } from "./data";
 
 export { COMPLIANCE }; // from the backend (cfs-backend/data/compliance.json), via lib/data.ts
 export type Vehicle = Compliance["fleet"][number];
@@ -45,23 +45,6 @@ export function loadOrder(id: string): OrderSnapshot | null {
   } catch {
     return null;
   }
-}
-
-/** Orders opened by link with no snapshot (another browser, an old link) fall back to the member's usual. */
-export function fallbackOrder(id: string): OrderSnapshot {
-  const now = new Date();
-  return {
-    id,
-    placedAt: now.toISOString(),
-    day: "Today",
-    slot: "7:00–8:00 PM",
-    addressId: "home",
-    lines: USUAL.lines,
-    charged: USUAL.total,
-    tax: 0,
-    tip: 0,
-    total: USUAL.total,
-  };
 }
 
 // --- the live order --------------------------------------------------------
@@ -297,25 +280,8 @@ export function buildTrip(o: OrderSnapshot, live?: LiveOrder | null, nowMs = Dat
     driveMin: outAt && deliveredAt ? Math.max(1, Math.round((deliveredAt - outAt) / 60)) : null,
   };
 
-  // Earlier trips by the same vehicle today: the daily usage record this trip is added to.
-  const earlier: LogEntry[] = [];
-  let t = 9 * 60 + Math.floor(r() * 50);
-  const priorCount = Math.floor(r() * 4);
-  for (let i = 0; i < priorCount; i++) {
-    const len = 40 + Math.floor(r() * 50);
-    if (t + len > depart - 20) break;
-    earlier.push({
-      trip: `TRP-${ymd}-${String(1000 + Math.floor(r() * 8999))}${String.fromCharCode(65 + Math.floor(r() * 26))}`,
-      out: t,
-      back: t + len,
-      stops: 1 + Math.floor(r() * 3),
-      retailValue: Math.round((60 + r() * 420) * 100) / 100,
-      driver: `${pick(C.drivers.first)} ${pick(C.drivers.last)}`,
-    });
-    t += len + 30 + Math.floor(r() * 90);
-  }
+  // Members open this page, so it lists their own trip only, never the vehicle's other trips or stops.
   const log: LogEntry[] = [
-    ...earlier,
     { trip: tripId, out: actual.depart ?? depart, back: actual.back, stops: 1, retailValue, driver: driver.name, current: true },
   ];
 
@@ -329,7 +295,7 @@ export function buildTrip(o: OrderSnapshot, live?: LiveOrder | null, nowMs = Dat
     },
     {
       label: "Trip added to the daily vehicle usage record",
-      detail: `Date, usage period and retail value recorded (${log.length} ${log.length === 1 ? "trip" : "trips"} today on ${vehicle.unit})`,
+      detail: `Date, usage period and retail value recorded for ${vehicle.unit}`,
       cite: "R9-18-312.01(A)(2)",
       status: "pass",
     },

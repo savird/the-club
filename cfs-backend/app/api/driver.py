@@ -45,6 +45,19 @@ def _location(o: dict) -> list[float] | None:
     return None
 
 
+def drive_minutes(o: dict) -> int | None:
+    """The estimated drive from Val to this member, as the driver app counts it down. None when the address
+    has no known spot, or the driver has another order on the road (the time to this one isn't known then)."""
+    where = _location(o)
+    if not where or not orders.sole_stop(o):
+        return None
+    return _minutes(_miles(PREMISES_AT, where)) - 4
+
+
+def _minutes(miles: float) -> int:
+    return max(8, round(miles * 2.6 + 6))  # pickup plus drive
+
+
 def _view(o: dict) -> dict:
     """An order as a driver sees it."""
     m = shop.MEMBERS.get(o.get("member") or "") or {}
@@ -76,7 +89,7 @@ def _view(o: dict) -> dict:
         "items": items,
         "units": sum(i["qty"] for i in items),
         "miles": miles,
-        "minutes": max(8, round(miles * 2.6 + 6)),  # pickup plus drive
+        "minutes": _minutes(miles),
         "pay": {"base": BASE_PAY, "distance": distance, "tip": tip, "total": round(BASE_PAY + distance + tip, 2)},
         "placed_at": o.get("placed_at"),
         "history": o.get("history") or [],
@@ -106,7 +119,12 @@ def board(did: str):
     all_o = orders.all_orders()
     offers = [o for o in all_o if o["status"] in ("confirmed", "packed") and not o.get("driver") and orders.payable(o)]
     mine = [o for o in all_o if (o.get("driver") or {}).get("id") == did]
-    active = [o for o in mine if o["status"] in ("confirmed", "packed", "out")]
+    # The app works the first one: the order already picked up stays first (at the door before on the road),
+    # then the rest in the order this driver got them, so a new assignment never swaps the bag in hand.
+    active = sorted(
+        (o for o in mine if o["status"] in ("confirmed", "packed", "out")),
+        key=lambda o: (o["status"] != "out", not o.get("arrived_at"), o.get("driver_at") or 0),
+    )
     done = [o for o in mine if o["status"] in ("delivered", "canceled") and (o.get("updated") or 0) > day_start]
     return {
         "at": int(time.time() * 1000),
@@ -136,6 +154,36 @@ PROBLEMS = {
     "name_mismatch": "Name on the ID didn't match the order",
     "no_answer": "No one answered",
     "refused": "Order refused",
+}
+
+
+def _out_of_step(o: dict, action: str) -> str | None:
+    """Why this step can't happen now, or None. The steps go in order: at the store (bag checked and sealed
+    in the app), picked up, arrived, then delivered or returned. A finished order never moves again."""
+    waiting, steps = o["status"] in ("confirmed", "packed"), o.get("steps") or {}
+    if o["status"] in ("delivered", "canceled"):
+        return "This order is already finished."
+    if action in ("at_store", "picked_up") and not waiting:
+        return "This order is already picked up."
+    if action == "picked_up":
+        if not steps.get("at_store"):
+            return "Arrive at Val and check the bag first."
+        if not orders.payable(o):
+            return "This order's payment didn't go through. Leave the bag at Val."
+    if action in ("arrived", "delivered", "undeliverable"):
+        if o["status"] != "out":
+            return "Pick the order up first."
+        if action != "arrived" and not o.get("arrived_at"):
+            return "Mark that you've arrived first."
+    return None
+
+
+# A step sent twice (a slow connection, a second tap) is answered with the order as it is.
+_ALREADY = {
+    "picked_up": lambda o: o["status"] == "out" and bool((o.get("steps") or {}).get("picked_up")),
+    "arrived": lambda o: o["status"] == "out" and bool(o.get("arrived_at")),
+    "delivered": lambda o: o["status"] == "delivered",
+    "undeliverable": lambda o: o["status"] == "canceled" and bool(o.get("problem")),
 }
 
 
@@ -176,8 +224,14 @@ async def step(did: str, oid: str, req: Step):
     if owner != did:
         return JSONResponse({"message": "This isn't your order any more."}, status_code=409)
 
+    if _ALREADY.get(req.action, lambda _: False)(o):
+        return {"ok": True, "order": _view(o)}
+    problem = _out_of_step(o, req.action)
+    if problem and req.action != "drop":
+        return JSONResponse({"message": problem}, status_code=409)
+
     if req.action == "drop":
-        if o["status"] == "out":
+        if o["status"] not in ("confirmed", "packed"):
             return JSONResponse({"message": "You've picked this order up. Deliver it or return it to Val."}, status_code=409)
         if task:
             try:
@@ -195,8 +249,6 @@ async def step(did: str, oid: str, req: Step):
         o = await delivery.move(oid, status="out")
         o = orders.mark(oid, "picked_up") or o
     elif req.action == "arrived":
-        if o["status"] != "out":
-            return JSONResponse({"message": "Pick the order up first."}, status_code=409)
         o = orders.mark(oid, "arrived")
     elif req.action == "delivered":
         c = req.id_check
