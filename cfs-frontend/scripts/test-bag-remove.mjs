@@ -70,6 +70,7 @@ const cases = {
     const id = new URL(p.url()).pathname.split("/").pop();
     const o = await fetch(`${A}/orders/${id}`).then((r) => r.json());
     ok(o.lines.map((l) => l.id).sort().join() === [Y, Z].sort().join(), "checkout: the order holds only what was left");
+    ok(await until(async () => (await serverCart("idris")) === "") && await until(async () => (await p.evaluate(() => sessionStorage.getItem("club-cart"))) === "[]"), "checkout: paid items leave the bag");
     await ctx.close();
   },
   async empty() {

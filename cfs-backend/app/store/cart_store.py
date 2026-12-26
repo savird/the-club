@@ -88,10 +88,43 @@ def apply(mid: str | None, op: str, pid: str, qty: int, source: str) -> None:
 
 
 def order_placed(mid: str | None, order: dict, source: str) -> None:
+    """Val or the team placed the whole cart as an order: the cart empties."""
     state = _load(mid)
     state["lines"] = []
+    _bought(state, order.get("id"))
     _event(state, source, "order", order=order)
     _save(mid, state)
+
+
+def _bought(state: dict, oid: str | None) -> bool:
+    """Notes that this order's items have left the cart. False when they already had."""
+    done = state.setdefault("bought", [])
+    if not oid or oid in done:
+        return False
+    done.append(oid)
+    del done[:-MAX_EVENTS]
+    return True
+
+
+def order_done(mid: str | None, oid: str, lines: list[dict], source: str = "system") -> bool:
+    """Take a paid or delivered order's items out of its member's cart, once per order. Only the bought
+    quantities go; anything added since stays. False when there was nothing to do (already taken out, or
+    no such member)."""
+    if mid not in shop.MEMBERS:
+        return False
+    state = _load(mid)
+    if not _bought(state, oid):
+        return False
+    bought: dict[str, int] = {}
+    for l in lines:
+        bought[l["id"]] = bought.get(l["id"], 0) + int(l["qty"])
+    left = [{"id": l["id"], "qty": l["qty"] - bought.get(l["id"], 0)} for l in state["lines"]]
+    left = [l for l in left if l["qty"] > 0]
+    if left != state["lines"]:
+        state["lines"] = left
+        _event(state, source, "sync")
+    _save(mid, state)
+    return True
 
 
 def since(mid: str | None, v: int) -> dict:
