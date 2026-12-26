@@ -2,8 +2,9 @@
 
 It takes the same "place a call" request, then acts out both phones, reading the instructions the
 app gives it and reporting back just as the real service does. Tell it how people behave with
-POST /behave {"caller": "answers|ignores|hangs_up", "rep": "accepts|voicemail|ignores", "refuse": false}.
-"voicemail" means the representative's phone is answered but nobody presses 1.
+POST /behave {"caller": "answers|ignores|hangs_up", "rep": "accepts|voicemail|ignores|waits", "refuse": false}.
+"voicemail" means the representative's phone is answered but nobody presses 1; "waits" lets it ring
+until the next /behave.
 
     .venv/bin/python -m tests.fake_phone 8899
 Then run the agent with CALL_API_BASE=http://127.0.0.1:8899, CALL_CALLBACK_BASE=<the shop>, and
@@ -69,6 +70,8 @@ class Phone:
                 time.sleep(self.pause)
                 if self.caller == "hangs_up":
                     return
+                while self.rep == "waits":
+                    time.sleep(0.1)
                 if self.rep != "ignores":
                     call["joined"] = self.screen(self.post(number.get("url"), {"From": frm, "To": number.text}))
                 # what a real service sends here for a declined screening isn't documented: say "completed"

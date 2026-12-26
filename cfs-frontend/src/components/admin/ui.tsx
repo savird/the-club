@@ -102,7 +102,7 @@ export function CallRow({ c, showWho = true }: { c: Call; showWho?: boolean }) {
       <span className={`grid size-9 shrink-0 place-items-center rounded-full ${needs ? "bg-[var(--color-clay)]/10 text-[var(--color-clay)]" : "bg-[var(--color-ink)]/[0.05] text-[var(--color-muted)]"}`}>
         <Icon size={15} strokeWidth={1.7} aria-hidden />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-[calc(100%-52px)] sm:basis-0">
         {showWho && (
           <p className="text-[15px] font-medium">
             {m ? (
