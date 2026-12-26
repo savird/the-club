@@ -38,6 +38,7 @@ type LiveOrder = {
   tracking?: string | null;
   steps?: Record<string, number>; // what the driver did, and when
   eta?: number | null; // estimated minutes for the drive; null when it isn't known (the window shows instead)
+  promo?: string | null; // the code that made it free: no payment, and nothing to pay
   rating?: Rating | null; // the member's rating of the driver, once given
   trip_report?: FiledTrip | null; // filed when the driver finishes the delivery
   payment?: { status: "awaiting" | "authorized" | "settled" | "returned"; id?: string | null; account?: string | null; session?: string | null; return_code?: string | null; authorized_at?: number | null } | null; // eZePay
@@ -124,7 +125,7 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
     out: { title: "Out for delivery", sub: `${first} picked up your order and is on the way.` },
     arriving: { title: `${first} is at your door`, sub: "Have your ID ready. Members 21+ only, name must match the order." },
     delivered: { title: deliveredAt ? `Delivered at ${clock(deliveredAt)}` : "Delivered", sub: idChecked ? `Enjoy. ${first} checked your ID at the door.` : "Enjoy." },
-    canceled: { title: "This order was canceled", sub: unpaid ? "You haven't been charged. Text Val if you'd like to place it again." : "Text Val with any questions about your payment, or to place it again." },
+    canceled: { title: "This order was canceled", sub: unpaid || live?.promo ? "You haven't been charged. Text Val if you'd like to place it again." : "Text Val with any questions about your payment, or to place it again." },
   };
 
   // A short "Update" banner each time the stage moves on (not on first load)

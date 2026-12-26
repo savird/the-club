@@ -15,8 +15,8 @@ if (over.shared || over.onfleet || !sms.dry_run) { console.log("This backend is 
 const LINES = [{ id: "vap-001", qty: 1 }, { id: "edb-003", qty: 2 }];
 const place = async (member, label, line) => {
   const id = `VL-${Math.floor(20600 + Math.random() * 79000)}`;
-  await call("/orders", "POST", { id, member, slot: "7:00–8:00 PM", address_label: label, address_line: line, lines: LINES, total: 50, tip: 5 });
-  await call("/ezepay/sessions", "POST", { order_id: id }).then((s) => call(`/ezepay/sessions/${s.id}/authorize`, "POST", { agree: true }));
+  await call("/orders", "POST", { id, member, slot: "7:00–8:00 PM", address_label: label, address_line: line, lines: LINES, promo: "PILOT" }); // free, so nothing to pay
+  if ((await call(`/orders/${id}`)).payment) await call("/ezepay/sessions", "POST", { order_id: id }).then((s) => call(`/ezepay/sessions/${s.id}/authorize`, "POST", { agree: true }));
   return id;
 };
 const ID = { valid_id: true, name_match: true, age_21: true, dob: "1990-01-01" };

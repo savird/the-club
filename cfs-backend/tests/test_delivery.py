@@ -11,12 +11,14 @@ os.environ["NORA_SMS_DRY_RUN"] = "1"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.agent import shop  # noqa: E402
 from app.channels import onfleet, sms_bridge  # noqa: E402
 from app.main import app  # noqa: E402
 from app.store import cart_store, kv, orders  # noqa: E402
 
 assert not kv.SHARED and not onfleet.ENABLED and sms_bridge.DRY_RUN, "refusing to run against anything live"
 
+shop.SETTINGS["payments"]["bank_connected"] = True  # so the paid path can be tested too (the mock eZePay)
 c = TestClient(app)
 ID_OK = {"valid_id": True, "age_21": True, "name_match": True, "dob": "1990-01-01"}
 LINES = [{"id": "vap-001", "qty": 1}, {"id": "edb-003", "qty": 2}]
@@ -153,6 +155,19 @@ def test_multi_stop():
     step("d3", a, "delivered", id_check=ID_OK)
     assert track(b)["status"] == "out" and track(b)["eta"]
     assert b not in c.get(f"/orders/{a}").text and "Mesquite" not in c.get(f"/orders/{a}").text  # the filed report too
+
+
+def test_free_order():
+    """A promo code made it free: no payment to wait for, and the same delivery."""
+    cart_store.replace("scott", LINES, "web")
+    r = c.post("/orders", json={"member": "scott", "address_label": "Home", "lines": LINES, "promo": "PILOT"}).json()
+    oid, t = r["id"], track(r["id"])
+    assert r["total"] == 0 and t["payment"] is None and t["promo"] == "PILOT"
+    for a in ("accept", "at_store", "picked_up", "arrived"):
+        step("d5", oid, a)
+    step("d5", oid, "delivered", id_check=ID_OK)
+    assert track(oid)["status"] == "delivered" and cart_store.lines("scott") == []
+    assert c.post(f"/orders/{oid}/rating", json={"stars": 5}).status_code == 200
 
 
 def test_guards():
