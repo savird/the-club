@@ -11,6 +11,7 @@ const P = process.env.PHONE ?? "http://127.0.0.1:8899";
 const shots = process.env.SHOTS;
 const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok   " : "FAIL ", m); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const soon = (p) => Promise.race([p, sleep(5000)]); // Chrome can hang while closing
 const until = async (fn, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn().catch(() => false)) return true; await sleep(150); } return false; };
 const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 
@@ -112,6 +113,7 @@ for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ON
   await behave({});
   c = await ring();
   ok(c.rang === "+16025550199", `${size}: with nobody on, the usual support number rings (${c.rang})`);
-  await t.context().close();
+  await soon(t.context().close());
 }
-await b.close();
+await soon(b.close());
+process.exit();

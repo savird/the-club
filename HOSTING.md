@@ -39,7 +39,7 @@ copy between services.
    | `TWILIO_ACCOUNT_SID` | from the Twilio console |
    | `TWILIO_AUTH_TOKEN` | from the Twilio console |
    | `TWILIO_FROM_NUMBER` | the Twilio number the call comes from |
-   | `REP_CALL_TO` | the team's phone. Whoever answers presses 1 to take the call |
+   | `REP_CALL_TO` | the usual support number, rung when nobody on the team is on support. Whoever answers presses 1 to take the call |
 
 4. Click **Deploy**. When it finishes, open the address Vercel shows, sign in with `club` and
    your password, and try the chat.

@@ -10,6 +10,7 @@ const A = process.env.AGENT ?? "http://127.0.0.1:8210";
 const shots = process.env.SHOTS;
 const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok   " : "FAIL ", m); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const soon = (p) => Promise.race([p, sleep(5000)]); // Chrome can hang while closing
 const until = async (fn, ms = 12000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await sleep(100); } return false; };
 
 const sms = await fetch(`${A}/sms/status`).then((r) => r.json()).catch(() => ({}));
@@ -127,6 +128,7 @@ for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ON
   ok(await until(async () => (await bag(p)) === `${Z}x2`), `${size}: the team can still edit it after they've joined`);
 
   await fetch(`${A}/cart?member=scott`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: [] }) });
-  await Promise.all([p.context().close(), t.context().close(), other.p.context().close()]);
+  await soon(Promise.all([p.context().close(), t.context().close(), other.p.context().close()]));
 }
-await b.close();
+await soon(b.close());
+process.exit();
