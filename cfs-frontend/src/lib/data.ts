@@ -65,6 +65,17 @@ export type Compliance = {
   sections: Record<"trip_plan" | "register" | "usage" | "order" | "limit" | "checks" | "custody" | "references", { cite: string; why: string }>;
 };
 
+/** Cannabinoids and terpenes as printed on the product's menu page (cfs-backend/data/profiles.json): [name, value]. */
+export type LabProfile = {
+  cannabinoids?: [string, string][];
+  terpenes?: [string, string][];
+  total_terpenes?: string;
+  /** Terpenes the product description names without amounts. */
+  named_terpenes?: string[];
+  source?: string;
+  read_on?: string;
+};
+
 /** What the backend's GET /data returns. */
 export type ShopData = {
   catalog: Product[];
@@ -81,6 +92,8 @@ export type ShopData = {
   };
   limits: { total_grams: number; concentrate_grams: number };
   compliance: Compliance;
+  /** Missing when an older backend is still running. */
+  profiles?: { products: Record<string, LabProfile> };
 };
 
 /**
@@ -199,6 +212,9 @@ export const subscribePrice = (price: number, pct: number = SUBSCRIBE.pct) => Ma
 export const everyLabel = (weeks: number) => (weeks === 1 ? "Every week" : `Every ${weeks} weeks`);
 
 export let COMPLIANCE = {} as Compliance;
+let PROFILES: Record<string, LabProfile> = {};
+/** Menu-listed cannabinoids and terpenes for a product, if its menu page lists any. */
+export const labProfile = (id: string): LabProfile | undefined => PROFILES[id];
 let LIMITS: ShopData["limits"] = { total_grams: 0, concentrate_grams: 0 };
 let loaded: ShopData | null = null;
 
@@ -235,4 +251,5 @@ export function setData(d: ShopData) {
   SUBSCRIBE = settings.subscribe;
   LIMITS = limits;
   COMPLIANCE = compliance;
+  PROFILES = d.profiles?.products ?? {};
 }
