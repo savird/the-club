@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FOLLOW_UP, isToday, needsFollowUp, useAdmin } from "./data";
 import { GuestCarts } from "./GuestCarts";
+import { OnSupport } from "./Shift";
 import { CallRow, Empty, PageHeader } from "./ui";
 
 export function Calls() {
@@ -55,6 +56,8 @@ export function Calls() {
           </div>
         ))}
       </dl>
+
+      <OnSupport />
 
       <GuestCarts />
 

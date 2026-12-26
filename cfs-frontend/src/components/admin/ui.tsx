@@ -54,6 +54,7 @@ const CALL_PILL: Record<CallStatus, { label: string; tone: Tone }> = {
   missed: { label: "Missed", tone: "bad" },
   unanswered: { label: "Didn’t pick up", tone: "warn" },
   failed: { label: "Failed", tone: "bad" },
+  requested: { label: "Wants a call back", tone: "warn" },
 };
 export const ORDER_LABEL: Record<OrderStatus, string> = {
   confirmed: "Confirmed",
@@ -117,6 +118,7 @@ export function CallRow({ c, showWho = true }: { c: Call; showWho?: boolean }) {
         )}
         <p className={showWho ? "text-[13px] text-[var(--color-muted)]" : "text-[14px]"}>
           {VIA[c.via]} · <time>{ago(c.at, now)}</time>
+          {!!c.told?.length && ` · texted to ${c.told.join(", ")}`}
         </p>
       </div>
       <CallPill s={c.status} resolved={c.resolved} />

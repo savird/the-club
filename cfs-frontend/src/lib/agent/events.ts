@@ -2,7 +2,7 @@
 export type Pick = { id: string; reason: string };
 
 /** How a call is going (cfs-backend/app/store/call_log.py). Only "connected" means they reached someone. */
-export type CallStatus = "calling" | "ringing" | "answered" | "connected" | "missed" | "unanswered" | "failed";
+export type CallStatus = "calling" | "ringing" | "answered" | "connected" | "missed" | "unanswered" | "failed" | "requested";
 
 export type ValEvent =
   | { t: "turn" } // a new model step begins; following text starts a new paragraph

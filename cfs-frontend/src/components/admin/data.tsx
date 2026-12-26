@@ -37,9 +37,11 @@ export type Call = {
   provider: string;
   status: CallStatus;
   resolved: boolean;
+  /** Who on the team was texted the number, when a call back was needed. */
+  told?: string[];
 };
 /** A shopper who hasn't signed in, by the cart code they read out. */
-export type GuestCart = { code: string; phone: string; at: number; member: string | null; cart: Cart };
+export type GuestCart = { code: string; phone: string; at: number; member: string | null; cart: Cart; details?: { name?: string; email?: string; mobile?: string } };
 export type OrderStatus = "confirmed" | "packed" | "out" | "delivered" | "canceled";
 export type Driver = { id: string; name: string; vehicle: string; plate: string };
 export type Order = {
@@ -64,7 +66,7 @@ export type Overview = { at: number; me: Me; members: Member[]; calls: Call[]; o
 
 /* ---------------------------------------------------------------- helpers */
 
-export const FOLLOW_UP = new Set<CallStatus>(["missed", "unanswered", "failed"]);
+export const FOLLOW_UP = new Set<CallStatus>(["requested", "missed", "unanswered", "failed"]);
 export const needsFollowUp = (c: Call) => FOLLOW_UP.has(c.status) && !c.resolved;
 export const ACTIVE = new Set<OrderStatus>(["confirmed", "packed", "out"]);
 

@@ -7,6 +7,7 @@ import { money } from "@/lib/data";
 import { totals } from "@/components/cart";
 import { CartEditor, type CartOp } from "./CartEditor";
 import { ago, itemCount, useAdmin, fullName, type GuestCart } from "./data";
+import { SignupDetails } from "./SignupDetails";
 import { Empty, Panel } from "./ui";
 
 const POLL_MS = 1500;
@@ -125,6 +126,7 @@ export function GuestCarts() {
               </div>
               <CartEditor lines={current.cart.lines} price={(p) => p.retail_price} onChange={change} />
               {error && <p role="alert" className="mt-3 text-[13px] text-[var(--color-clay)]">{error}</p>}
+              {!current.member && <SignupDetails key={current.code} guest={current} />}
             </>
           )}
         </div>

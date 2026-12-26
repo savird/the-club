@@ -36,6 +36,7 @@ const TITLE: Record<CallStatus, string> = {
   missed: "We’ll call you back",
   unanswered: "We’ll call you back",
   failed: "We’ll call you back",
+  requested: "We’ll call you back",
 };
 
 /** (555) 123-4567 as they type. */

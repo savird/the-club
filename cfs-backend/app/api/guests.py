@@ -134,10 +134,14 @@ def team_details(code: str, req: Details, _me: dict = Depends(admin_auth.require
     return {"ok": True, "guest": _team_view(guests.get(g["id"]))}
 
 
-@router.get("/{gid}/details")
-def guest_details(gid: str):
+class GuestAsk(BaseModel):
+    guest: str = Field(max_length=40)
+
+
+@router.post("/details")
+def guest_details(req: GuestAsk):
     """What the team suggested, for the guest's own sign-up page."""
-    g = guests.get(gid)
+    g = guests.get(req.guest)
     if not g:
         raise HTTPException(404, "That guest cart is gone.")
-    return {"code": g["code"], "details": g.get("details") or {}}
+    return {"details": g.get("details") or {}}
