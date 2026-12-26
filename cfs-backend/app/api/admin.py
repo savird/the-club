@@ -91,6 +91,9 @@ async def change_order(oid: str, req: OrderChange):
         return JSONResponse({"message": "No such order."}, status_code=404)
     if not orders.payable(current) and ((req.status and req.status not in ("confirmed", "canceled")) or (set_driver and req.driver)):
         return JSONResponse({"message": "Awaiting the eZePay payment. The delivery starts once it's paid."}, status_code=409)
+    if (req.status or current["status"]) == "out" and not (driver if set_driver else current.get("driver")):
+        # the member's tracking page and text name who is coming
+        return JSONResponse({"message": "Assign a driver first."}, status_code=409)
     task = (current.get("onfleet") or {}).get("task")
     if task and set_driver:
         # Onfleet first: if it refuses, nothing changes here either

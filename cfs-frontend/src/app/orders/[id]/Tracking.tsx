@@ -8,15 +8,16 @@ import { SiteFooter } from "@/components/SiteChrome";
 import { ShopHeader } from "@/components/shop/ShopHeader";
 import { ThemeSync } from "@/components/shop/ThemeToggle";
 import { DeliveryMap, type MapStop } from "@/components/DeliveryMap";
-import { buildTrip, fallbackOrder, loadOrder, snapshotFromLive, type FiledTrip, type Trip } from "@/lib/trip";
+import { buildTrip, loadOrder, snapshotFromLive, type FiledTrip, type Trip } from "@/lib/trip";
+import { RateDriver, type Rating } from "./RateDriver";
 
 /*
  * Order tracking, live. The Val team works the order in the admin (packed, driver assigned, out,
- * delivered) or the driver does in Onfleet; this page polls every two seconds and moves through the
- * stages a member expects from a delivery app:
- *   confirmed -> packing -> driver assigned -> on the way -> almost there -> delivered
- * Times come from the order's own history, so a reload shows the same thing. An order Val
- * doesn't have (an old link, the demo without the backend) plays a short scripted version.
+ * delivered) or the driver does in the driver app or Onfleet; this page polls every two seconds:
+ *   confirmed (then packed) -> driver assigned -> out for delivery (then at the door) -> delivered
+ * Every step, time, driver and vehicle comes from the order itself, never from a timer or a made-up
+ * driver; an order Val doesn't have says so. It shows this member's own delivery only: nothing about
+ * the driver's other stops, not even through the ETA (see `eta`).
  */
 
 type Status = "confirmed" | "packed" | "out" | "delivered" | "canceled";
@@ -30,47 +31,28 @@ type LiveOrder = {
   placed_at?: number;
   history?: { status: Status; at: number }[];
   items?: number;
+  day?: string;
+  slot?: string;
   tracking?: string | null;
+  steps?: Record<string, number>; // what the driver did, and when
+  eta?: number | null; // estimated minutes for the drive; null when it isn't known (the window shows instead)
+  rating?: Rating | null; // the member's rating of the driver, once given
   trip_report?: FiledTrip | null; // filed when the driver finishes the delivery
   payment?: { status: "awaiting" | "authorized" | "settled" | "returned"; id?: string | null; account?: string | null; session?: string | null; return_code?: string | null; authorized_at?: number | null } | null; // eZePay
 };
 type Stage = "confirmed" | "packing" | "assigned" | "out" | "arriving" | "delivered" | "canceled";
 
-const STEPS = ["Confirmed", "Packed", "Driver assigned", "On the way", "Delivered"] as const;
-const STEP_OF: Record<Stage, number> = { confirmed: 0, packing: 1, assigned: 2, out: 3, arriving: 3, delivered: 4, canceled: 0 };
-const LIVE_TRIP_MS = 12 * 60_000; // how long the drive is shown to take once the driver leaves Val
-const DEMO_TRIP_MS = 40_000;
-const ARRIVING = 0.85; // share of the drive after which the driver is "almost there"
-const HOLD = 0.96; // the car waits just short of the door until the delivery is marked done
+const STEPS = ["Confirmed", "Driver assigned", "Out for delivery", "Delivered"] as const;
+const STEP_OF: Record<Stage, number> = { confirmed: 0, packing: 0, assigned: 1, out: 2, arriving: 2, delivered: 3, canceled: 0 };
+const HOLD = 0.96; // the progress bar waits just short of the end until the delivery is marked done
 
 const clock = (at?: number | null) => (at ? new Date(at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null);
 const lastAt = (o: LiveOrder | null, s: Status) => [...(o?.history ?? [])].reverse().find((h) => h.status === s)?.at ?? null;
 
-/** The scripted order for links Val doesn't know: walks every stage in under a minute. */
-function useScripted(enabled: boolean, driver: Driver | null) {
-  const [o, setO] = useState<LiveOrder | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    const t0 = Date.now() / 1000;
-    const base: LiveOrder = { id: "", status: "confirmed", driver: null, placed_at: t0, history: [{ status: "confirmed", at: t0 }] };
-    setO(base);
-    const at = (s: number) => t0 + s;
-    const steps: [number, (p: LiveOrder) => LiveOrder][] = [
-      [3, (p) => ({ ...p, status: "packed", history: [...p.history!, { status: "packed", at: at(3) }] })],
-      [6, (p) => ({ ...p, driver, driver_at: at(6) })],
-      [9, (p) => ({ ...p, status: "out", history: [...p.history!, { status: "out", at: at(9) }] })],
-      [9 + DEMO_TRIP_MS / 1000, (p) => ({ ...p, status: "delivered", history: [...p.history!, { status: "delivered", at: at(9 + DEMO_TRIP_MS / 1000) }] })],
-    ];
-    const timers = steps.map(([s, f]) => window.setTimeout(() => setO((p) => (p ? f(p) : p)), s * 1000));
-    return () => timers.forEach(clearTimeout);
-  }, [enabled, driver]);
-  return o;
-}
-
 export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initialTip?: number; slot?: string; to?: string }) {
   const [tip, setTip] = useState(initialTip);
   const [editing, setEditing] = useState(false);
-  // The trip report for this order (driver and vehicle are drawn at random per order).
+  // The trip report for this order.
   const [trip, setTrip] = useState<Trip | null>(null);
 
   // Live order from Val, polled every two seconds. null: Val doesn't have it.
@@ -94,18 +76,11 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
   }, [id]);
   // The trip report card follows the live order (its driver, hand-off and return)
   useEffect(() => {
-    if (live === undefined) return;
-    setTrip(buildTrip(loadOrder(id) ?? (live ? snapshotFromLive(live) : fallbackOrder(id)), live));
+    if (live) setTrip(buildTrip(loadOrder(id) ?? snapshotFromLive(live), live));
   }, [id, live]);
-  const demoDriver = useMemo<Driver | null>(
-    () => (trip ? { name: trip.driver.name, vehicle: `${trip.vehicle.color} ${trip.vehicle.make} ${trip.vehicle.model}`, plate: trip.vehicle.plate } : null),
-    [trip],
-  );
-  const scripted = useScripted(live === null && !!demoDriver, demoDriver);
-  const order = live ?? scripted;
-  const tripMs = live ? LIVE_TRIP_MS : DEMO_TRIP_MS;
+  const order = live ?? null;
 
-  // A clock for the moving car and the ETA
+  // A clock for the ETA
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const iv = window.setInterval(() => setNow(Date.now()), 1000);
@@ -116,18 +91,22 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
   const driver = order?.driver ?? null;
   const outAt = lastAt(order, "out");
   const deliveredAt = lastAt(order, "delivered");
-  const progress = status === "delivered" ? 1 : status === "out" && outAt ? Math.min(HOLD, Math.max(0, (now - outAt * 1000) / tripMs)) : 0;
+  const tripMs = (order?.eta ?? 0) * 60_000;
+  const progress = status === "delivered" ? 1 : status === "out" && outAt && tripMs ? Math.min(HOLD, Math.max(0, (now - outAt * 1000) / tripMs)) : 0;
   const stage: Stage =
     status === "canceled" ? "canceled"
     : status === "delivered" ? "delivered"
-    : status === "out" ? (progress >= ARRIVING || order?.arrived_at ? "arriving" : "out")
+    : status === "out" ? (order?.arrived_at ? "arriving" : "out")
     : driver ? "assigned"
     : status === "packed" ? "packing"
     : "confirmed";
   const step = STEP_OF[stage];
   const first = driver?.name.split(" ")[0] ?? "Your driver";
-  const eta = Math.max(1, Math.ceil(((1 - progress) * tripMs) / 60_000));
-  const etaClock = outAt ? clock(outAt + tripMs / 1000) : null;
+  // Minutes only while the estimate still holds; after that (or when it was never known) the window.
+  const eta = stage === "out" && tripMs && progress < HOLD ? Math.max(1, Math.ceil(((1 - progress) * tripMs) / 60_000)) : null;
+  const etaClock = eta && outAt ? clock(outAt + tripMs / 1000) : null;
+  const packedAt = lastAt(order, "packed");
+  const idChecked = !!order?.steps?.id_checked;
   // a saved address by its label; a typed-in one arrives as its street line
   const known = ADDRESSES.find((x) => x.label === to);
   const where = known ? known.line.split(",")[0] : to || (ADDRESSES.find((x) => x.id === "home")?.line.split(",")[0] ?? "");
@@ -138,14 +117,12 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
     confirmed: unpaid
       ? { title: "Awaiting payment", sub: "Your delivery starts as soon as your eZePay bank payment goes through." }
       : { title: "Order confirmed", sub: "The Val team is packing your order." },
-    packing: { title: "Your order is packed", sub: "Finding your driver now." },
+    packing: { title: "Your order is packed", sub: "A driver will be assigned next." },
     assigned: { title: `${first} is picking up your order`, sub: `${first} is heading to Val and will be on the way shortly.` },
-    out: { title: `Arriving in about ${eta} min`, sub: `${first} picked up your order and is on the way.` },
-    arriving: order?.arrived_at
-      ? { title: `${first} is at your door`, sub: "Have your ID ready. Members 21+ only, name must match the order." }
-      : { title: `${first} is almost there`, sub: "Have your ID ready. Members 21+ only, name must match the order." },
-    delivered: { title: deliveredAt ? `Delivered at ${clock(deliveredAt)}` : "Delivered", sub: `Enjoy. ${first} checked your ID at the door.` },
-    canceled: { title: "This order was canceled", sub: "You haven't been charged. Text Val if you'd like to place it again." },
+    out: { title: "Out for delivery", sub: `${first} picked up your order and is on the way.` },
+    arriving: { title: `${first} is at your door`, sub: "Have your ID ready. Members 21+ only, name must match the order." },
+    delivered: { title: deliveredAt ? `Delivered at ${clock(deliveredAt)}` : "Delivered", sub: idChecked ? `Enjoy. ${first} checked your ID at the door.` : "Enjoy." },
+    canceled: { title: "This order was canceled", sub: live?.payment && !unpaid ? "Text Val with any questions about your payment, or to place it again." : "You haven't been charged. Text Val if you'd like to place it again." },
   };
 
   // A short "Update" banner each time the stage moves on (not on first load)
@@ -158,7 +135,7 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
         packing: "Your order is packed.",
         assigned: `${first} is your driver.`,
         out: `${first} picked up your order.`,
-        arriving: `${first} is almost there. Have your ID ready.`,
+        arriving: `${first} is at your door. Have your ID ready.`,
         delivered: "Your order was delivered.",
         canceled: "Your order was canceled.",
       };
@@ -172,16 +149,19 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
     prev.current = stage;
   }, [stage, order, first]);
   useEffect(() => {
-    document.title = `${copy[stage].title} · Val`;
+    document.title = `${live ? copy[stage].title : "Order tracking"} · Val`;
   });
 
   const timeline: { label: string; at: number | null; done: boolean }[] = [
     { label: "Order placed", at: order?.placed_at ?? lastAt(order, "confirmed"), done: true },
     ...(live?.payment ? [{ label: "Paid by bank (eZePay)", at: live.payment.authorized_at ?? null, done: !unpaid }] : []),
-    { label: "Packed at Val", at: lastAt(order, "packed"), done: step >= 1 },
-    { label: driver ? `${driver.name} assigned` : "Driver assigned", at: order?.driver_at ?? null, done: step >= 2 },
-    { label: "Picked up, on the way", at: outAt, done: step >= 3 },
-    { label: "Delivered, ID checked", at: deliveredAt, done: step >= 4 },
+    // a driver can take the order before or after it's packed: whichever happened first comes first
+    ...[
+      { label: "Packed at Val", at: packedAt, done: !!packedAt },
+      { label: driver ? `${driver.name} assigned` : "Driver assigned", at: order?.driver_at ?? null, done: !!driver },
+    ].sort((a, b) => Number(b.done) - Number(a.done) || (a.at ?? 0) - (b.at ?? 0)),
+    { label: "Out for delivery", at: outAt, done: !!outAt },
+    { label: idChecked ? "Delivered, ID checked" : "Delivered", at: deliveredAt, done: status === "delivered" },
   ];
 
   // the member's address for the map: the live order's, else this browser's saved copy
@@ -191,6 +171,27 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
     const at = ADDRESSES.find((a) => a.line === mapLine)?.location; // saved addresses carry their spot
     return [{ key: "you", label: "You", line: mapLine, ...(at ? { lat: at[1], lng: at[0] } : {}) }];
   }, [mapLine]);
+  if (!live) {
+    return (
+      <div className="min-h-dvh">
+        <ThemeSync />
+        <ShopHeader />
+        <main className="container-club min-h-[60vh] pt-12 pb-24" aria-live="polite">
+          {live === null ? (
+            <>
+              <h1 className="display text-[44px] sm:text-[52px]">No live tracking for this order</h1>
+              <p className="mt-3 max-w-[56ch] text-[17px]">Val doesn&rsquo;t have a delivery in progress for order {id}. Check the link, or see your past orders in your account.</p>
+              <Link href="/account" className="btn btn-primary mt-8">Go to my account</Link>
+            </>
+          ) : (
+            <p className="text-[17px] text-[var(--color-muted)]">Loading order {id}…</p>
+          )}
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
+
   const showCar = stage !== "confirmed" && stage !== "packing" && stage !== "canceled";
 
   return (
@@ -214,18 +215,20 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
           {stage === "out" && etaClock ? ` · ETA ${etaClock}` : ""}
         </p>
 
+        {stage === "delivered" && <RateDriver id={id} driver={driver?.name.split(" ")[0]} saved={live.rating ?? null} />}
+
         {/* Status steps */}
         {stage !== "canceled" && (
-          <ol className="mt-10 grid grid-cols-5 gap-2" aria-label="Order status">
+          <ol className="mt-10 grid grid-cols-4 gap-2" aria-label="Order status">
             {STEPS.map((s, i) => {
-              const done = i < step || (i === 4 && step === 4);
-              const current = i === step && step < 4;
+              const done = i < step || step === STEPS.length - 1;
+              const current = i === step && !done;
               return (
                 <li key={s} aria-current={current ? "step" : undefined}>
                   <div className="relative h-[3px] overflow-hidden rounded-full bg-[var(--color-hairline-strong)]">
                     <div
                       className="absolute inset-y-0 left-0 bg-[var(--color-brass)] transition-[width] duration-700"
-                      style={{ width: done ? "100%" : current ? (i === 3 ? `${Math.max(8, progress * 100)}%` : "45%") : "0%" }}
+                      style={{ width: done ? "100%" : current ? (i === 2 ? `${Math.max(8, progress * 100)}%` : "45%") : "0%" }}
                     />
                     {current && <div className="absolute inset-0 motion-safe:animate-pulse bg-[var(--color-brass)]/25" />}
                   </div>
@@ -262,7 +265,7 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
                 label={showCar ? (stage === "assigned" ? `Map: ${first} is picking up at Val` : `Map: ${first} is on the way to ${where}`) : "Map: your order is at Val"}
               />
               <figcaption className="px-4 py-2 text-[12px] text-[var(--color-faint)]">
-                {showCar ? "Demo: the driver’s spot is shown at each step, not live." : "Your driver appears here once one is assigned."}
+                {showCar ? "The driver’s spot is shown at each step, not live." : "Your driver appears here once one is assigned."}
               </figcaption>
               {live?.tracking && (stage === "out" || stage === "arriving") && (
                 <a href={live.tracking} target="_blank" rel="noreferrer" className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 bg-[var(--color-raised)] px-3 py-1.5 text-[12px] ring-1 ring-[var(--color-hairline-strong)]">
@@ -320,9 +323,9 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
               )}
               <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-[var(--color-hairline)] pt-5">
                 <div>
-                  <dt className="text-[12px] text-[var(--color-muted)]">{stage === "out" || stage === "arriving" ? "ETA" : stage === "delivered" ? "Delivered" : "Window"}</dt>
-                  <dd className={`num mt-1 leading-none ${stage === "out" || stage === "arriving" ? "text-[26px]" : "text-[18px]"}`}>
-                    {stage === "delivered" ? clock(deliveredAt) ?? "Delivered" : stage === "out" || stage === "arriving" ? `${eta} min` : slot ? slot.replace(/^Today /, "") : "Tonight"}
+                  <dt className="text-[12px] text-[var(--color-muted)]">{eta ? "Estimated" : stage === "delivered" ? "Delivered" : "Window"}</dt>
+                  <dd className={`num mt-1 leading-none ${eta ? "text-[26px]" : "text-[18px]"}`}>
+                    {stage === "delivered" ? clock(deliveredAt) ?? "Delivered" : eta ? `${eta} min` : (slot || [live.day, live.slot].filter(Boolean).join(" ")).replace(/^Today /, "") || "Today"}
                   </dd>
                 </div>
                 <div>
@@ -336,7 +339,7 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
               {stage !== "canceled" && (
                 <p className={`mt-5 flex items-start gap-2.5 rounded-none p-3.5 text-[14px] transition-colors ${stage === "arriving" ? "bg-[var(--color-brass)]/15" : "bg-[var(--color-canvas)]"}`}>
                   <IdCard size={18} strokeWidth={1.4} className="mt-0.5 shrink-0 text-[var(--color-brass)]" aria-hidden />
-                  {stage === "delivered" ? "ID checked at the door." : `${driver ? first : "Your driver"} will check your ID at the door.`}
+                  {stage === "delivered" ? (idChecked ? "ID checked at the door." : "Delivered to you.") : `${driver ? first : "Your driver"} will check your ID at the door.`}
                 </p>
               )}
 
@@ -373,7 +376,7 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
 
             {live?.payment && <PaymentCard id={id} pay={live.payment} />}
 
-            {trip && (
+            {trip && driver && (
               <Link
                 href={`/orders/${id}/trip`}
                 className="group flex items-center gap-4 rounded-[var(--radius-panel)] border border-[var(--color-hairline)] bg-[var(--color-raised)] p-5 transition-colors hover:border-[var(--color-brass)]/50"
@@ -384,7 +387,7 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-medium">Delivery trip report</span>
                   <span className="tnum mt-0.5 block text-[13px] text-[var(--color-muted)]">
-                    {live?.trip_report
+                    {live.trip_report
                       ? `${live.trip_report.number} · filed ${new Date(live.trip_report.filed_at * 1000).toLocaleTimeString("en-US", { timeZone: "America/Phoenix", hour: "numeric", minute: "2-digit" })}`
                       : `${trip.tripId} · ${trip.checks.filter((c) => c.status === "pass").length} of ${trip.checks.length} checks passed`}
                   </span>
