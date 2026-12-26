@@ -1,30 +1,18 @@
 """Catalog, cart, bundle and limit logic. Every number the agent repeats comes from here."""
 import re
+from datetime import datetime, timedelta, timezone
 from typing import TypedDict
 
 from app.core.config import load
 
 CATALOG: list[dict] = load("catalog.json")
 BUNDLES: list[dict] = load("bundles.json")
-MEMBER: dict = load("member.json")  # the base profile every demo member starts from
-# The demo members (members.json): who they are, on top of the base profile. scott is the default (the demo account).
-MEMBERS: dict[str, dict] = {m["id"]: {**MEMBER, **m} for m in load("members.json")["members"]}
-DEFAULT_MEMBER = "scott" if "scott" in MEMBERS else next(iter(MEMBERS))  # the demo account; the others are reached by signing in
-
-
-def member(mid: str | None) -> dict:
-    return MEMBERS.get(mid or "", MEMBERS[DEFAULT_MEMBER])
-
-
-def member_for_phone(handle: str) -> str | None:
-    """The member whose registered mobile this is (last 10 digits), if any."""
-    d = re.sub(r"\D", "", handle)[-10:]
-    return next((mid for mid, m in MEMBERS.items() if re.sub(r"\D", "", m.get("phone", ""))[-10:] == d), None) if len(d) == 10 else None
 LIMITS: dict = load("limits.json")
 SETTINGS: dict = load("settings.json")
 PROMOS: dict = load("promos.json")
 BOX: dict = SETTINGS["box"]  # any BOX["size"] items take BOX["pct"]% off the member subtotal
 BY_ID = {p["id"]: p for p in CATALOG}
+AZ = timezone(timedelta(hours=-7))
 
 
 class Line(TypedDict):
@@ -185,14 +173,18 @@ def _g(x: float) -> str:
     return f"{x:g}"
 
 
-def limit_problem(cart: list[Line]) -> str | None:
-    """Arizona adult-use limit: 1 oz in total, no more than 5 g of it concentrate. None when it passes."""
+def limit_problem(cart: list[Line], subscribed: bool = False) -> str | None:
+    """Why this cart can't be one order, or None. Arizona's adult-use limit (1 oz in total, no more than 5 g
+    of it concentrate), then Val's own limit on the products in an order, before the service fee and tax."""
     total, concentrate = _limit_grams(cart)
     if concentrate > LIMITS["concentrate_grams"]:
         return (f"It has {_g(concentrate)} g of concentrate and vape oil, and Arizona allows "
                 f"{_g(LIMITS['concentrate_grams'])} g per order.")
     if total > LIMITS["total_grams"]:
         return f"It comes to {_g(total)} g, and Arizona allows 1 ounce ({_g(LIMITS['total_grams'])} g) per order."
+    items = order_totals(cart, subscribed=subscribed)["items"]
+    if items > LIMITS["products_max"]:
+        return f"It has ${items:,.2f} of products, and Val takes up to ${LIMITS['products_max']:,} of products per order."
     return None
 
 
@@ -204,11 +196,13 @@ def limit_fix(cart: list[Line]) -> str:
     return "Want me to take something off?"
 
 
-def member_profile(mid: str | None = None) -> dict:
-    m = member(mid)
-    return {"first_name": m["first"], "last_name": m["last"], "member_since": m["since"], "plan": m["plan"],
-            "likes": m["likes"], "dislikes": m["dislikes"],
-            "the_usual": {"meaning": "Their most recent order. Add these lines when they ask for the usual.",
-                          "order_id": m["pastOrders"][0]["id"], "lines": m["pastOrders"][0]["lines"]},
-            "past_orders": m["pastOrders"],
-            "this_weeks_picks": m.get("weekly_picks", [])}
+def member_profile(a: dict, past: list[dict]) -> dict:
+    """What Val may know about a customer: their account, and the orders they've really placed here."""
+    done = [{"id": o["id"], "placed": f"{datetime.fromtimestamp(o['placed_at'], AZ):%b %-d, %Y}", "status": o["status"], "total": o["total"],
+             "lines": o["lines"], "items": [BY_ID[l["id"]]["name"] for l in o["lines"] if l["id"] in BY_ID]}
+            for o in past if o["status"] != "canceled"][:10]
+    return {"first_name": a["first"], "last_name": a["last"], "member_since": a["since"], "plan": a["plan"],
+            "delivery_addresses": [{"label": x["label"], "line": x["line"]} for x in a["addresses"]],
+            "the_usual": ({"meaning": "Their most recent order. Add these lines when they ask for the usual.",
+                           "order_id": done[0]["id"], "lines": done[0]["lines"]} if done else None),
+            "past_orders": done}

@@ -8,7 +8,8 @@ router = APIRouter()
 
 # The shop's data. The backend owns these files (data/); the website fetches them from here instead
 # of bundling its own copy. GET /data is everything the website needs in one round trip.
-SHOP_DATA = {name: config.load(f"{name}.json") for name in ("catalog", "bundles", "member", "members", "persona", "settings", "limits", "compliance", "profiles")}
+# It goes to every visitor, so nothing about a customer or a promo code belongs in it.
+SHOP_DATA = {name: config.load(f"{name}.json") for name in ("catalog", "bundles", "persona", "settings", "limits", "compliance", "profiles")}
 
 
 @router.get("/data")

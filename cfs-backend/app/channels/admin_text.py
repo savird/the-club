@@ -23,7 +23,7 @@ from typing import Any, Awaitable, Callable
 
 from app.agent import shop
 from app.channels import team
-from app.store import admins, kv, orders
+from app.store import accounts, admins, kv, orders
 
 log = logging.getLogger("val.admin")
 
@@ -64,12 +64,12 @@ def _find(word: str, text: str) -> Command | None:
 
 
 def _mode_on(a: dict[str, Any]) -> bool:
-    m = kv.get(MODE + a["phone"])
+    m = kv.fetch(MODE + a["phone"])
     return bool(m) and m["id"] == a["id"] and m["until"] > time.time()
 
 
 def _stay_on(a: dict[str, Any]) -> None:
-    kv.put(MODE + a["phone"], {"id": a["id"], "until": time.time() + IDLE_S}, IDLE_S)
+    kv.save(MODE + a["phone"], {"id": a["id"], "until": time.time() + IDLE_S}, IDLE_S)
 
 
 def _help(a: dict[str, Any]) -> str:
@@ -78,7 +78,7 @@ def _help(a: dict[str, Any]) -> str:
 
 async def route(handle: str, text: str) -> list[str] | None:
     """Val's answer to an admin's text, or None when the text is a customer's and Val should take it."""
-    a = admins.get(handle)
+    a = admins.get(handle, strict=True)  # a store error is raised: a staff text must never go to Val as a shopper's
     if not a:
         return None
     word, _, args = text.strip().partition(" ")
@@ -120,15 +120,14 @@ STATUS = {"confirmed": "to pack", "packed": "packed", "out": "out for delivery",
 def find_order(ref: str) -> dict[str, Any]:
     """The order a text names: VL-20612, vl20612 or just 20612."""
     d = re.sub(r"\D", "", ref)
-    o = next((o for o in orders.all_orders() if d and re.sub(r"\D", "", o["id"]) == d), None)
+    o = orders.get(f"VL-{d}") if d else None
     if not o:
         raise team.TeamError(404, f"I can't find order {ref}." if ref else "Which order? Add its number, like 20612.")
     return o
 
 
 def _name(o: dict) -> str:
-    m = shop.MEMBERS.get(o.get("member") or "") or {}
-    return " ".join(p for p in (m.get("first"), m.get("last")) if p) or "Guest"
+    return accounts.name(o.get("customer")) or "Guest"
 
 
 def _line(o: dict) -> str:

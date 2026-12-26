@@ -1,29 +1,27 @@
 """Placed orders: saved by the website, followed by the tracking page, checked out by the team."""
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agent import shop
 from app.agent.turn import CartLine
 from app.api import driver
-from app.channels import delivery, sms_bridge
-from app.core import admin_auth
-from app.store import cart_store, orders, pilot
+from app.channels import ordering, sms_bridge
+from app.core import admin_auth, member_auth
+from app.store import admins, orders
 
 router = APIRouter()
 
 
 class OrderNew(BaseModel):
-    id: str = Field(default="", max_length=20)
-    member: str | None = Field(default=None, max_length=40)
+    key: str = Field(default="", max_length=60)  # the checkout's own mark for this order, so sending it twice places it once
     day: str = Field(default="Today", max_length=20)
     slot: str = Field(default="", max_length=40)
     address_label: str = Field(default="", max_length=40)
-    address_line: str = Field(default="", max_length=200)
+    address_line: str = Field(min_length=5, max_length=200)
     lines: list[CartLine] = Field(default_factory=list, max_length=60)
-    total: float = Field(default=0, ge=0, le=100000)
     tip: float = Field(default=0, ge=0, le=1000)  # the driver's tip (shown in the driver app)
     subscribed: bool = False  # Subscribe & Save was switched on for these items
     promo: str = Field(default="", max_length=40)
@@ -40,54 +38,44 @@ def promo_check(req: PromoCheck):
     return {"code": code, "free": True} if code else JSONResponse({"message": "That code isn't valid."}, status_code=404)
 
 
-def _refusal(req: OrderNew) -> str | None:
-    """Why the website can't place this order, as a sentence for the member."""
-    cart = [l.model_dump() for l in req.lines]
-    if not any(l["id"] in shop.BY_ID for l in cart):
-        return "Your cart is empty."
-    if req.promo and not shop.promo(req.promo):
-        return "That promo code isn't valid."
-    if req.promo and req.member not in shop.MEMBERS:
-        return "Sign in as a member to use a promo code."
-    if not req.promo and not shop.SETTINGS["payments"]["bank_connected"]:
-        return "Bank payment isn't available yet, so this order needs a promo code."
-    return shop.limit_problem(cart)
-
-
 @router.post("/orders")
-async def orders_add(req: OrderNew):
-    """The website saves an order when a member places it, so the team can deliver it (and Onfleet gets its task).
-    The price is worked out here; the total the page sends is never trusted. 409 with a message when it's refused."""
-    if why := _refusal(req):
-        return JSONResponse({"message": why}, status_code=409)
+async def orders_add(req: OrderNew, me: dict = Depends(member_auth.signed_in)):
+    """The website places a signed-in member's order. Who it's for, its number and its price are all worked out
+    here; nothing the page says about them is used. 409 with a message when it's refused."""
     lines = [l.model_dump() for l in req.lines]
-    amounts = shop.order_totals(lines, subscribed=req.subscribed, tip=req.tip, code=req.promo)
-    free = amounts["promo"]
+    known = next((x for x in me["addresses"] if x["line"] == req.address_line), None)
     try:
-        o = pilot.place({**req.model_dump(), "lines": lines, "source": "web", "amounts": amounts, "promo": free,
-                         "total": amounts["total"], "tip": amounts["tip"],
-                         # a free order has nothing to pay, so no payment to wait for
-                         "payment": None if free else {"status": "awaiting", "channel": "web"}})
-    except pilot.Closed as e:  # outside the order hours, or over the day's cap
-        return JSONResponse({"message": str(e), "closed": True}, status_code=409)
-    if free:
-        cart_store.order_done(o["member"], o["id"], o["lines"])
-    await delivery.dispatch(o)
-    return {"id": o["id"], "total": o["total"], "amounts": amounts}
+        o = await ordering.place(me, lines, source="web", day=req.day, slot=req.slot, code=req.promo, tip=req.tip, subscribed=req.subscribed, key=req.key,
+                                 address=known or {"label": req.address_label or req.address_line.split(",")[0][:40], "line": req.address_line})
+    except ordering.Refused as e:
+        return JSONResponse({"message": str(e), "closed": e.closed}, status_code=409)
+    return {"id": o["id"], "total": o["total"], "amounts": o["amounts"]}
+
+
+def _seen(oid: str, me: dict | None, k: str, admin: str = "") -> dict | None:
+    o = orders.get(oid)
+    if not o:
+        return None
+    return o if orders.may_see(o, me, k) or (admin and admins.can(admin_auth.who(admin), "trips.view")) else None
+
+
+NOT_YOURS = JSONResponse({"message": "No such order."}, status_code=404)  # the same answer whether or not the number exists
 
 
 @router.get("/orders/{oid}")
-def orders_get(oid: str):
-    """A member's tracking page follows its order's delivery status."""
-    o = orders.get(oid)
+def orders_get(oid: str, k: str = "", me: dict | None = Depends(member_auth.maybe), x_admin_session: str = Header(default="")):
+    """The tracking page follows its order. Only for the member who placed it, whoever has the texted link
+    (k), or the team."""
+    o = _seen(oid, me, k, x_admin_session)
     if not o:
-        return JSONResponse({"message": "No such order."}, status_code=404)
-    out = {k: o.get(k) for k in ("id", "member", "status", "driver", "arrived_at", "driver_at", "day", "slot", "address_label", "placed_at", "updated", "history")}
+        return NOT_YOURS
+    out = {k: o.get(k) for k in ("id", "status", "driver", "arrived_at", "driver_at", "day", "slot", "address_label", "placed_at", "updated", "history", "source")}
     out["items"] = sum(l["qty"] for l in o.get("lines", []))
     # for the trip report's attached order copy
     out["lines"] = [{"id": l["id"], "qty": l["qty"]} for l in o.get("lines", [])]
     out["address_line"] = o.get("address_line") or ""
-    out["total"] = o.get("total") or 0
+    out["address_at"] = o.get("address_at")
+    out["total"], out["tip"] = o.get("total") or 0, o.get("tip") or 0
     out["promo"] = o.get("promo")
     out["tracking"] = (o.get("onfleet") or {}).get("tracking")  # Onfleet's live driver map, once connected
     out["steps"] = o.get("steps") or {}
@@ -96,7 +84,10 @@ def orders_get(oid: str):
     pay = o.get("payment")
     out["payment"] = ({k: pay.get(k) for k in ("status", "id", "channel", "account", "method", "processor", "amount", "return_code", "session", "authorized_at")}
                       if pay else None)
-    out["trip_report"] = o.get("trip_report")  # filed by the driver app when the delivery is done
+    # The filed record holds their date of birth, so the texted link alone doesn't show it: they sign in.
+    rec = o.get("trip_report")
+    out["trip_report"] = rec if rec and _seen(oid, me, "", x_admin_session) else None
+    out["trip_filed"] = {"number": rec["number"], "filed_at": rec["filed_at"]} if rec else None
     return out
 
 
@@ -106,11 +97,11 @@ class Rating(BaseModel):
 
 
 @router.post("/orders/{oid}/rating")
-def orders_rate(oid: str, req: Rating):
+def orders_rate(oid: str, req: Rating, k: str = "", me: dict | None = Depends(member_auth.maybe)):
     """The member rates the driver once the order is delivered (one rating per order)."""
-    o = orders.get(oid)
+    o = _seen(oid, me, k)
     if not o:
-        return JSONResponse({"message": "No such order."}, status_code=404)
+        return NOT_YOURS
     if o["status"] != "delivered":
         return JSONResponse({"message": "You can rate your driver once the order is delivered."}, status_code=409)
     if o.get("rating"):
@@ -136,7 +127,9 @@ class AdminCheckout(BaseModel):
     member: str = Field(max_length=40)
     day: str = Field(default="Today", max_length=20)
     slot: str = Field(default="", max_length=40)
-    address: str = Field(default="home", max_length=20)
+    address: str = Field(default="", max_length=40)  # one of their saved addresses; empty is their usual one
+    address_line: str = Field(default="", max_length=200)  # or one they gave on the phone
+    promo: str = Field(default="", max_length=40)
     notify: bool = True
 
 
@@ -144,6 +137,6 @@ class AdminCheckout(BaseModel):
 async def orders_checkout(req: AdminCheckout, _me: dict = Depends(admin_auth.require("orders.checkout"))):
     """The Val team checks out a member's cart for them from the admin."""
     try:
-        return await sms_bridge.admin_checkout(req.member, req.day, req.slot, req.address, req.notify)
+        return await sms_bridge.admin_checkout(req.member, req.day, req.slot, req.address, req.address_line, req.promo, req.notify)
     except ValueError as ex:
         return JSONResponse({"message": str(ex)}, status_code=400)

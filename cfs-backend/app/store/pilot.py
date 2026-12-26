@@ -49,42 +49,52 @@ def _clock(t: str) -> str:
     return f"{h % 12 or 12}{f':{m:02d}' if m else ''} {'AM' if h < 12 else 'PM'}"
 
 
-def orders_today(now: dt.datetime, skip: str | None = None) -> int:
+def orders_today(now: dt.datetime) -> int:
     """Orders placed today in Phoenix, however they came in. Canceled ones don't count."""
-    return sum(1 for o in orders.all_orders() if o["id"] != skip and o["status"] != "canceled"
+    return sum(1 for o in orders.all_orders() if o["status"] != "canceled"
                and dt.datetime.fromtimestamp(o["placed_at"], PHOENIX).date() == now.date())
 
 
-def problem(skip: str | None = None) -> str | None:
+def problem() -> str | None:
     """Why a new order can't be placed right now, in words for the customer, or None."""
     try:
-        s = settings()
+        return _problem(settings())
     except Exception:
         return "Val can't take orders right now."
+
+
+def _problem(s: dict[str, Any]) -> str | None:
     now = dt.datetime.fromtimestamp(time.time(), PHOENIX)
     hours = f" from {_clock(s['open'])} to {_clock(s['close'])}" if s["open"] else ""
     if s["days"] is not None and now.weekday() not in s["days"]:
         return f"Val takes orders on {', '.join(DAYS[d] for d in s['days'])}{hours}, Phoenix time."
     if s["open"] and not s["open"] <= now.strftime("%H:%M") < s["close"]:
         return f"Val takes orders{hours}, Phoenix time."
-    if s["daily_cap"] is not None and orders_today(now, skip) >= s["daily_cap"]:
+    if s["daily_cap"] is not None and orders_today(now) >= s["daily_cap"]:
         return "Val has taken all the orders it can for today."
     return None
 
 
-def place(order: dict[str, Any]) -> dict[str, Any]:
-    """Save a new order if the limits allow it, else raise Closed. One at a time, so two orders
-    arriving together can't both take the last place under the cap."""
-    for _ in range(50):
+def place(order: dict[str, Any], key: str = "") -> dict[str, Any]:
+    """Save a new order if the limits allow it, else raise Closed. One at a time, so two orders arriving
+    together can't both take the last place under the cap. `key` is the checkout's own mark for this order:
+    sent twice (a slow connection, a second tap), the same customer gets the order that was already placed."""
+    sent = f"club:order-sent:{order.get('member')}:{key}" if key else ""
+    for _ in range(100):
         if kv.claim(LOCK, 15):
             break
         time.sleep(0.1)
     else:
         raise Closed("Val is busy with other orders right now.")
     try:
-        why = problem(skip=order.get("id"))
+        if sent and (before := orders.get(kv.fetch(sent) or "")):
+            return {**before, "repeat": True}
+        why = problem()
         if why:
             raise Closed(why)
-        return orders.add(order)
+        o = orders.add(order)
+        if sent:
+            kv.save(sent, o["id"], 60 * 60 * 24)
+        return o
     finally:
         kv.delete(LOCK)

@@ -20,8 +20,8 @@ ALPHABET = "ACDEFGHJKMNPQRTUVWXY34679"  # nothing that sounds or looks like some
 
 
 def _save(g: dict[str, Any]) -> dict[str, Any]:
-    kv.put(KEY + g["id"], g, TTL_S)
-    kv.put(CODE + g["code"], g["id"], TTL_S)
+    kv.save(KEY + g["id"], g, TTL_S)
+    kv.save(CODE + g["code"], g["id"], TTL_S)
     return g
 
 
@@ -33,12 +33,12 @@ def create() -> dict[str, Any]:
 
 
 def get(gid: str | None) -> dict[str, Any] | None:
-    return kv.get(KEY + gid) if gid and re.fullmatch(r"g_[0-9a-f]{32}", gid) else None
+    return kv.fetch(KEY + gid) if gid and re.fullmatch(r"g_[0-9a-f]{32}", gid) else None
 
 
 def by_code(code: str | None) -> dict[str, Any] | None:
     code = re.sub(r"[^A-Z0-9]", "", (code or "").upper())
-    return get(kv.get(CODE + code)) if len(code) == 4 else None
+    return get(kv.fetch(CODE + code)) if len(code) == 4 else None
 
 
 def touch(g: dict[str, Any]) -> None:
@@ -47,9 +47,9 @@ def touch(g: dict[str, Any]) -> None:
 
 
 def update(gid: str, **fields: Any) -> None:
-    with kv.lock(KEY + gid):
-        if g := get(gid):
-            _save({**g, **fields})
+    if g := get(gid):
+        kv.change(KEY + gid, lambda now: {**(now or g), **fields}, TTL_S)
+        kv.save(CODE + g["code"], gid, TTL_S)
 
 
 def joined(g: dict[str, Any], member: str) -> None:

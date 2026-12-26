@@ -7,7 +7,7 @@
     "category": "Flower",
     "strain_type": "Indica",
     "format": "3.5 g (1/8 oz)",
-    "potency": "25.2% THC",
+    "potency": "24.66% THC",
     "effects": [
       "relaxed",
       "sleepy",
@@ -55,7 +55,7 @@
     "category": "Flower",
     "strain_type": "Hybrid",
     "format": "3.5 g (1/8 oz)",
-    "potency": "25.2% THC",
+    "potency": "26.38% THC",
     "effects": [
       "calm",
       "happy"
@@ -78,7 +78,7 @@
     "category": "Flower",
     "strain_type": "Indica",
     "format": "3.5 g (1/8 oz)",
-    "potency": "23.6% THC",
+    "potency": "23.63% THC",
     "effects": [
       "relaxed",
       "sleepy",
@@ -102,7 +102,7 @@
     "category": "Flower",
     "strain_type": "Hybrid",
     "format": "3.5 g (1/8 oz)",
-    "potency": "23.0% THC",
+    "potency": "23% THC",
     "effects": [
       "calm",
       "happy"
@@ -125,7 +125,7 @@
     "category": "Pre-rolls",
     "strain_type": "Sativa",
     "format": "14 × 0.5 g pre-rolls",
-    "potency": "33.1% THC",
+    "potency": "31.48% THC",
     "effects": [
       "energetic",
       "happy",
@@ -245,7 +245,7 @@
     "category": "Vapes",
     "strain_type": "Sativa",
     "format": "1 g cartridge",
-    "potency": "86.9% THC",
+    "potency": "86.93% THC",
     "effects": [
       "energetic",
       "happy",
@@ -293,7 +293,7 @@
     "category": "Vapes",
     "strain_type": "Sativa",
     "format": "1 g all-in-one",
-    "potency": "86.1% THC",
+    "potency": "86.3% THC",
     "effects": [
       "creative",
       "energetic",
@@ -365,7 +365,7 @@
     "category": "Edibles",
     "strain_type": "Indica",
     "format": "100 mg pack",
-    "potency": "103 mg THC · 109 mg CBD",
+    "potency": "90.86 mg THC · 98.87 mg CBD",
     "effects": [
       "relaxed",
       "sleepy",
@@ -389,7 +389,7 @@
     "category": "Edibles",
     "strain_type": "Indica",
     "format": "100 mg pack",
-    "potency": "106 mg THC",
+    "potency": "99.37 mg THC",
     "effects": [
       "relaxed",
       "sleepy",
@@ -413,7 +413,7 @@
     "category": "Edibles",
     "strain_type": "Sativa",
     "format": "100 mg pack",
-    "potency": "105 mg THC",
+    "potency": "96.92 mg THC",
     "effects": [
       "energetic",
       "happy",
@@ -437,7 +437,7 @@
     "category": "Edibles",
     "strain_type": "Hybrid",
     "format": "100 mg pack",
-    "potency": "110 mg THC · 299 mg CBD",
+    "potency": "93.93 mg THC · 264.19 mg CBD",
     "effects": [
       "calm",
       "happy",
@@ -461,7 +461,7 @@
     "category": "Edibles",
     "strain_type": "Sativa",
     "format": "100 mg pack",
-    "potency": "104 mg THC",
+    "potency": "103.58 mg THC",
     "effects": [
       "energetic",
       "happy",
@@ -603,7 +603,7 @@
     "category": "Topicals",
     "strain_type": "Hybrid",
     "format": "100 mg lotion",
-    "potency": "115 mg THC · 107 mg CBD",
+    "potency": "102.18 mg THC · 111.06 mg CBD",
     "effects": [
       "calm",
       "happy",
@@ -627,7 +627,7 @@
     "category": "Topicals",
     "strain_type": "Hybrid",
     "format": "20 mg patch",
-    "potency": "20 mg THC",
+    "potency": "19.96 mg THC",
     "effects": [
       "calm",
       "happy",
@@ -651,7 +651,7 @@
     "category": "Topicals",
     "strain_type": "Hybrid",
     "format": "10 mg patch",
-    "potency": "9 mg THC · 9 mg CBD",
+    "potency": "8.51 mg THC · 9.05 mg CBD",
     "effects": [
       "calm",
       "happy",
@@ -675,7 +675,7 @@
     "category": "Topicals",
     "strain_type": "Hybrid",
     "format": "100 mg balm",
-    "potency": "98 mg THC · 105 mg CBD",
+    "potency": "93.48 mg THC · 94.74 mg CBD",
     "effects": [
       "calm",
       "happy",

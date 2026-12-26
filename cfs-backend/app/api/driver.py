@@ -24,7 +24,6 @@ router = APIRouter(prefix="/driver")
 
 PREMISES = config.load("compliance.json")["premises"]
 PREMISES_AT = [-112.024, 33.4373]  # [lng, lat] of Val (the Onfleet hub)
-ADDRESSES = config.load("member.json")["addresses"]
 
 # Demo pay: guaranteed base plus distance, plus the member's whole tip.
 BASE_PAY = 5.50
@@ -38,17 +37,10 @@ def _miles(a: list[float], b: list[float]) -> float:
     return round(2 * 3958.8 * math.asin(math.sqrt(h)) * 1.3, 1)
 
 
-def _location(o: dict) -> list[float] | None:
-    for a in ADDRESSES:
-        if a.get("location") and (a["label"] == o.get("address_label") or a["line"] == o.get("address_line")):
-            return a["location"]
-    return None
-
-
 def drive_minutes(o: dict) -> int | None:
     """The estimated drive from Val to this member, as the driver app counts it down. None when the address
     has no known spot, or the driver has another order on the road (the time to this one isn't known then)."""
-    where = _location(o)
+    where = o.get("address_at")
     if not where or not orders.sole_stop(o):
         return None
     return _minutes(_miles(PREMISES_AT, where)) - 4
@@ -60,10 +52,10 @@ def _minutes(miles: float) -> int:
 
 def _view(o: dict) -> dict:
     """An order as a driver sees it."""
-    m = shop.MEMBERS.get(o.get("member") or "") or {}
+    m = o.get("customer") or {}  # their name when they ordered
     first = m.get("first") or "Member"
     last = (m.get("last") or "").strip()
-    where = _location(o)
+    where = o.get("address_at")
     miles = _miles(PREMISES_AT, where) if where else 4.2
     tip = float(o.get("tip") or 0)
     distance = round(miles * PER_MILE, 2)

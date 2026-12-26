@@ -6,8 +6,10 @@ from unittest import mock
 from fastapi.testclient import TestClient
 
 from app.channels import admin_text, onfleet, sms_bridge
+from app.core import admin_auth
 from app.main import app
-from app.store import admins, kv, orders
+from app.store import accounts, admins, kv, orders
+from tests import people
 
 OWNER, STAFF, STRANGER, MEMBER = "+16025550101", "+16025550102", "+16025550199", "+16025550150"
 api = TestClient(app)
@@ -16,8 +18,8 @@ api = TestClient(app)
 class Base(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         assert not kv.SHARED and sms_bridge.DRY_RUN and not onfleet.ENABLED
-        kv._mem.clear(), kv._mem_exp.clear(), kv._mem_lists.clear()
-        sms_bridge.state.update(outbox=[], registered=[MEMBER], replies=0, active=True)
+        people.fresh(), people.add("scott")
+        sms_bridge.state.update(outbox=[], replies=0, active=True)
         sms_bridge.state["threads"].clear()
         self.customer = []  # texts that reached Val as a customer
 
@@ -39,15 +41,19 @@ class Base(unittest.IsolatedAsyncioTestCase):
         return self.sent(handle)[n:]
 
     def sign_in(self, phone):
-        api.post("/admin/auth/code", json={"phone": phone})
+        request = api.post("/admin/auth/code", json={"phone": phone}).json()["request"]
         code = re.match(r"\d{6}", self.sent(f"+1{admins.phone10(phone)}")[-1])[0]
-        return {"x-admin-session": api.post("/admin/auth/verify", json={"phone": phone, "code": code}).json()["token"]}
+        return {"x-admin-session": api.post("/admin/auth/verify", json={"phone": phone, "request": request, "code": code}).json()["token"]}
 
     def staff(self):
         return admins.add(STAFF, "Sam", "staff", by="test")
 
+    def shopper(self, phone):
+        """Give this number a customer account too."""
+        accounts.create(phone, first="Sam", last="Shopper", email="sam@example.com", plan="Val Monthly", id_checked_at=1.0)
+
     def order(self, paid=True, **kw):
-        return orders.add({"member": "scott", "lines": [{"id": next(iter(__import__("app.agent.shop", fromlist=["x"]).BY_ID)), "qty": 1}],
+        return orders.add({"member": "scott", "customer": {"first": "Scott", "last": "Tester"}, "lines": [{"id": next(iter(__import__("app.agent.shop", fromlist=["x"]).BY_ID)), "qty": 1}],
                            "total": 20, "payment": {"status": "authorized" if paid else "awaiting"}, **kw})
 
 
@@ -73,7 +79,7 @@ class Texts(Base):
 
     async def test_starts_as_customer_exits_and_times_out(self):
         self.staff()
-        sms_bridge.state["registered"].append(STAFF)
+        self.shopper(STAFF)
         await self.text(STAFF, "orders")
         self.assertEqual(len(self.customer), 1)
         await self.text(STAFF, "admin", "exit", "two gummies please")
@@ -85,7 +91,7 @@ class Texts(Base):
 
     async def test_removal_ends_admin_mode_at_once_even_if_added_again(self):
         self.staff()
-        sms_bridge.state["registered"].append(STAFF)
+        self.shopper(STAFF)
         await self.text(STAFF, "admin")
         admins.remove(STAFF)
         self.assertEqual(await self.text(STAFF, "orders"), [])
@@ -126,7 +132,7 @@ class Texts(Base):
 
     async def test_phrases_and_commands_that_work_without_admin_mode(self):
         self.staff()
-        sms_bridge.state["registered"].append(STAFF)
+        self.shopper(STAFF)
         got = []
 
         async def run(a, args, text):
@@ -198,27 +204,34 @@ class SignIn(Base):
 
     def test_unlisted_number_gets_no_code_and_the_same_answer(self):
         a, b = (api.post("/admin/auth/code", json={"phone": p}) for p in (STRANGER, OWNER))
-        self.assertEqual((a.status_code, a.json()), (b.status_code, b.json()))
+        self.assertEqual((a.status_code, a.json().keys(), len(a.json()["request"])), (b.status_code, b.json().keys(), len(b.json()["request"])))
         self.assertEqual(self.sent(STRANGER), [])
-        self.assertEqual(api.post("/admin/auth/verify", json={"phone": STRANGER, "code": "000000"}).status_code, 401)
+        self.assertEqual(api.post("/admin/auth/verify", json={"phone": STRANGER, "request": a.json()["request"], "code": "000000"}).status_code, 401)
+
+    def code(self, visitor=""):
+        """Ask for a code as the owner: (request id, the code they were texted)."""
+        kv._mem.pop(f"club:codes:wait:admin:6025550101:{visitor or 'unknown'}", None)
+        n = len(self.sent(OWNER))
+        request = api.post("/admin/auth/code", json={"phone": OWNER}, headers={"x-club-visitor": visitor}).json()["request"]
+        texts = self.sent(OWNER)[n:]
+        return request, texts[0][:6] if texts else None
+
+    def verify(self, request, code):
+        return api.post("/admin/auth/verify", json={"phone": OWNER, "request": request, "code": code}).status_code
 
     def test_code_works_once_and_allows_five_tries(self):
-        self.sign_in(OWNER)
-        code = self.sent(OWNER)[-1][:6]
-        self.assertEqual(api.post("/admin/auth/verify", json={"phone": OWNER, "code": code}).status_code, 401)
-        kv.delete("club:admin:wait:6025550101")
-        api.post("/admin/auth/code", json={"phone": OWNER})
-        code = self.sent(OWNER)[-1][:6]
+        request, code = self.code()
+        self.assertEqual((self.verify(request, code), self.verify(request, code)), (200, 401))
+        request, code = self.code()
         for _ in range(5):
-            api.post("/admin/auth/verify", json={"phone": OWNER, "code": "nope"})
-        self.assertEqual(api.post("/admin/auth/verify", json={"phone": OWNER, "code": code}).status_code, 401)
+            self.verify(request, "nope")
+        self.assertEqual(self.verify(request, code), 401)
 
     def test_code_and_session_expire(self):
-        api.post("/admin/auth/code", json={"phone": OWNER})
-        code = self.sent(OWNER)[-1][:6]
+        request, code = self.code()
         with mock.patch.object(time, "time", return_value=time.time() + 601):
-            self.assertEqual(api.post("/admin/auth/verify", json={"phone": OWNER, "code": code}).status_code, 401)
-        kv.delete("club:admin:wait:6025550101")
+            self.assertEqual(self.verify(request, code), 401)
+        kv._mem.clear(), kv._mem_exp.clear()
         h = self.sign_in(OWNER)
         with mock.patch.object(time, "time", return_value=time.time() + 12 * 3600 + 1):
             self.assertEqual(api.get("/admin/overview", headers=h).status_code, 401)
@@ -228,9 +241,29 @@ class SignIn(Base):
             api.post("/admin/auth/code", json={"phone": OWNER})
         self.assertEqual(len(self.sent(OWNER)), 1)
         for _ in range(8):
-            kv.delete("club:admin:wait:6025550101")
-            api.post("/admin/auth/code", json={"phone": OWNER})
+            self.code()
         self.assertLessEqual(len(self.sent(OWNER)), 5)
+
+    def test_a_stranger_asking_for_codes_doesnt_lock_the_owner_out(self):
+        mine, code = self.code("1.1.1.1")
+        for _ in range(8):
+            theirs, _c = self.code("6.6.6.6")
+            self.verify(theirs, "000000")
+        self.assertEqual(self.verify(mine, code), 200)  # their requests didn't replace this code or use up its tries
+        self.assertTrue(self.code("1.1.1.1")[1])  # and there's still room for the owner to ask again
+
+    def test_the_answer_takes_as_long_for_a_stranger(self):
+        async def slow(*_a):
+            time.sleep(0.05)
+            return "x" * 20
+
+        took = []
+        with mock.patch.object(admin_auth, "ANSWER_S", 0.2), mock.patch.object(admin_auth.codes, "send", slow):
+            for p in (OWNER, STRANGER):
+                t = time.monotonic()
+                api.post("/admin/auth/code", json={"phone": p})
+                took.append(time.monotonic() - t)
+        self.assertTrue(all(0.2 <= t < 0.3 for t in took), took)
 
     def test_sign_out(self):
         h = self.sign_in(OWNER)
@@ -240,9 +273,9 @@ class SignIn(Base):
     def test_store_down_is_not_access_and_not_a_silent_removal(self):
         self.staff()
         h = self.sign_in(OWNER)
-        with mock.patch.object(kv, "fetch", side_effect=OSError("down")):
+        with mock.patch.object(kv, "fetch", side_effect=kv.Unavailable("down")):
             self.assertEqual(api.get("/admin/overview", headers=h).status_code, 503)
-        with mock.patch.object(kv, "save", side_effect=OSError("down")):
+        with mock.patch.object(kv, "save", side_effect=kv.Unavailable("down")):
             self.assertEqual(api.delete("/admin/team/6025550102", headers=h).status_code, 503)
         self.assertIsNotNone(admins.get(STAFF))
 
@@ -257,7 +290,7 @@ class SignIn(Base):
 
     def test_find_cart(self):
         h, o = self.sign_in(OWNER), self.order()
-        for q in ("scott", "scott@gmail.com", o["id"], o["id"][3:]):
+        for q in ("scott", "scott@example.com", "602 555 0150", o["id"], o["id"][3:]):
             self.assertEqual([c["id"] for c in api.get("/admin/carts/find", headers=h, params={"q": q}).json()["carts"]], ["scott"], q)
         self.assertEqual(api.get("/admin/carts/find", headers=h, params={"q": "zzz"}).json()["carts"], [])
 

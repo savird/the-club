@@ -27,7 +27,7 @@ STEP = {"calling": 0, "ringing": 1, "answered": 2}
 
 
 def all_calls() -> list[dict[str, Any]]:
-    return kv.get(KEY) or []
+    return kv.fetch(KEY) or []
 
 
 def get(cid: str) -> dict[str, Any] | None:
@@ -41,22 +41,21 @@ def add(*, member: str | None, phone: str, via: str, provider: str, status: str 
         "id": secrets.token_hex(8), "key": secrets.token_hex(12), "at": now, "member": member, "guest": guest, "phone": phone,
         "via": via, "provider": provider, "status": status, "resolved": False, "updated": now,
     }
-    with kv.lock(KEY):
-        kv.put(KEY, [call, *all_calls()][:MAX], TTL_S)
+    kv.change(KEY, lambda calls: [call, *(calls or [])][:MAX], TTL_S)
     return call
 
 
 def update(cid: str, **fields: Any) -> dict[str, Any] | None:
     """Change one call. Its status only moves forward, and an outcome is never replaced: reports can
     arrive late, and the caller's leg ends as "completed" however the call went."""
-    with kv.lock(KEY):
-        calls = all_calls()
-        c = next((c for c in calls if c["id"] == cid), None)
+    def edit(calls: list | None) -> list | None:
+        c = next((c for c in calls or [] if c["id"] == cid), None)
         if not c:
             return None
-        new = fields.get("status")
+        change, new = dict(fields), fields.get("status")
         if new and (c["status"] in FINAL or (new not in FINAL and STEP[new] < STEP.get(c["status"], 0))):
-            fields.pop("status")
-        c.update({k: v for k, v in fields.items() if v is not None}, updated=time.time())
-        kv.put(KEY, calls, TTL_S)
-        return c
+            change.pop("status")
+        c.update({k: v for k, v in change.items() if v is not None}, updated=time.time())
+        return calls
+
+    return next((c for c in kv.change(KEY, edit, TTL_S) or [] if c["id"] == cid), None)
