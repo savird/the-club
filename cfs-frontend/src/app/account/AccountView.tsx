@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Eye, ThumbsDown, ThumbsUp } from "lucide-react";
-import { MEMBER_SAVED, PAST_ORDERS, PERSONA, money } from "@/lib/data";
+import { BANK_CONNECTED, MEMBER_SAVED, PAST_ORDERS, PERSONA, money } from "@/lib/data";
 import { useMember } from "@/lib/session";
 import { ReorderButton } from "@/components/shop/ReorderButton";
 import { SiteFooter } from "@/components/SiteChrome";
@@ -67,7 +67,7 @@ export function AccountView() {
                     />
                   </div>
                 )}
-                <Row label="Pay with" value={<span className="tnum">{me.bank}</span>} action="Change" />
+                {BANK_CONNECTED && <Row label="Pay with" value={<span className="tnum">{me.bank}</span>} action="Change" />}
                 <Row label="ID" value="Verified at sign-up" />
               </dl>
             </section>

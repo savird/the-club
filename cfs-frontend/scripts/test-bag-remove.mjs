@@ -64,9 +64,21 @@ const cases = {
     ok(await until(() => p.getByRole("heading", { name: "Items (2)" }).isVisible()), "checkout: the item is removed");
     ok((await summary(p).innerText()) !== before, "checkout: summary updates");
     ok(await until(async () => (await serverCart("idris")) === [Y, Z].sort().join()), "checkout: Val's copy updates");
-    await p.locator('[data-val="ach-agree"] input').check();
+    await p.getByLabel("Promo code").fill("pilot");
+    await p.getByRole("button", { name: "Apply" }).click();
+    await p.getByText("This order is free").waitFor();
+    await p.route("**/api/orders", (q) => q.fulfill({ status: 502, body: "{}" }));
     await p.locator('[data-val="place-order"]').click();
-    await p.waitForURL("**/orders/**", { timeout: 25000 });
+    ok(await until(() => p.getByText("Your order wasn’t placed").isVisible()), "checkout: an order that couldn't be saved says so");
+    ok(p.url().includes("/checkout") && (await removeBtn(p, Y).count()) === 1, "checkout: and the bag is kept");
+    await p.unroute("**/api/orders");
+    await p.route("**/api/orders", (q) => q.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ message: "We're closed until 9 AM.", closed: true }) }));
+    await p.locator('[data-val="place-order"]').click();
+    ok(await until(() => p.getByText("We're closed until 9 AM. Your order wasn’t placed").isVisible()), "checkout: a refused order shows why");
+    ok(p.url().includes("/checkout") && (await removeBtn(p, Y).count()) === 1 && !(await p.evaluate(() => JSON.stringify(localStorage))).includes("placedAt"), "checkout: the bag is kept and no order is recorded");
+    await p.unroute("**/api/orders");
+    await p.locator('[data-val="place-order"]').click(); // try again
+    await p.waitForURL("**/orders/**", { timeout: 45000 });
     const id = new URL(p.url()).pathname.split("/").pop();
     const o = await fetch(`${A}/orders/${id}`).then((r) => r.json());
     ok(o.lines.map((l) => l.id).sort().join() === [Y, Z].sort().join(), "checkout: the order holds only what was left");
@@ -104,7 +116,9 @@ const cases = {
     await until(async () => (await label(one.p)).includes("2 items"));
     await removeBtn(one.p, X).click();
     await fetch(`${A}/admin/cart`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ member: "scott", op: "add", id: Z, qty: 1 }) });
-    await sleep(9000); // several slow round trips: refused, fetched, combined, sent again
+    // several slow round trips: refused, fetched, combined, sent again
+    await until(async () => (await serverCart("scott")) === [Y, Z].sort().join(), 25000);
+    await sleep(2500); // and it stays that way
     ok(!(await serverCart("scott")).includes(X) && (await removeBtn(one.p, X).count()) === 0, "slow connection: a change by the team doesn't bring a removed item back");
     ok((await serverCart("scott")).includes(Z), "slow connection: the team's change is kept");
     await one.ctx.close(); await two.ctx.close();

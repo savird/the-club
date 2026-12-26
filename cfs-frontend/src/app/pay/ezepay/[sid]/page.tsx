@@ -7,6 +7,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import Link from "next/link";
+import { BANK_CONNECTED } from "@/lib/data";
 
 type Session = {
   id: string;
@@ -261,7 +263,19 @@ function PayPage() {
   );
 }
 
+/** No bank is connected: a payment link must not show an account or look like it can take money. */
+function NotAvailable() {
+  return (
+    <main className="container-club grid min-h-dvh content-center py-16">
+      <h1 className="display text-[40px]">Bank payment isn&rsquo;t available yet</h1>
+      <p className="mt-4 max-w-[52ch] text-[var(--color-muted)]">No bank account is linked and nothing has been charged.</p>
+      <p className="mt-8"><Link href="/shop" className="btn btn-primary">Back to the shop</Link></p>
+    </main>
+  );
+}
+
 export default function Page() {
+  if (!BANK_CONNECTED) return <NotAvailable />;
   return (
     <Suspense fallback={null}>
       <PayPage />
