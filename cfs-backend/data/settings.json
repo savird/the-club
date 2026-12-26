@@ -1,5 +1,11 @@
 {
-  "tax_rate": 0.161,
+  "_tax_note": "Adult-use cannabis sold in Phoenix: 5.6% state + 0.7% Maricopa County + 2.8% city (business code 420) + 16% marijuana excise tax (A.R.S. 42-5452). Arizona Department of Revenue rate tables, effective 2026-12-01; no change on 2027-01-01. Medical patients don't owe the excise tax (9.1% in all), but members' medical status isn't recorded.",
+  "tax_rate": 0.251,
+  "service_fee_pct": 5,
+  "payments": {
+    "_note": "No bank is connected. Until one is, the website takes only orders a promo code makes free (promos.json).",
+    "bank_connected": false
+  },
   "delivery_slots": {
     "Today": [
       "6:00–7:00 PM",
@@ -13,7 +19,7 @@
     ]
   },
   "membership": {
-    "_note": "Demo fees for the pitch; set by Copperstate before launch.",
+    "_note": "Final (confirmed by the owner 2026-12-26). Nothing is billed until a bank is connected.",
     "monthly": 12,
     "yearly": 99
   },
@@ -23,10 +29,8 @@
     "pct": 25
   },
   "subscribe": {
-    "_note": "Subscribe & Save (replaces the monthly box): each item repeats on its own schedule. pct off every subscribed delivery; pct_multi once a member has multi_at or more subscriptions.",
+    "_note": "Subscribe & Save: each item repeats on its own schedule, `pct` off every subscribed delivery. Taken after the member price and the box.",
     "pct": 5,
-    "pct_multi": 10,
-    "multi_at": 3,
     "weeks": [
       1,
       2,

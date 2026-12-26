@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, IdCard, MapPin, MessageCircle, Repeat, Truck } from "lucide-react";
 import { BoxMeter } from "@/components/cart";
-import { PERSONA, PRODUCTS, SUBSCRIBE, byId, everyLabel, money, plateAlt, plateImage, subscribePrice, type Product } from "@/lib/data";
+import { PERSONA, PRODUCTS, SERVICE_FEE_PCT, SUBSCRIBE, byId, everyLabel, money, plateAlt, plateImage, subscribePrice, type Product } from "@/lib/data";
 import { arrives, isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
+import { DeliveryNote } from "@/components/DeliveryNote";
+import { LabProfile } from "@/components/shop/LabProfile";
 import { ProductArt } from "@/components/ProductArt";
 import { Aurora } from "@/components/Aurora";
 import { ValAvatar } from "@/components/brand";
@@ -36,7 +38,7 @@ function reviewsFor(p: Product) {
   const fx = p.effects.slice(0, 2).join(" and ");
   return [
     { stars: 5, title: "Exactly what the label says", body: `Consistent from one order to the next. I'd describe it as ${fx}.${p.flavor[0] ? ` The ${p.flavor[0]} note is real, not a gimmick.` : ""}` },
-    { stars: Math.round(p.rating) >= 5 ? 5 : 4, title: "Good value at the member price", body: `Cheaper than the shop down the road once you count the free delivery. Arrived in about an hour and the driver checked ID at the door.` },
+    { stars: Math.round(p.rating) >= 5 ? 5 : 4, title: "Good value at the member price", body: `Cheaper than the shop down the road. The driver checked ID at the door.` },
     { stars: 4, title: p.category === "Edibles" ? "Go slow the first time" : "Nice, but know your dose", body: p.category === "Edibles" ? "I took one and waited like the label says. Glad I did. Easy to share with friends who are new to this." : "Stronger than I expected for the size. Val suggested starting small and that was the right call." },
   ];
 }
@@ -137,10 +139,9 @@ function BuyOptions({
   const [weeks, setWeeks] = useState(current?.weeks ?? SUBSCRIBE.default_weeks);
   const [done, setDone] = useState(false);
   // the rate counting this item, so a third subscription shows the higher rate it unlocks
-  const pct = subs.pct === SUBSCRIBE.pct_multi || (!current && subs.subs.length + 1 >= SUBSCRIBE.multi_at) ? SUBSCRIBE.pct_multi : SUBSCRIBE.pct;
+  const pct = SUBSCRIBE.pct;
   const base = member ? p.member_price : p.retail_price;
   const subPrice = subscribePrice(p.member_price, pct);
-  const toMulti = SUBSCRIBE.multi_at - subs.subs.length - (current ? 0 : 1);
 
   const option = (value: "once" | "subscribe", children: React.ReactNode) => (
     <label
@@ -193,11 +194,6 @@ function BuyOptions({
                   <select value={weeks} onChange={(e) => { setWeeks(+e.target.value); setDone(false); }} className="field h-8 flex-1 px-2.5 text-[13px]" aria-label="Delivery frequency">
                     {SUBSCRIBE.weeks.map((w) => <option key={w} value={w}>{everyLabel(w).toLowerCase()}</option>)}
                   </select>
-                </span>
-                <span className="mt-2 block text-[12px] text-[var(--color-muted)]">
-                  {toMulti > 0
-                    ? `Save ${SUBSCRIBE.pct_multi}% on everything with ${SUBSCRIBE.multi_at} or more subscriptions (${toMulti} more to go).`
-                    : `You're at ${SUBSCRIBE.pct_multi}% off with ${SUBSCRIBE.multi_at}+ subscriptions.`}
                 </span>
               </span>
             )}
@@ -257,7 +253,7 @@ export function ProductDetail({ id }: { id: string }) {
   const router = useRouter();
   const { add, lines, setChatOpen } = useShop();
   const [qty, setQty] = useState(1);
-  const { member, signedIn } = useSession();
+  const { member } = useSession();
   const inCart = lines.find((l) => l.id === p.id)?.qty ?? 0;
   const dist = distribution(p.rating);
   const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -305,7 +301,8 @@ export function ProductDetail({ id }: { id: string }) {
 
           <div className="mt-8 border-t border-[var(--color-hairline)] pt-7">
             <ProductPrice p={p} size={30} detail />
-            <p className="mt-3 text-[13px] text-[var(--color-muted)]">Free delivery · Tax calculated at checkout</p>
+            <p className="mt-3 text-[13px] text-[var(--color-muted)]">Free delivery* · Tax and a {SERVICE_FEE_PCT}% service fee are added at checkout</p>
+            <DeliveryNote className="mt-1.5" />
           </div>
 
           <p className={`mt-6 text-[13px] ${p.in_stock ? "text-[var(--color-ivory)]" : "text-[var(--color-clay)]"}`}>
@@ -329,12 +326,12 @@ export function ProductDetail({ id }: { id: string }) {
             <div className="flex gap-3">
               <Truck size={16} strokeWidth={1.25} className="mt-0.5 shrink-0" aria-hidden />
               <dt className="sr-only">Delivery</dt>
-              <dd><span className="font-medium">Free delivery</span> tonight, 7:00 to 8:00 PM</dd>
+              <dd>Pick your delivery window at checkout</dd>
             </div>
             <div className="flex gap-3 text-[var(--color-muted)]">
               <MapPin size={16} strokeWidth={1.25} className="mt-0.5 shrink-0" aria-hidden />
               <dt className="sr-only">Address</dt>
-              <dd>{signedIn ? `Deliver to ${me.first}, Phoenix 85018` : "Delivering across Phoenix"}</dd>
+              <dd>{me.addresses[0] ? `Deliver to ${me.first}, ${me.addresses[0].label}` : "Delivering across Phoenix"}</dd>
             </div>
             <div className="flex gap-3 text-[var(--color-muted)]">
               <IdCard size={16} strokeWidth={1.25} className="mt-0.5 shrink-0" aria-hidden />
@@ -345,7 +342,6 @@ export function ProductDetail({ id }: { id: string }) {
           <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13px]">
             <dt className="text-[var(--color-muted)]">Delivered by</dt><dd>Val courier</dd>
             <dt className="text-[var(--color-muted)]">Sold by</dt><dd>Val</dd>
-            <dt className="text-[var(--color-muted)]">Payment</dt><dd>{member ? "Your linked bank" : "Bank link, set up when you join"}</dd>
           </dl>
           {!member && (
             <p className="mt-5 flex flex-wrap items-center gap-1.5 text-[13px]">
@@ -381,7 +377,8 @@ export function ProductDetail({ id }: { id: string }) {
             ))}
           </ul>
         </div>
-        <table className="w-full self-start border-t border-[var(--color-ivory)] lg:col-span-5 lg:col-start-8">
+        <div className="self-start lg:col-span-5 lg:col-start-8">
+        <table className="w-full border-t border-[var(--color-ivory)]">
           <tbody>
             <Row k="Brand" v={p.brand} />
             <Row k="Type" v={p.strain_type} />
@@ -391,6 +388,8 @@ export function ProductDetail({ id }: { id: string }) {
             <Row k="Effects" v={p.effects.map(cap).join(", ")} />
           </tbody>
         </table>
+        <LabProfile id={p.id} />
+        </div>
       </section>
 
       {/* Related */}

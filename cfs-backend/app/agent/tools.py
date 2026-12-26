@@ -7,9 +7,9 @@ from pydantic import BaseModel, Field, ValidationError
 from app.core import config
 from app.channels import rep_call
 from app.agent import shop
+from app.store import accounts, guests, orders
 
 SLOTS: dict[str, list[str]] = config.load("settings.json")["delivery_slots"]
-ADDRESS_IDS = [a["id"] for a in config.load("member.json")["addresses"]]
 CATEGORIES = ["Flower", "Pre-rolls", "Vapes", "Edibles", "Concentrates", "Topicals"]
 Emit = Callable[[dict], None]
 
@@ -97,7 +97,7 @@ _TOOLS = [
     },
     {
         "name": "get_member_profile",
-        "description": "Return the member's name, plan, likes, dislikes, past orders (with product ids), the_usual (their most recent order, ready to add) and this week's picks you chose for them.",
+        "description": "Return the member's name, plan, saved delivery addresses, past orders (with product ids) and the_usual (their most recent order, ready to add; null when they haven't ordered yet).",
         "input_schema": {"type": "object", "properties": {}},
     },
     {
@@ -107,21 +107,33 @@ _TOOLS = [
     },
     {
         "name": "go_to_checkout",
-        "description": "Only members can have you place an order (place_order); for a guest you can only take them to checkout, where they join first. Take the member to checkout: the page opens the cart and clicks Proceed to checkout, then you fill in checkout in front of them with your own cursor. Call when they say to buy now, check out, place the order, pay now or 'buy it'. Add the items first. Pass the delivery day, window and address when they name them ('8pm' means the window starting at 8:00 PM; 'home' or 'my house' means the home address). Set place_order true only when they clearly ask to pay or place the order now; then you press Place order for them. Fails if the cart is empty, over a purchase limit, or the window doesn't exist.",
+        "description": "Only members can have you place an order (place_order); for a guest you can only take them to checkout, where they join first. Take the member to checkout: the page opens the cart and clicks Proceed to checkout, then you fill in checkout in front of them with your own cursor. Call when they say to buy now, check out, place the order, pay now or 'buy it'. Add the items first. Pass the delivery day, window and address when they name them ('8pm' means the window starting at 8:00 PM). Set place_order true only when they clearly ask to pay or place the order now; then you press Place order for them. Fails if the cart is empty, over a purchase limit, or the window doesn't exist.",
         "input_schema": {
             "type": "object",
             "properties": {
                 "delivery_day": {"type": "string", "enum": list(SLOTS)},
                 "delivery_window": {"type": "string", "enum": sorted({s for v in SLOTS.values() for s in v})},
-                "address": {"type": "string", "enum": ADDRESS_IDS},
+                "address": {"type": "string", "description": "The label of one of their saved addresses (get_member_profile). Leave out for their usual one."},
+                "promo_code": {"type": "string", "description": "Text messages only: the promo code exactly as the member typed it. Never suggest, guess or make one up."},
                 "place_order": {"type": "boolean"},
             },
         },
     },
     {
         "name": "call_representative",
-        "description": "Ring a human representative of Val on the phone. Call it when the shopper asks for a person, a human, a representative, customer service or a call back, or is upset in a way you can't fix. It only rings the representative; it does not connect the shopper to a conversation.",
-        "input_schema": {"type": "object", "properties": {}},
+        "description": "Get the shopper on the phone with a person from the Val team. Call it when they ask for a person, a human, a representative, customer service or a call back, or are upset in a way you can't fix. It calls the shopper's own phone; when they pick up, someone from the team is rung for them. A member is called on the number on file. A guest has none on file: ask for their number first and pass it as phone. It returns as soon as the call starts, before anyone has picked up, so nobody is connected yet.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "phone": {"type": "string", "description": "Guests only: the 10-digit US number they gave you to be called on"},
+                "later": {"type": "boolean", "description": "true when they'd rather be called back than have their phone ring now. No call is placed; their number goes to whoever is on support"},
+            },
+        },
+    },
+    {
+        "name": "check_call",
+        "description": "How a call from call_representative is going right now: ringing, connected, missed and so on. Call it before saying anything about whether they were connected or whether anyone picked up.",
+        "input_schema": {"type": "object", "properties": {"call_id": {"type": "string", "description": "The call_id call_representative returned"}}, "required": ["call_id"]},
     },
     {
         "name": "suggest_replies",
@@ -176,11 +188,21 @@ class _Checkout(BaseModel):
     delivery_day: str | None = None
     delivery_window: str | None = None
     address: str | None = None
+    promo_code: str | None = Field(default=None, max_length=40)
     place_order: bool = False
 
 
 class _Replies(BaseModel):
     replies: list[str] = Field(min_length=1)
+
+
+class _Call(BaseModel):
+    phone: str = Field(default="", max_length=40)
+    later: bool = False
+
+
+class _CallId(BaseModel):
+    call_id: str = Field(min_length=1, max_length=40)
 
 
 class _Empty(BaseModel):
@@ -198,7 +220,8 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "get_member_profile": _Empty,
     "get_bundles": _Empty,
     "go_to_checkout": _Checkout,
-    "call_representative": _Empty,
+    "call_representative": _Call,
+    "check_call": _CallId,
     "suggest_replies": _Replies,
 }
 
@@ -216,10 +239,12 @@ def _missing(pid: str) -> Outcome:
     return Outcome(content=f"No product with id {pid}. Use search_catalog to find real ids.", is_error=True)
 
 
-def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: bool = False, phone: bool = False, member_id: str | None = None) -> Outcome:
+def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: bool = False, phone: bool = False, member_id: str | None = None,
+             guest: str | None = None, visitor: str = "", origin: str = "") -> Outcome:
     """Runs one tool against this turn's cart. Mutates `cart`; sends UI events through `emit`.
     `member` is False for a guest: no profile, and no placing orders on their behalf.
-    `phone` is True for a real text thread (sms_bridge): there is no page, so placing an order is instant."""
+    `phone` is True for a real text thread (sms_bridge): there is no page, so placing an order is instant.
+    `guest` is the guest's cart id; `visitor` and `origin` are who is asking for a call, and the site's address."""
     schema = SCHEMAS.get(name)
     if schema is None:
         return Outcome(content=f"Unknown tool {name}", is_error=True)
@@ -281,15 +306,15 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
         case "get_member_profile":
             if not member:
                 return Outcome(content="The shopper is a guest, not signed in. There is no profile; don't use a name or past orders.", is_error=True)
-            return _json(shop.member_profile(member_id))
+            me = accounts.get(member_id)
+            return _json(shop.member_profile(me, orders.of(me["id"]))) if me else Outcome(content="Their profile couldn't be read.", is_error=True)
         case "get_bundles":
             return _json({"box": shop.box_offer(cart)})
         case "go_to_checkout":
             if not cart:
                 return Outcome(content="The cart is empty. Add something first.", is_error=True)
-            problem = shop.limit_problem(cart)
-            if problem and not (phone and a.get("place_order")):  # by text, the state check runs after your reply
-                return Outcome(content=f"Checkout blocked by Arizona's purchase limit: {problem} Ask the member what to remove.", is_error=True)
+            if problem := shop.limit_problem(cart):
+                return Outcome(content=f"This can't be ordered as it is. {problem} Tell them, and ask what to take off.", is_error=True)
             day = a.get("delivery_day") or ("Today" if a.get("delivery_window") in SLOTS["Today"] else None)
             if not day and a.get("delivery_window"):
                 day = next((d for d, ws in SLOTS.items() if a["delivery_window"] in ws), None)
@@ -306,29 +331,56 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
                 if not window:
                     options = "; ".join(f"{d}: {', '.join(ws)}" for d, ws in SLOTS.items())
                     return Outcome(content=f"Not placed: no delivery window yet. Windows are {options}. Ask which one.", is_error=True)
+                me = accounts.get(member_id)
+                where = accounts.address(me, a["address"]) if me else None
+                if not where:
+                    saved = ", ".join(x["label"] for x in (me or {}).get("addresses", []))
+                    return Outcome(content=(f"Not placed: they have no saved address called that. Saved: {saved}. Ask which one." if saved else
+                                            "Not placed: there's no delivery address on their account. They can add one on the website, under their account, then text you again."), is_error=True)
+                code = a.get("promo_code") or ""
+                if not shop.SETTINGS["payments"]["bank_connected"] and not code.strip():
+                    return Outcome(content="Not placed: bank payment isn't available yet, so an order needs a promo code. Ask if they have one. Don't suggest or hint at a code.", is_error=True)
+                if code.strip() and not shop.promo(code):
+                    return Outcome(content="Not placed: that promo code isn't valid. Tell them, and ask them to check it. Don't suggest a code.", is_error=True)
             plan = {"day": day, "window": window, "address": a.get("address"), "pay": wanted_pay and member}
+            if phone:
+                plan["promo"] = a.get("promo_code") or ""
             emit({"t": "checkout", **plan})
             if not member:
                 note = (
                     "The shopper is a guest, so you can't pay or place the order for them. They're being taken to checkout, "
-                    "where they join Val first (ID, state check, bank, plan), then choose delivery and pay themselves. "
+                    "where they join Val first (their mobile number, ID and plan), then choose delivery and place the order themselves. "
                     "Tell them that in one short line" + (" and that you can't place it for them until they're a member." if wanted_pay else ".")
                 )
             elif plan["pay"] and phone:
-                note = ("Right after your reply, the order goes through Arizona's purchase-limit check (the member sees "
-                        "'Checking your order with the Arizona Department of Health Services'). If it passes, it's placed and "
-                        "a confirmation text with the order number, total, window, address and driver goes out automatically; "
-                        "if not, they're told it couldn't be placed. Reply with one short, warm line (like 'Placing it now.') "
-                        "and no details.")
+                note = ("The order is placed right after your reply, and a text with the order number, total, window and address goes "
+                        "out automatically. If it can't be placed, they're told why. Reply with one short, warm line (like "
+                        "'Placing it now.') and no details, and don't say it's placed.")
             elif plan["pay"]:
                 note = "You'll fill in checkout with your cursor and place the order."
             else:
                 note = "The member is being taken to checkout to review it."
             return _json({"ok": True, "note": note, "plan": plan, "cart": shop.cart_view(cart)})
         case "call_representative":
-            ok, msg = rep_call.call_representative(shop.member(member_id).get("phone", "") if member else "", shop.member(member_id)["id"] if member else None)
-            return Outcome(content=msg + (" Tell the shopper in one short line what is happening." if ok
-                                          else " Tell the shopper plainly and offer to keep helping."), is_error=not ok)
+            m = accounts.get(member_id) if member else None  # a member is only called on the number in their profile
+            if not m and not rep_call.e164(a["phone"]):
+                return Outcome(content="No call placed: the shopper is a guest with no number on file. Ask for the 10-digit US number to call them on, then call this again with it.", is_error=True)
+            g = None if m else guests.get(guest)
+            r = rep_call.place(phone=m.get("phone", "") if m else a["phone"], member=m["id"] if m else None,
+                               guest=g["code"] if g else None, via="nora", visitor=visitor, origin=origin, later=a["later"])
+            if r["call"]:
+                emit({"t": "call", "id": r["call"], "status": r["status"], "text": r["message"]})  # the page shows how it goes, live
+            if not r["ok"]:
+                return Outcome(content=f"No call was placed. {r['message']} Tell the shopper exactly that and offer to keep helping. Don't say anyone was reached.", is_error=True)
+            if r["status"] == "requested":
+                return Outcome(content=f"No call was placed now. {r['message']} Say exactly that in one short line.")
+            return _json({"call_id": r["call"], "status": r["status"], "connected": r["status"] == "connected", "tell_them": r["message"],
+                          "note": "Say in one short line that their phone is about to ring. They are not connected to anyone yet, so don't say they are."})
+        case "check_call":
+            s = rep_call.status(a["call_id"])
+            if not s:
+                return Outcome(content="No call with that id. Don't say anyone was reached.", is_error=True)
+            return _json({"status": s["status"], "connected": s["status"] == "connected", "tell_them": s["message"]})
         case "suggest_replies":
             replies = [r.strip()[:40] for r in a["replies"] if r.strip()][:4]
             emit({"t": "chips", "items": replies})

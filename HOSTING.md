@@ -32,15 +32,14 @@ copy between services.
    | `SITE_PASSWORD` | a password for the demo (the username is `club`) |
 
    Optional, for **Speak to someone** (the header link, and Val when someone asks for a person).
-   Without these the link says calling isn't set up.
+   Without these no call is placed; the number is kept in the admin's Calls list to call back.
 
    | Name | Value |
    |---|---|
    | `TWILIO_ACCOUNT_SID` | from the Twilio console |
    | `TWILIO_AUTH_TOKEN` | from the Twilio console |
    | `TWILIO_FROM_NUMBER` | the Twilio number the call comes from |
-   | `REP_CALL_TO` | the phone that rings |
-   | `REP_CALL_LINE` | optional: what the call says after a 2-second pause |
+   | `REP_CALL_TO` | the usual support number, rung when nobody on the team is on support. Whoever answers presses 1 to take the call |
 
 4. Click **Deploy**. When it finishes, open the address Vercel shows, sign in with `club` and
    your password, and try the chat.

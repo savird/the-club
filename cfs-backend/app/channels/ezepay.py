@@ -21,6 +21,7 @@ import hashlib
 import hmac
 import json
 import random
+import secrets
 import string
 import time
 from datetime import date, datetime, timedelta, timezone
@@ -30,11 +31,11 @@ import os
 
 from app.agent import shop
 from app.core import config
-from app.store import kv, orders
+from app.store import accounts, cart_store, kv, orders
 
 AZ = timezone(timedelta(hours=-7))
 PAYEE = "Val Dispensary"
-SECRET = os.getenv("EZEPAY_POSTBACK_SECRET", "ezepay-test-mode-secret")
+SECRET = os.getenv("EZEPAY_POSTBACK_SECRET") or secrets.token_hex(32)  # unset: only this process can sign one
 PAYMENTS_KEY = "club:ezepay:payments"
 SESSIONS_KEY = "club:ezepay:sessions"
 POSTBACKS_KEY = "club:ezepay:postbacks"
@@ -45,8 +46,13 @@ CHANNELS = ("web", "text", "phone", "team", "autopay")
 RETURN_CODES = {"R01": "Insufficient funds", "R02": "Account closed", "R03": "No account / unable to locate", "R10": "Customer advises not authorized"}
 
 
+def connected() -> bool:
+    """Whether a real bank payment can be taken. While it can't, nobody is shown a payment that looks real."""
+    return bool(shop.SETTINGS["payments"]["bank_connected"])
+
+
 def _member_profile(mid: str | None) -> dict:
-    m = shop.MEMBERS.get(mid or "") or {}
+    m = accounts.get(mid) or {}
     return m
 
 
@@ -60,38 +66,33 @@ def _member_name(mid: str | None) -> str:
 
 def enrolled_account(mid: str | None) -> dict | None:
     """The member's enrolled bank account, as eZePay shows it (masked). Guests have none."""
-    if not mid or mid not in shop.MEMBERS:
-        return None
-    label = (config.load("member.json") or {}).get("bank") or "Checking ••••1234"
-    return {"label": label, "bank": "Chase"}
+    if not mid or not connected():
+        return None  # no bank is connected, so nobody has enrolled an account
+    return (accounts.get(mid) or {}).get("bank")
 
 
 def _rid(prefix: str, n: int = 8) -> str:
-    return prefix + "".join(random.choices(string.ascii_uppercase + string.digits, k=n))
+    return prefix + "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(n))
 
 
 # ---------- sessions (secure hand-off) ----------
 
 def _sessions() -> dict[str, dict]:
-    return kv.get(SESSIONS_KEY) or {}
+    return kv.fetch(SESSIONS_KEY) or {}
 
 
 def create_session(oid: str, channel: str = "web", return_path: str = "") -> dict | None:
     o = orders.get(oid)
     if not o:
         return None
-    sessions = _sessions()
     # one open session per order (a second Place order or text reuses it)
-    for s in sessions.values():
-        if s["order"] == oid and s["status"] == "open":
-            return s
-    sid = _rid("cs_", 12).lower()
+    if s := next((s for s in _sessions().values() if s["order"] == oid and s["status"] == "open"), None):
+        return s
+    sid = _rid("cs_", 24).lower()
     s = {"id": sid, "order": oid, "member": o.get("member"), "amount": o.get("total") or 0, "channel": channel if channel in CHANNELS else "web",
          "return_path": return_path or f"/orders/{oid}", "status": "open", "created_at": time.time()}
-    sessions[sid] = s
     # keep the newest 200
-    keep = dict(sorted(sessions.items(), key=lambda kv_: -kv_[1]["created_at"])[:200])
-    kv.put(SESSIONS_KEY, keep, TTL_S)
+    kv.change(SESSIONS_KEY, lambda now: dict(sorted({**(now or {}), sid: s}.items(), key=lambda kv_: -kv_[1]["created_at"])[:200]), TTL_S)
     orders.set_payment(oid, {**(o.get("payment") or {}), "status": (o.get("payment") or {}).get("status") or "awaiting", "session": sid, "channel": s["channel"]})
     return s
 
@@ -114,10 +115,11 @@ def session_view(sid: str) -> dict | None:
 
 def authorize(sid: str, account: Any = "enrolled") -> dict:
     """The member approves the ACH debit on the payment page."""
-    sessions = _sessions()
-    s = sessions.get(sid)
+    s = _sessions().get(sid)
     if not s:
         raise ValueError("This payment link has expired.")
+    if not connected():
+        raise ValueError("Bank payment isn't available yet. Nothing has been charged.")
     if s["status"] == "paid":
         return {"payment": get_payment(s.get("payment") or ""), "return_path": s["return_path"]}
     if account == "enrolled":
@@ -134,10 +136,18 @@ def authorize(sid: str, account: Any = "enrolled") -> dict:
             raise ValueError("Enter the account number.")
         label = f"{'Savings' if account.get('type') == 'savings' else 'Checking'} ••••{number[-4:]}"
     pay = record_payment(s["order"], s["channel"], label)
-    s.update(status="paid", payment=pay["id"], paid_at=time.time())
-    sessions[sid] = s
-    kv.put(SESSIONS_KEY, sessions, TTL_S)
+    _session_paid(sid, pay["id"])
     return {"payment": pay, "return_path": s["return_path"]}
+
+
+def _session_paid(sid: str, pid: str) -> None:
+    def edit(sessions: dict | None) -> dict | None:
+        if not sessions or sid not in sessions:
+            return None
+        sessions[sid].update(status="paid", payment=pid, paid_at=time.time())
+        return sessions
+
+    kv.change(SESSIONS_KEY, edit, TTL_S)
 
 
 def _aba_ok(r: str) -> bool:
@@ -148,7 +158,7 @@ def _aba_ok(r: str) -> bool:
 # ---------- payments + postbacks ----------
 
 def all_payments() -> list[dict]:
-    return kv.get(PAYMENTS_KEY) or []
+    return kv.fetch(PAYMENTS_KEY) or []
 
 
 def get_payment(pid: str) -> dict | None:
@@ -156,9 +166,7 @@ def get_payment(pid: str) -> dict | None:
 
 
 def _save_payment(p: dict) -> None:
-    ps = [x for x in all_payments() if x["id"] != p["id"]]
-    ps.insert(0, p)
-    kv.put(PAYMENTS_KEY, ps[:500], TTL_S)
+    kv.change(PAYMENTS_KEY, lambda ps: [p, *(x for x in ps or [] if x["id"] != p["id"])][:500], TTL_S)
 
 
 def record_payment(oid: str, channel: str, account_label: str) -> dict:
@@ -220,13 +228,13 @@ def handle_postback(body: bytes, header: str) -> dict:
         prev = (orders.get(p["order"]) or {}).get("payment") or {}
         o = orders.set_payment(p["order"], {**prev, **info})
         if status == "authorized" and o:
+            cart_store.order_done(o.get("member"), o["id"], o.get("lines") or [])  # bought: out of the bag
             _start_delivery(o)
     return {"ok": True}
 
 
 def _log_postback(entry: dict) -> None:
-    log_ = kv.get(POSTBACKS_KEY) or []
-    kv.put(POSTBACKS_KEY, [entry, *(log_ if isinstance(log_, list) else [])][:100], TTL_S)
+    kv.change(POSTBACKS_KEY, lambda log_: [entry, *(log_ or [])][:100], TTL_S)
 
 
 def _start_delivery(o: dict) -> None:
@@ -273,6 +281,8 @@ def return_payment(pid: str, code: str = "R01") -> dict | None:
 
 def pay_with_enrolled(oid: str, channel: str) -> dict:
     """Phone (IVR/CSR) or team payment: debit the member's enrolled account for the order."""
+    if not connected():
+        raise ValueError("No bank is connected, so a payment can't be taken.")
     o = orders.get(oid)
     if not o:
         raise ValueError("No such order.")
@@ -284,10 +294,7 @@ def pay_with_enrolled(oid: str, channel: str) -> dict:
     p = record_payment(oid, channel, acct["label"])
     sid = (o.get("payment") or {}).get("session")
     if sid:
-        sessions = _sessions()
-        if sid in sessions:
-            sessions[sid].update(status="paid", payment=p["id"], paid_at=time.time())
-            kv.put(SESSIONS_KEY, sessions, TTL_S)
+        _session_paid(sid, p["id"])
     return p
 
 
@@ -342,24 +349,23 @@ def _autopay_on(mid: str) -> bool:
 
 
 def set_autopay(mid: str, on: bool) -> None:
-    cur = kv.get(AUTOPAY_KEY) or {}
-    cur[mid] = bool(on)
-    kv.put(AUTOPAY_KEY, cur, TTL_S)
+    kv.change(AUTOPAY_KEY, lambda cur: {**(cur or {}), mid: bool(on)}, TTL_S)
 
 
 def autopay_view(mid: str) -> dict | None:
-    if mid not in shop.MEMBERS:
+    a = accounts.get(mid)
+    if not a:
         return None
     settings = config.load("settings.json")
     price = float((settings.get("membership") or {}).get("monthly") or 12)
-    plan = (config.load("member.json") or {}).get("plan") or "Val Monthly"
+    plan = a["plan"]
     acct = enrolled_account(mid) or {}
     on = _autopay_on(mid)
     today = datetime.now(AZ).date()
     first_next = (today.replace(day=1) + timedelta(days=32)).replace(day=1)
     statements = []
     this_month = today.replace(day=1)
-    for back in range(0, 4):  # this month first, then the 3 before
+    for back in range(0, 4) if connected() else []:  # this month first, then the 3 before; no bank, no bills
         start = this_month
         for _ in range(back):
             start = (start - timedelta(days=1)).replace(day=1)

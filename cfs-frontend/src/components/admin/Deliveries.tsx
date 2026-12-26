@@ -39,7 +39,7 @@ export function Deliveries() {
     <>
       <PageHeader
         title="Deliveries"
-        sub="Orders from the website and by text. Move them along and the member’s tracking page follows within seconds. Val texts the member when it’s packed, out for delivery, delivered or canceled."
+        sub="Orders from the website and by text. Move them along and the member’s tracking page follows within seconds. Val texts the member when it’s out for delivery, delivered or canceled."
       >
         <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[var(--color-muted)]">
           <input type="checkbox" className="accent-[var(--color-ink)]" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
@@ -184,6 +184,12 @@ function OrderCard({ o, notify }: { o: Order; notify: boolean }) {
         </div>
       )}
       {o.status === "delivered" && o.driver && <p className="mt-3 text-[12.5px] text-[var(--color-muted)]">Delivered by {o.driver.name}</p>}
+      {o.rating && (
+        <p className="mt-1.5 text-[12.5px]">
+          <span className="tnum">Driver rated {o.rating.stars} of 5</span>
+          {o.rating.comment && <span className="block text-[var(--color-muted)]">“{o.rating.comment}”</span>}
+        </p>
+      )}
 
       {next && (
         <div className="mt-3 flex items-center gap-2">

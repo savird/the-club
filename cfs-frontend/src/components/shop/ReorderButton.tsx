@@ -1,6 +1,7 @@
 "use client";
 
 import { Repeat } from "lucide-react";
+import { findProduct } from "@/lib/data";
 import { useShop } from "./ShopState";
 
 /** Puts every item from a past order back in the cart and opens it. */
@@ -10,7 +11,7 @@ export function ReorderButton({ lines, className = "btn-text text-[14px]" }: { l
     <button
       className={className}
       onClick={() => {
-        lines.forEach((l) => add(l.id, l.qty, false));
+        lines.filter((l) => findProduct(l.id)).forEach((l) => add(l.id, l.qty, false));
         setCartOpen(true);
       }}
     >

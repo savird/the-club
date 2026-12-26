@@ -2,26 +2,16 @@
 
 import { useRef } from "react";
 import { Minus, Plus, X } from "lucide-react";
-import { BOX, boxDiscount, bundleFor, byId, MEMBER_SAVE_PCT, money, unitPrice, type Product } from "@/lib/data";
+import { BOX, bundleFor, byId, MEMBER_SAVE_PCT, money, SERVICE_FEE_PCT, unitPrice, type Product } from "@/lib/data";
+import { itemTotals } from "@/lib/pricing";
 import { ProductArt } from "./ProductArt";
 import { useSession } from "@/lib/session";
 
 export type Line = { id: string; qty: number; fresh?: boolean };
 
 export function totals(lines: Line[]) {
-  let retail = 0;
-  let base = 0;
-  let count = 0;
-  for (const l of lines) {
-    const p = byId(l.id);
-    retail += p.retail_price * l.qty;
-    base += unitPrice(p, l.qty) * l.qty;
-    count += l.qty;
-  }
-  // The Box: a full box (any BOX.size items) takes BOX.pct off the member subtotal.
-  const box = boxDiscount(count, base);
-  const member = Math.round((base - box) * 100) / 100;
-  return { retail, base, box, boxed: box > 0, toBox: Math.max(0, BOX.size - count), member, savings: retail - member, count };
+  const { retail, base, box, items: member, count } = itemTotals(lines);
+  return { retail, base, box, boxed: box > 0, toBox: Math.max(0, BOX.size - count), member, savings: Math.round((retail - member) * 100) / 100, count };
 }
 
 /** Progress toward a full box: three slots that fill with what's in the cart. */
@@ -98,6 +88,20 @@ export function Stepper({
         <Plus size={14} />
       </button>
     </div>
+  );
+}
+
+/** Takes a product out of the bag. */
+export function RemoveButton({ name, onClick, className = "" }: { name: string; onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Remove ${name}`}
+      className={`group/remove inline-flex min-h-11 items-center ${className}`}
+    >
+      <span className="btn-text text-[13px] text-[var(--color-muted)] group-hover/remove:text-[var(--color-ivory)]">Remove</span>
+    </button>
   );
 }
 
@@ -263,6 +267,10 @@ export function SavingsBreakdown({
   );
 }
 
+const AtCheckout = () => (
+  <div className="text-[12px] text-[var(--color-muted)]">Tax, a {SERVICE_FEE_PCT}% service fee and your tip are added at checkout.</div>
+);
+
 export function CartSummary({ lines }: { lines: Line[] }) {
   const { member } = useSession();
   const t = totals(lines);
@@ -281,6 +289,7 @@ export function CartSummary({ lines }: { lines: Line[] }) {
           <dt className="font-medium">Subtotal</dt>
           <dd className="num text-[26px] leading-none">{money(t.retail)}</dd>
         </div>
+        <AtCheckout />
       </dl>
     );
   return (
@@ -298,6 +307,7 @@ export function CartSummary({ lines }: { lines: Line[] }) {
         <dt className="font-medium">Subtotal</dt>
         <dd className="num text-[26px] leading-none">{money(t.member)}</dd>
       </div>
+      <AtCheckout />
     </dl>
   );
 }

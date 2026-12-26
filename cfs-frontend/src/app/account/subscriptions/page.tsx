@@ -1,9 +1,11 @@
 "use client";
 
+import { DeliveryNote } from "@/components/DeliveryNote";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ChevronDown, Landmark, MessageCircle, Repeat, SkipForward, Undo2, X } from "lucide-react";
-import { PERSONA, SUBSCRIBE, byId, everyLabel, money, subscribePrice } from "@/lib/data";
+import { BANK_CONNECTED, BOX, PERSONA, SUBSCRIBE, byId, everyLabel, money, subscribePrice } from "@/lib/data";
+import { itemTotals } from "@/lib/pricing";
 import { SiteFooter } from "@/components/SiteChrome";
 import { ShopHeader } from "@/components/shop/ShopHeader";
 import { SignedInOnly } from "@/components/SignedInOnly";
@@ -13,7 +15,6 @@ import { useSession } from "@/lib/session";
 
 export default function Subscriptions() {
   const { subs, pct, update, cancel } = useSubscriptions();
-  const toMulti = Math.max(0, SUBSCRIBE.multi_at - subs.length);
 
   // Upcoming deliveries, Amazon style: items arriving the same day travel together.
   const byDate = new Map<string, Subscription[]>();
@@ -36,24 +37,6 @@ export default function Subscriptions() {
             Each item arrives on its own schedule at the member price, then {pct}% off. Change how often, skip a delivery or cancel anytime.
           </p>
 
-          {/* the rate, and how to reach the higher one */}
-          <div data-subscribe-rate className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-none bg-[var(--color-brass)]/[0.09] px-5 py-4 ring-1 ring-[var(--color-brass)]/30">
-            <p className="num text-[40px] leading-none text-[var(--color-brass)]">{pct}%</p>
-            <div className="min-w-[220px] flex-1">
-              <p className="font-medium">{toMulti ? `You're saving ${pct}% on every subscribed delivery` : `You've unlocked ${SUBSCRIBE.pct_multi}% off`}</p>
-              <p className="text-[14px] text-[var(--color-muted)]">
-                {toMulti
-                  ? `Subscribe to ${toMulti} more item${toMulti === 1 ? "" : "s"} to save ${SUBSCRIBE.pct_multi}% on all of them.`
-                  : `${SUBSCRIBE.multi_at} or more subscriptions take ${SUBSCRIBE.pct_multi}% off every one.`}
-              </p>
-            </div>
-            <div className="flex gap-1.5" aria-hidden>
-              {Array.from({ length: SUBSCRIBE.multi_at }, (_, i) => (
-                <span key={i} className={`h-px w-8 ${i < subs.length ? "bg-[var(--color-brass)]" : "bg-[var(--color-brass)]/20"}`} />
-              ))}
-            </div>
-          </div>
-
           <div className="mt-12 grid gap-12 lg:grid-cols-[1fr_360px] lg:gap-16">
             <section aria-labelledby="upcoming">
               <h2 id="upcoming" className="display text-[28px]">Upcoming deliveries</h2>
@@ -66,6 +49,7 @@ export default function Subscriptions() {
               ) : (
                 dates.map((d) => {
                   const group = byDate.get(d)!;
+                  const due = itemTotals(group, true); // the box counts here too, as it does at checkout
                   return (
                     <div key={d} className="mt-6" data-delivery={d}>
                       <div className="flex items-baseline justify-between gap-4 border-b border-[var(--color-hairline)] pb-2">
@@ -74,7 +58,8 @@ export default function Subscriptions() {
                         </p>
                         <p className="tnum text-[14px] text-[var(--color-muted)]">
                           {group.reduce((n, s) => n + s.qty, 0)} item{group.reduce((n, s) => n + s.qty, 0) === 1 ? "" : "s"} ·{" "}
-                          {money(group.reduce((n, s) => n + lineTotal(s), 0))}
+                          {money(due.items)}
+                          {due.box > 0 && ` with the box ${BOX.pct}% off`}
                         </p>
                       </div>
                       <ul className="divide-y divide-[var(--color-hairline)]">
@@ -94,7 +79,8 @@ export default function Subscriptions() {
                   <CalendarDays size={16} strokeWidth={1.4} aria-hidden /> Next delivery
                 </p>
                 <p className="display mt-2 text-[32px] leading-tight" aria-live="polite">{dates[0] ? longDate(dates[0]) : "None scheduled"}</p>
-                <p className="mt-3 text-[14px] text-[var(--color-muted)]">We&rsquo;ll text you two days before. Delivery is always free.</p>
+                <p className="mt-3 text-[14px] text-[var(--color-muted)]">We&rsquo;ll text you two days before. Free delivery.*</p>
+                <DeliveryNote className="mt-1.5" />
                 <dl className="mt-6 space-y-2 border-t border-[var(--color-hairline)] pt-4 text-[14px]">
                   <div className="flex justify-between"><dt className="text-[var(--color-muted)]">Subscriptions</dt><dd className="tnum">{subs.length}</dd></div>
                   <div className="flex justify-between"><dt className="text-[var(--color-muted)]">Your rate</dt><dd className="tnum font-medium text-[var(--color-brass)]">{pct}% off</dd></div>
@@ -115,7 +101,7 @@ export default function Subscriptions() {
             </aside>
           </div>
 
-          <AutoPay />
+          {BANK_CONNECTED ? <AutoPay /> : <NoBilling />}
         </main>
       </SignedInOnly>
       <SiteFooter />
@@ -200,6 +186,18 @@ function billDate(v?: number | string | null) {
   return Number.isNaN(+d) ? String(v) : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: typeof v === "number" ? "America/Phoenix" : "UTC" });
 }
 
+/** No bank is connected, so there's no account to show and no bill has been paid. */
+function NoBilling() {
+  return (
+    <section aria-labelledby="billing" className="mt-16 border-t border-[var(--color-hairline)] pt-12">
+      <h2 id="billing" className="display text-[28px]">Billing</h2>
+      <p className="mt-4 max-w-[60ch] text-[14px] text-[var(--color-muted)]">
+        Bank payment isn&rsquo;t available yet. No bank account is linked, and nothing is being charged for your membership or your subscriptions.
+      </p>
+    </section>
+  );
+}
+
 /** Auto-pay with eZePay (pay-by-bank) and the member's statements, each opening to its line items. */
 function AutoPay() {
   const { memberId } = useSession();
@@ -207,7 +205,7 @@ function AutoPay() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const q = `/api/ezepay/autopay?member=${encodeURIComponent(memberId ?? "")}`;
+  const q = "/api/ezepay/autopay";
 
   const load = useCallback(async () => {
     const r = await fetch(q, { cache: "no-store" }).catch(() => null);

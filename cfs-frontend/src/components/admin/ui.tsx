@@ -47,11 +47,14 @@ export function Avatar({ m, size = 40 }: { m: Pick<Member, "first" | "last">; si
 }
 
 const CALL_PILL: Record<CallStatus, { label: string; tone: Tone }> = {
+  calling: { label: "Calling", tone: "quiet" },
   ringing: { label: "Ringing", tone: "quiet" },
+  answered: { label: "Waiting for us", tone: "warn" },
   connected: { label: "Connected", tone: "good" },
   missed: { label: "Missed", tone: "bad" },
   unanswered: { label: "Didn’t pick up", tone: "warn" },
   failed: { label: "Failed", tone: "bad" },
+  requested: { label: "Wants a call back", tone: "warn" },
 };
 export const ORDER_LABEL: Record<OrderStatus, string> = {
   confirmed: "Confirmed",
@@ -100,7 +103,7 @@ export function CallRow({ c, showWho = true }: { c: Call; showWho?: boolean }) {
       <span className={`grid size-9 shrink-0 place-items-center rounded-full ${needs ? "bg-[var(--color-clay)]/10 text-[var(--color-clay)]" : "bg-[var(--color-ink)]/[0.05] text-[var(--color-muted)]"}`}>
         <Icon size={15} strokeWidth={1.7} aria-hidden />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-[calc(100%-52px)] sm:basis-0">
         {showWho && (
           <p className="text-[15px] font-medium">
             {m ? (
@@ -115,14 +118,20 @@ export function CallRow({ c, showWho = true }: { c: Call; showWho?: boolean }) {
         )}
         <p className={showWho ? "text-[13px] text-[var(--color-muted)]" : "text-[14px]"}>
           {VIA[c.via]} · <time>{ago(c.at, now)}</time>
+          {!!c.told?.length && ` · texted to ${c.told.join(", ")}`}
         </p>
       </div>
       <CallPill s={c.status} resolved={c.resolved} />
-      {needs && m && (
+      {c.guest && showWho && (
+        <Link className="btn-text text-[13px]" href={`/admin/calls?g=${c.guest}`}>
+          Cart {c.guest}
+        </Link>
+      )}
+      {needs && c.phone && (
         <button
           className="btn btn-sm btn-primary h-8 px-3"
           onClick={async () => {
-            const err = await callBack(m.id, c.id);
+            const err = await callBack(c.member, c.id);
             if (err) alert(err);
           }}
         >

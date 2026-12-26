@@ -42,29 +42,6 @@ async def sms_reset():
     return sms_bridge.reset()
 
 
-@router.post("/sms/weekly")
-async def sms_weekly():
-    """Val texts this week's picks to the registered member (the weekly routine, on demand)."""
-    try:
-        return await sms_bridge.send_weekly()
-    except Exception as e:
-        return JSONResponse({"message": str(e)}, status_code=400)
-
-
-class SmsRegister(BaseModel):
-    phone: str = Field(min_length=7, max_length=30)
-
-
-@router.post("/sms/register")
-async def sms_register(req: SmsRegister):
-    """The join flow registers the member's mobile so they can text Val (no separate login)."""
-    try:
-        s = sms_bridge.register(req.phone)
-        return {"ok": True, "nora_number": s["nora_number"], "texting": s["active"]}
-    except ValueError as e:
-        return JSONResponse({"message": str(e)}, status_code=400)
-
-
 @router.get("/sms/info")
 async def sms_info():
     """What the website shows: whether texting is live, and Val's number."""

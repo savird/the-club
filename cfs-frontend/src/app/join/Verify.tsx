@@ -5,7 +5,7 @@ import { AlertCircle, Camera, Check, RotateCcw, ScanLine, Upload } from "lucide-
 
 /* ------------------------------------------------------------------
    Document capture: a card-shaped frame with corner guides. Any image
-   works; it is shown only in this tab and never uploaded or saved.
+   works. It's sent to be read when they ask for the check, and never stored.
    ------------------------------------------------------------------ */
 
 function Corners() {
@@ -26,18 +26,18 @@ export function CaptureFrame({
   image,
   onImage,
   scanning = false,
-  sample,
 }: {
   id: string;
   label: string;
   image: string | null;
-  onImage: (url: string | null) => void;
+  onImage: (url: string) => void;
   scanning?: boolean;
-  sample?: React.ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
-  const take = (f?: File) => f && f.type.startsWith("image/") && onImage(URL.createObjectURL(f));
+  // iPad can hand over a photo from Files with no type; its name still says what it is
+  const isPhoto = (f: File) => f.type.startsWith("image/") || (!f.type && /\.(jpe?g|png|webp|gif|hei[cf])$/i.test(f.name));
+  const take = (f?: File) => f && isPhoto(f) && onImage(URL.createObjectURL(f));
 
   return (
     <div>
@@ -60,11 +60,9 @@ export function CaptureFrame({
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={image} alt="" className="absolute inset-0 size-full object-cover" />
-        ) : sample ? (
-          <div className="absolute inset-0">{sample}</div>
         ) : null}
 
-        {!image && !sample && (
+        {!image && (
           <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
             <Camera size={26} strokeWidth={1.3} className="text-[var(--color-muted)]" aria-hidden />
             <p className="mt-3 text-[14px]">Place the card inside the frame</p>
@@ -79,17 +77,20 @@ export function CaptureFrame({
         {scanning && (
           <span className="scan-line pointer-events-none absolute inset-x-4 h-[2px] rounded-full bg-[var(--color-brass)] shadow-[0_0_16px_4px_rgb(17_17_17/0.45)]" aria-hidden />
         )}
-        <input ref={input} id={id} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={(e) => take(e.target.files?.[0])} />
+        <input ref={input} id={id} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={(e) => {
+          take(e.target.files?.[0]);
+          e.target.value = ""; // so choosing the same photo again still counts
+        }} />
       </div>
-      {(image || sample) && !scanning && (
+      {image && !scanning && (
         <button
           className="btn-text mt-2 inline-flex items-center gap-1.5 text-[13px] text-[var(--color-muted)]"
-          onClick={() => {
-            onImage(null);
-            input.current?.click();
-          }}
+          type="button"
+          aria-describedby={`${id}-label`}
+          // the current photo stays until there's a new one, so cancelling loses nothing
+          onClick={() => input.current?.click()}
         >
-          <RotateCcw size={13} aria-hidden /> Retake
+          <RotateCcw size={13} aria-hidden /> Retake or replace
         </button>
       )}
     </div>
@@ -106,7 +107,8 @@ export type DocResult = {
   problems: string[];
   under_21?: boolean;
   fields?: { name?: string | null; date_of_birth?: string; age?: number | null; number?: string; expires?: string; issuer?: string | null; marked_sample?: boolean; barcode?: string | null };
-  sample?: boolean;
+  /** Their sign-up timed out: the number has to be confirmed again. */
+  expired?: boolean;
 };
 
 /** Shrinks a photo to a sensible size for reading, as a JPEG data URL. */
@@ -122,25 +124,26 @@ async function toDataUrl(src: string, max = 1600): Promise<string> {
   return c.toDataURL("image/jpeg", 0.88);
 }
 
-/** Checks an ID or medical card. For an ID, `back` is the back photo: its barcode is checked against the front. */
-export async function verifyDocument(kind: "id" | "medical", photo: string, name: string, dob = "", backPhoto: string | null = null): Promise<DocResult> {
+/** Checks an ID against what they entered. The back photo's barcode is checked against the front. The server remembers the result. */
+export async function verifyDocument(d: { ticket: string; name: string; dob: string; front: string | null; back: string | null; sample?: boolean }): Promise<DocResult> {
+  const failed = (message = "The card couldn't be read right now. Try again."): DocResult => ({ ok: false, problems: [message] });
   try {
-    const image = await toDataUrl(photo);
+    const image = d.front ? await toDataUrl(d.front) : "";
     // the barcode needs more detail than the printed front
-    const back = backPhoto ? await toDataUrl(backPhoto, 2400) : "";
-    const r = await fetch("/api/val/verify", {
+    const back = d.back ? await toDataUrl(d.back, 2400) : "";
+    const r = await fetch("/api/account/id", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, image, back, name, dob }),
+      body: JSON.stringify({ ticket: d.ticket, name: d.name, dob: d.dob, image, back, sample: !!d.sample }),
     });
-    const d = await r.json();
-    return r.ok ? d : { ok: false, problems: [d.message || "The card couldn't be read right now. Try again."] };
+    const b = await r.json();
+    return r.ok ? b : { ...failed(typeof b.message === "string" ? b.message : undefined), expired: r.status === 401 };
   } catch {
-    return { ok: false, problems: ["The card couldn't be read right now. Try again."] };
+    return failed();
   }
 }
 
-/** Like useChecks, but holds on the last check until the real result is in. */
+/** Ticks through the checks, but holds on the last check until the real result is in. */
 export function useDocCheck(steps: string[], running: boolean, result: DocResult | null, msEach = 600) {
   const [n, setN] = useState(0);
   const cap = result ? steps.length : steps.length - 1;
@@ -172,24 +175,6 @@ export function FailCard({ title, problems, onRetry }: { title: string; problems
       </button>
     </div>
   );
-}
-
-/* ------------------------------------------------------------------
-   Verification checklist: ticks through its checks, then reports.
-   ------------------------------------------------------------------ */
-
-export function useChecks(steps: string[], running: boolean, msEach = 650) {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (!running) {
-      setN(0);
-      return;
-    }
-    if (n >= steps.length) return;
-    const t = setTimeout(() => setN((x) => x + 1), msEach);
-    return () => clearTimeout(t);
-  }, [running, n, steps.length, msEach]);
-  return { done: n, finished: running && n >= steps.length };
 }
 
 export function Checklist({ steps, done }: { steps: string[]; done: number }) {
@@ -231,88 +216,6 @@ export function ResultCard({ title, rows, note }: { title: string; rows: [string
       <p className="mt-4 flex items-center gap-1.5 text-[12px] text-[var(--color-faint)]">
         <ScanLine size={13} aria-hidden /> {note}
       </p>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------
-   Sample documents, for presenting without a real card. Generic
-   layouts marked SAMPLE; they copy no real state's design.
-   ------------------------------------------------------------------ */
-
-export function SampleId({ back = false }: { back?: boolean }) {
-  if (back) {
-    return (
-      <div className="flex size-full flex-col justify-between bg-[linear-gradient(135deg,#F3F0E9,#e6dccb)] p-[6%]">
-        <div className="h-[18%] rounded-[4px] bg-[repeating-linear-gradient(90deg,#111111_0_2px,transparent_2px_5px,#111111_5px_6px,transparent_6px_9px)] opacity-80" />
-        <div className="space-y-[3%]">
-          {[90, 72, 84].map((w) => (
-            <div key={w} className="h-[5px] rounded bg-[#111111]/15" style={{ width: `${w}%` }} />
-          ))}
-        </div>
-        <p className="text-[10px] tracking-[0.2em] text-[#111111]/50">SAMPLE · NOT A VALID ID</p>
-      </div>
-    );
-  }
-  return (
-    <div className="relative size-full bg-[linear-gradient(135deg,#F3F0E9,#e9dcc3)] p-[5.5%] text-[#111111]">
-      <div className="flex items-center justify-between">
-        <p className="text-[11px] font-semibold tracking-[0.18em]">IDENTIFICATION CARD</p>
-        <p className="rounded-[4px] bg-[#111111] px-1.5 py-0.5 text-[9px] font-semibold tracking-[0.15em] text-white">SAMPLE</p>
-      </div>
-      <div className="mt-[5%] flex gap-[5%]">
-        <div className="aspect-[3/4] w-[28%] rounded-none bg-[linear-gradient(180deg,#d8c7aa,#bfa985)]">
-          <svg viewBox="0 0 30 40" className="size-full opacity-60" aria-hidden>
-            <circle cx="15" cy="15" r="7" fill="#111111" />
-            <path d="M3 40c1-9 6-13 12-13s11 4 12 13z" fill="#111111" />
-          </svg>
-        </div>
-        <dl className="grid flex-1 grid-cols-2 content-start gap-x-3 gap-y-[2%] text-[10px] leading-tight">
-          <div className="col-span-2">
-            <dt className="text-[8px] tracking-[0.12em] opacity-60">NAME</dt>
-            <dd className="text-[13px] font-semibold">BARKER, SCOTT</dd>
-          </div>
-          <div>
-            <dt className="text-[8px] tracking-[0.12em] opacity-60">DOB</dt>
-            <dd className="font-semibold">04/18/1991</dd>
-          </div>
-          <div>
-            <dt className="text-[8px] tracking-[0.12em] opacity-60">EXPIRES</dt>
-            <dd className="font-semibold">04/18/2031</dd>
-          </div>
-          <div className="col-span-2">
-            <dt className="text-[8px] tracking-[0.12em] opacity-60">ID NO.</dt>
-            <dd className="font-semibold tracking-[0.08em]">D0000 4417 21</dd>
-          </div>
-        </dl>
-      </div>
-      <p className="absolute bottom-[4%] left-[5.5%] text-[8px] tracking-[0.18em] opacity-50">DEMO DOCUMENT · NOT VALID FOR ID</p>
-    </div>
-  );
-}
-
-export function SampleMedCard() {
-  return (
-    <div className="relative size-full bg-[linear-gradient(135deg,#eef3ee,#d9e4da)] p-[5.5%] text-[#21302a]">
-      <div className="flex items-center justify-between">
-        <p className="text-[11px] font-semibold tracking-[0.16em]">MEDICAL MARIJUANA PATIENT CARD</p>
-        <p className="rounded-[4px] bg-[#2e5b4f] px-1.5 py-0.5 text-[9px] font-semibold tracking-[0.15em] text-white">SAMPLE</p>
-      </div>
-      <dl className="mt-[7%] grid grid-cols-2 gap-x-4 gap-y-[6%] text-[10px] leading-tight">
-        <div className="col-span-2">
-          <dt className="text-[8px] tracking-[0.12em] opacity-60">PATIENT</dt>
-          <dd className="text-[13px] font-semibold">SCOTT BARKER</dd>
-        </div>
-        <div>
-          <dt className="text-[8px] tracking-[0.12em] opacity-60">CARD NO.</dt>
-          <dd className="font-semibold tracking-[0.08em]">MM-0000-4821</dd>
-        </div>
-        <div>
-          <dt className="text-[8px] tracking-[0.12em] opacity-60">EXPIRES</dt>
-          <dd className="font-semibold">09/30/2027</dd>
-        </div>
-      </dl>
-      <p className="absolute bottom-[5%] left-[5.5%] text-[9px] tracking-[0.2em] opacity-50">DEMO DOCUMENT · NOT ISSUED BY ANY STATE</p>
     </div>
   );
 }

@@ -1,75 +1,103 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { DEFAULT_MEMBER, findMember, memberById, type Member } from "@/lib/data";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Member } from "@/lib/data";
 
 /*
- * Demo session. Anyone can browse and fill a cart as a guest; checkout asks them to join.
- * Signing in uses one of the demo accounts (members.json), each with its own cart and text thread.
- * Joining as a guest signs them in as the demo account (scott). Kept in this browser only.
- *
- * URL overrides for demos and recordings: ?as=guest, ?as=member, ?as=<member id> (e.g. ?as=idris).
+ * Who is signed in. The sign-in itself is an httpOnly cookie the page can't read; this asks the server
+ * whose it is. Anyone can browse and fill a cart as a guest, and joins at checkout.
  */
 
-export type Session = { signedIn: boolean; member: boolean; memberId?: string };
-type SessionApi = Session & {
+type SessionApi = {
+  /** Whether we know yet who this is. */
   ready: boolean;
-  /** The signed-in member (only a fallback while signed out; pages check signedIn before showing it). */
+  signedIn: boolean;
+  /** Everyone with an account is a member. */
+  member: boolean;
+  memberId?: string;
   profile: Member;
-  /** Signs in when the email or mobile and password match a demo account; false otherwise. */
-  signIn: (login: string, password: string) => boolean;
-  signOut: () => void;
-  join: () => void;
+  /** The server just signed them in, joined them, or changed their account. */
+  signedInAs: (account: Member) => void;
+  signOut: () => Promise<void>;
+  /** The server said they aren't signed in after all (it ended, or someone else signed in): look again. */
+  recheck: () => Promise<void>;
 };
 
-const KEY = "club-session";
-const GUEST: Session = { signedIn: false, member: false };
+const NOBODY: Member = { id: "", first: "", last: "", email: "", phone: "", since: "", plan: "", addresses: [] };
 const Ctx = createContext<SessionApi | null>(null);
 
+/** Fired in this tab when a different account (or nobody) is signed in. */
+export const ACCOUNT_EVENT = "val-account";
+const TABS = "val-account-changed"; // a localStorage key: tells this browser's other tabs to look again
+let current = "";
+
+/** A localStorage key for things kept per account in this browser, so the next person to sign in doesn't see them. */
+export const accountKey = (base: string) => (current ? `${base}:${current}` : base);
+
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [s, setS] = useState<Session>(GUEST);
-  const [ready, setReady] = useState(false);
+  // undefined: not known yet · null: a guest
+  const [account, setAccount] = useState<Member | null | undefined>(undefined);
+  const asked = useRef(0);
+
+  const show = useCallback((a: Member | null) => {
+    asked.current++; // an older answer still on its way is out of date now
+    const changed = current !== (a?.id ?? "");
+    current = a?.id ?? "";
+    setAccount(a);
+    if (changed) window.dispatchEvent(new Event(ACCOUNT_EVENT));
+  }, []);
+
+  /** Asks the server, trying again until it answers: a member must never be shown as a guest because of a hiccup. */
+  const refresh = useCallback(async () => {
+    const mine = ++asked.current;
+    for (let wait = 500; mine === asked.current; wait = Math.min(wait * 2, 8000)) {
+      const r = await fetch("/api/account/me", { cache: "no-store" }).catch(() => null);
+      const d = r?.ok ? ((await r.json().catch(() => null)) as { account: Member | null } | null) : null;
+      if (mine !== asked.current) return;
+      if (d) return show(d.account);
+      await new Promise((done) => setTimeout(done, wait));
+    }
+  }, [show]);
 
   useEffect(() => {
-    let next = GUEST;
-    try {
-      const as = new URLSearchParams(window.location.search).get("as");
-      if (as === "guest") localStorage.removeItem(KEY);
-      else if (as) {
-        const m = as === "member" ? DEFAULT_MEMBER : memberById(as);
-        localStorage.setItem(KEY, JSON.stringify({ signedIn: true, member: true, memberId: m.id }));
-      }
-      const saved = localStorage.getItem(KEY);
-      if (saved) next = { ...GUEST, ...JSON.parse(saved) };
-      if (next.signedIn) next = { ...next, memberId: memberById(next.memberId).id };
-    } catch {}
-    setS(next);
-    setReady(true);
-  }, []);
+    const asking = asked;
+    void refresh();
+    // signed in or out in another tab, or back to a page the browser kept: look again
+    const onStorage = (e: StorageEvent) => e.key === TABS && void refresh();
+    const onShow = (e: PageTransitionEvent) => e.persisted && void refresh();
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("pageshow", onShow);
+    return () => {
+      asking.current++;
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("pageshow", onShow);
+    };
+  }, [refresh]);
 
-  const save = useCallback((next: Session) => {
-    setS(next);
-    try {
-      if (next.signedIn) localStorage.setItem(KEY, JSON.stringify(next));
-      else localStorage.removeItem(KEY);
-    } catch {}
-  }, []);
-
-  const value = useMemo<SessionApi>(
-    () => ({
-      ...s,
-      ready,
-      profile: memberById(s.memberId),
-      signIn: (login, password) => {
-        const m = findMember(login, password);
-        if (m) save({ signedIn: true, member: true, memberId: m.id });
-        return !!m;
+  const value = useMemo<SessionApi>(() => {
+    const tellTabs = () => {
+      try {
+        localStorage.setItem(TABS, String(Date.now()));
+      } catch {}
+    };
+    return {
+      ready: account !== undefined,
+      signedIn: !!account,
+      member: !!account,
+      memberId: account?.id,
+      profile: account ?? NOBODY,
+      signedInAs: (a) => {
+        show(a);
+        tellTabs();
       },
-      signOut: () => save(GUEST),
-      join: () => save({ signedIn: true, member: true, memberId: s.memberId ?? DEFAULT_MEMBER.id }),
-    }),
-    [s, ready, save],
-  );
+      recheck: refresh,
+      signOut: async () => {
+        await fetch("/api/account/logout", { method: "POST" }).catch(() => null);
+        show(null);
+        tellTabs();
+      },
+    };
+  }, [account, show, refresh]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -79,7 +107,5 @@ export function useSession() {
   return v;
 }
 
-/** The signed-in member's profile (only a fallback while signed out; pages check signedIn before showing it). */
-export function useMember() {
-  return useSession().profile;
-}
+/** The signed-in member (empty while signed out; pages check signedIn before showing it). */
+export const useMember = () => useSession().profile;

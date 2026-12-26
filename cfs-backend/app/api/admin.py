@@ -1,49 +1,38 @@
 """The Val team's console (the shop's /admin pages).
 
-The shop checks the admin's sign-in (a signed cookie, cfs-frontend/src/lib/admin/auth.ts) and only
-then calls these, the same way it calls everything else here (x-nora-secret when hosted).
+Every route here needs a signed-in admin whose role allows it. The shop passes the admin's session
+along (x-admin-session, from cfs-frontend/src/lib/admin/session.ts); app/core/admin_auth.py checks it.
 """
-import asyncio
 import re
 import time
 from typing import Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agent import shop
-from app.channels import delivery, onfleet
-from app.core import config, trip_report
-from app.store import call_log, cart_store, kv, orders
+from app.channels import onfleet, team
+from app.channels.team import drivers  # noqa: F401  (the driver app imports it from here)
+from app.core import admin_auth, trip_report
+from app.store import accounts, admins, call_log, cart_store, guests, kv, orders, pilot
 
 router = APIRouter(prefix="/admin")
 
-COMPLIANCE = config.load("compliance.json")
-
-
-def drivers() -> list[dict]:
-    """The delivery team the admin can assign: the Onfleet drivers when Onfleet is connected,
-    otherwise a demo roster from the fictional names and fleet."""
-    if onfleet.ENABLED:
-        return onfleet.drivers()
-    first, last, fleet = COMPLIANCE["drivers"]["first"], COMPLIANCE["drivers"]["last"], COMPLIANCE["fleet"]
-    out = []
-    for i, name in enumerate(first[:6]):
-        v = fleet[i % len(fleet)]
-        out.append({"id": f"d{i + 1}", "name": f"{name} {last[i]}", "vehicle": f"{v['color']} {v['make']} {v['model']}", "plate": v["plate"]})
-    return out
-
-
 @router.get("/overview")
-def overview():
+def overview(me: dict = Depends(admin_auth.require("orders.view"))):
     """Everything the dashboard shows: each member with their live cart, the call log, the orders."""
-    members = [{**{k: v for k, v in m.items() if k != "password"}, "cart": cart_store.since(mid, 0)} for mid, m in shop.MEMBERS.items()]
+    placed = orders.all_orders()
+    people = {a["id"]: a for a in accounts.recent()}
+    people |= accounts.some({o.get("member") for o in placed} - set(people))
+    carts = cart_store.many(list(people))
+    members = [{**a, "cart": carts[mid]} for mid, a in people.items()]
     return {
         "at": int(time.time() * 1000),
+        "me": admin_auth.profile(me),  # the dashboard shows only what this role can use
         "members": members,
         "calls": call_log.all_calls(),
-        "orders": orders.all_orders(),
+        "orders": [{k: v for k, v in o.items() if k != "key"} for o in placed],
         "drivers": drivers(),
         "shared": kv.SHARED,  # False: carts and orders live in this process only (no Upstash)
         "onfleet": onfleet.ENABLED,
@@ -58,9 +47,9 @@ class CartChange(BaseModel):
 
 
 @router.post("/cart")
-def change_cart(req: CartChange):
+def change_cart(req: CartChange, _me: dict = Depends(admin_auth.require("carts.change"))):
     """The team changes a member's cart; the member's open site shows a "From the Val team" card."""
-    if req.member not in shop.MEMBERS:
+    if not accounts.get(req.member):
         return JSONResponse({"message": "Bad request."}, status_code=400)
     if req.id not in shop.BY_ID:
         return JSONResponse({"message": "No such product."}, status_code=400)
@@ -77,39 +66,20 @@ class OrderChange(BaseModel):
 
 
 @router.patch("/orders/{oid}")
-async def change_order(oid: str, req: OrderChange):
-    """Move a delivery along (confirmed, packed, out, delivered, or canceled) and assign its driver.
-    Val texts the member about each step unless the team turns that off for this change."""
-    set_driver = "driver" in req.model_fields_set
-    driver = None
-    if set_driver and req.driver is not None:
-        driver = next((d for d in drivers() if d["id"] == req.driver), None)
-        if driver is None:
-            return JSONResponse({"message": "Unknown driver."}, status_code=400)
-    current = orders.get(oid)
-    if not current:
-        return JSONResponse({"message": "No such order."}, status_code=404)
-    if not orders.payable(current) and ((req.status and req.status not in ("confirmed", "canceled")) or (set_driver and req.driver)):
-        return JSONResponse({"message": "Awaiting the eZePay payment. The delivery starts once it's paid."}, status_code=409)
-    task = (current.get("onfleet") or {}).get("task")
-    if task and set_driver:
-        # Onfleet first: if it refuses, nothing changes here either
-        try:
-            await asyncio.to_thread(onfleet.assign, task, driver["id"] if driver else None)
-        except onfleet.OnfleetError as e:
-            return JSONResponse({"message": f"Couldn't assign the driver in Onfleet. {e}"}, status_code=502)
-    o = await delivery.move(oid, status=req.status, driver=driver, set_driver=set_driver, notify=req.notify)
-    if task and req.status == "canceled":
-        try:
-            await asyncio.to_thread(onfleet.delete_task, task)
-            o = orders.set_onfleet(oid, None) or o
-        except onfleet.OnfleetError as e:  # e.g. the driver already started it; the team sorts it out in Onfleet
-            o = orders.set_onfleet(oid, {**(o.get("onfleet") or {}), "error": f"Couldn't cancel in Onfleet. {e}"}) or o
+async def change_order(oid: str, req: OrderChange, me: dict = Depends(admin_auth.signed_in)):
+    """Move a delivery along and assign its driver (team.change_order checks the role for each)."""
+    try:
+        o = await team.change_order(me, oid, status=req.status, driver_id=req.driver, set_driver="driver" in req.model_fields_set, notify=req.notify)
+    except team.TeamError as e:
+        return JSONResponse({"message": e.message}, status_code=e.status)
     return {"ok": True, "order": o}
 
 
 def _digits(s: str) -> str:
     return re.sub(r"\D", "", s or "")
+
+
+SEARCHED = 5000  # accounts a name or email search looks through, newest first
 
 
 def find_members(q: str) -> list[dict]:
@@ -118,22 +88,17 @@ def find_members(q: str) -> list[dict]:
     q = q.strip().lower().lstrip("@")
     if not q:
         return []
-    exact = [
-        m for mid, m in shop.MEMBERS.items()
-        if q == mid.lower() or q == (m.get("email") or "").lower()
-        or (len(_digits(q)) >= 7 and _digits(q)[-10:] == _digits(m.get("phone") or "")[-10:])
-    ]
-    if exact:
-        return exact
-    def name(m: dict) -> str:
-        return " ".join(p for p in (m.get("first"), m.get("last")) if p).lower()
-    return [m for mid, m in shop.MEMBERS.items() if q in mid.lower() or q in (m.get("email") or "").lower() or q in name(m)]
+    if one := accounts.by_phone(q) or accounts.get(q):
+        return [one]
+    everyone = accounts.recent(SEARCHED)
+    return ([a for a in everyone if q == a["email"].lower()]
+            or [a for a in everyone if q in a["id"].lower() or q in a["email"].lower() or q in accounts.name(a).lower()])
 
 
 def _trip_row(o: dict) -> dict:
     """One delivery as the trip-report search lists it. A delivery still on the road has no filed
     report yet; its report page shows the record as it fills in."""
-    rec = o.get("trip_report")
+    rec = trip_report.current(o)
     report = None
     if rec:
         checks = rec.get("checks") or []
@@ -145,8 +110,8 @@ def _trip_row(o: dict) -> dict:
             "retail_value": rec.get("retail_value"),
             "charged": rec.get("charged"),
             "checks_passed": sum(1 for c in checks if c.get("status") == "pass"),
-            "checks_total": len(checks),
-            "intact": trip_report.verify(rec),  # False: the record changed after it was filed
+            "checks_total": sum(1 for c in checks if c.get("status") in ("pass", "fail")),  # the rest weren't recorded
+            "intact": trip_report.verify(o["trip_report"]),  # False: the record changed after it was filed
         }
     return {
         "order": o["id"],
@@ -161,14 +126,147 @@ def _trip_row(o: dict) -> dict:
 
 
 @router.get("/trips")
-def trips(username: str = Query("", max_length=80)):
+def trips(username: str = Query("", max_length=80), _me: dict = Depends(admin_auth.require("trips.view"))):
     """Trip reports by member: every delivery for the member(s) the username names, newest first."""
     found = find_members(username)
-    ids = {m["id"] for m in found}
-    rows = [_trip_row(o) for o in orders.all_orders() if o.get("member") in ids]
+    rows = [_trip_row(o) for m in found[:20] for o in orders.of(m["id"], 200)]
     rows.sort(key=lambda r: r["placed_at"] or 0, reverse=True)
     return {
         "query": username.strip(),
         "members": [{k: m.get(k) for k in ("id", "first", "last", "email", "phone")} for m in found],
         "trips": rows,
     }
+
+
+@router.get("/carts/find")
+def find_cart(q: str = Query("", max_length=80), _me: dict = Depends(admin_auth.require("carts.view"))):
+    """Find someone's cart by name, phone, email, username or order number."""
+    found = find_members(q)
+    if not found and _digits(q):
+        o = orders.get(f"VL-{_digits(q)}")
+        found = [a for a in [accounts.get((o or {}).get("member"))] if a]
+    return {"query": q.strip(), "carts": [
+        {"kind": "member", "id": m["id"], "name": " ".join(p for p in (m.get("first"), m.get("last")) if p), "phone": m.get("phone") or "",
+         "lines": cart_store.lines(m["id"])}
+        for m in found
+    ] + [
+        {"kind": "guest", "id": g["code"], "name": f"Guest {g['code']}", "phone": phone, "lines": cart_store.lines(g["id"])}
+        for g, phone in guests.find(q) if not g["member"]
+    ]}
+
+
+# ---------- signing in ----------
+
+
+class CodeRequest(BaseModel):
+    phone: str = Field(min_length=7, max_length=30)
+
+
+@router.post("/auth/code")
+async def auth_code(req: CodeRequest, request: Request):
+    if not admins.phone10(req.phone):
+        return JSONResponse({"message": "Enter a 10-digit US mobile number."}, status_code=400)
+    # the same answer whether or not the number is an admin's
+    return {"ok": True, "request": await admin_auth.send_code(req.phone, request.headers.get("x-club-visitor", ""))}
+
+
+class CodeCheck(CodeRequest):
+    request: str = Field(max_length=60)  # what /auth/code answered
+    code: str = Field(min_length=1, max_length=12)
+
+
+@router.post("/auth/verify")
+def auth_verify(req: CodeCheck):
+    done = admin_auth.sign_in(req.phone, req.request, req.code)
+    if not done:
+        return JSONResponse({"message": "That code didn't work. Check it, or send a new one."}, status_code=401)
+    token, a = done
+    return {"token": token, "me": admin_auth.profile(a)}
+
+
+@router.get("/auth/me")
+def auth_me(me: dict = Depends(admin_auth.signed_in)):
+    return admin_auth.profile(me)
+
+
+@router.post("/auth/logout")
+def auth_logout(x_admin_session: str = Header(default="")):
+    admin_auth.sign_out(x_admin_session)
+    return {"ok": True}
+
+
+# ---------- the approved admin numbers (owners only) ----------
+
+manage = admin_auth.require("admins.manage")
+
+
+def _team_list() -> dict:
+    return {"admins": [{k: a.get(k) for k in ("phone", "name", "role", "fixed", "added_at", "added_by")} for a in admins.all_admins()]}
+
+
+class AdminNew(BaseModel):
+    phone: str = Field(max_length=30)
+    name: str = Field(max_length=60)
+    role: Literal["owner", "staff"]
+
+
+class AdminRole(BaseModel):
+    role: Literal["owner", "staff"]
+
+
+def _edit(change) -> dict | JSONResponse:
+    try:
+        change()
+    except ValueError as e:
+        return JSONResponse({"message": str(e)}, status_code=400)
+    except OSError:
+        return JSONResponse({"message": "Couldn't save the change. The list is as it was. Try again."}, status_code=503)
+    return _team_list()
+
+
+@router.get("/team")
+def team_list(_me: dict = Depends(manage)):
+    return _team_list()
+
+
+@router.post("/team")
+def team_add(req: AdminNew, me: dict = Depends(manage)):
+    return _edit(lambda: admins.add(req.phone, req.name, req.role, by=me["phone"]))
+
+
+@router.patch("/team/{phone}")
+def team_role(phone: str, req: AdminRole, _me: dict = Depends(manage)):
+    return _edit(lambda: admins.set_role(phone, req.role))
+
+
+@router.delete("/team/{phone}")
+def team_remove(phone: str, _me: dict = Depends(manage)):
+    return _edit(lambda: admins.remove(phone))
+
+
+# ---------- when Val takes orders (owners only) ----------
+
+
+class PilotSettings(BaseModel):
+    open: str | None = Field(default=None, max_length=5)  # "09:00", Phoenix time
+    close: str | None = Field(default=None, max_length=5)
+    days: list[int] | None = Field(default=None, max_length=7)  # 0 is Monday; null is every day
+    daily_cap: int | None = None
+
+
+@router.get("/pilot")
+def pilot_get(_me: dict = Depends(admin_auth.require("pilot.settings"))):
+    try:
+        return {"settings": pilot.settings(), "blocked": pilot.problem()}
+    except OSError:
+        return JSONResponse({"message": "Couldn't read the order hours. Try again."}, status_code=503)
+
+
+@router.put("/pilot")
+def pilot_put(req: PilotSettings, _me: dict = Depends(admin_auth.require("pilot.settings"))):
+    try:
+        return {"settings": pilot.save(req.open, req.close, req.days, req.daily_cap), "blocked": pilot.problem()}
+    except ValueError as e:
+        return JSONResponse({"message": str(e)}, status_code=400)
+    except OSError:
+        return JSONResponse({"message": "Couldn't save the order hours. Nothing changed. Try again."}, status_code=503)

@@ -29,7 +29,7 @@ const inter = localFont({
 
 export const metadata: Metadata = {
   title: "Val · Members-only cannabis concierge",
-  description: "Tell us what you want. We bring it to your door. Members only. Demo.",
+  description: "Tell us what you want. We bring it to your door. Members only.",
   robots: { index: false, follow: false },
 };
 

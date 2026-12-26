@@ -169,9 +169,8 @@ async def start(cart: list[shop.Line]) -> dict:
     stop()
     view = shop.cart_view(cart)
     count = sum(l["qty"] for l in cart)
-    member = config.load("member.json")
     values = {
-        "first": member["first"],
+        "first": "there",
         "count": f"{count} item{'s' if count != 1 else ''}",
         "total": f"${view['subtotal']:.2f}",
         "order": SCRIPT["order"],
