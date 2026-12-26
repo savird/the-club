@@ -15,7 +15,7 @@ import { useShop } from "@/components/shop/ShopState";
 import { MembershipFlow } from "@/components/membership/MembershipFlow";
 import { useValPointer } from "@/components/ValPointer";
 import { ProductArt } from "@/components/ProductArt";
-import { LinePrice, SavingsBreakdown, Stepper, totals } from "@/components/cart";
+import { LinePrice, RemoveButton, SavingsBreakdown, Stepper, totals } from "@/components/cart";
 import { SiteFooter } from "@/components/SiteChrome";
 import { ThemeSync } from "@/components/shop/ThemeToggle";
 
@@ -73,14 +73,24 @@ function Welcome({ savings, onContinue }: { savings: number; onContinue: () => v
   );
 }
 
+/** Every item was removed: nothing to order until something is added. */
+function EmptyBag({ className = "" }: { className?: string }) {
+  return (
+    <p role="status" className={`text-[15px] text-[var(--color-muted)] ${className}`}>
+      Your cart is empty. <Link href="/shop" className="btn-text text-[var(--color-ivory)]">Back to the shop</Link>
+    </p>
+  );
+}
+
 /** Before joining: what this cart costs at retail, and what it costs as a member. */
 function GateSummary({ joined = false }: { joined?: boolean }) {
-  const { lines } = useShop();
+  const { lines, remove } = useShop();
   const t = totals(lines);
   return (
     <aside className="lg:sticky lg:top-8 lg:self-start" aria-label="Order summary">
       <div className="rounded-[var(--radius-panel)] border border-[var(--color-hairline)] bg-[var(--color-raised)] p-6 sm:p-7">
         <h2 className="display text-[24px]">Your order</h2>
+        {lines.length === 0 && <EmptyBag className="mt-5" />}
         <ul className="mt-5 space-y-3">
           {lines.map((l) => {
             const p = byId(l.id);
@@ -91,7 +101,10 @@ function GateSummary({ joined = false }: { joined?: boolean }) {
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-[14px] font-medium">{p.name}</span>
-                  <span className="block text-[12px] text-[var(--color-muted)]">Qty {l.qty}</span>
+                  <span className="flex items-center gap-3 text-[12px] text-[var(--color-muted)]">
+                    Qty {l.qty}
+                    <RemoveButton name={p.name} onClick={() => remove(l.id)} />
+                  </span>
                 </span>
                 <span className="tnum text-[14px]">{money(p.retail_price * l.qty)}</span>
               </li>
@@ -128,7 +141,7 @@ function GateSummary({ joined = false }: { joined?: boolean }) {
 export default function Checkout() {
   const me = useMember();
   const router = useRouter();
-  const { lines, setQty: setLineQty } = useShop();
+  const { lines, setQty: setLineQty, remove } = useShop();
   const session = useSession();
   const memberId = session.member ? session.memberId : undefined;
   // gate: not a member yet, so joining comes first · welcome: the membership turn · order: delivery and payment
@@ -479,6 +492,7 @@ export default function Checkout() {
             </Section>
 
             <Section title={`Items (${t.count})`} action={<Link href="/shop" className="btn-text text-[14px]">Keep shopping</Link>}>
+              {lines.length === 0 && <EmptyBag />}
               <ul className="divide-y divide-[var(--color-hairline)]">
                 {lines.map((l) => {
                   const p = byId(l.id);
@@ -490,8 +504,9 @@ export default function Checkout() {
                       <div>
                         <p className="font-medium">{p.name}</p>
                         <p className="text-[13px] text-[var(--color-muted)]">{p.brand} · {p.format}</p>
-                        <div className="mt-2">
+                        <div className="mt-2 flex items-center gap-4">
                           <Stepper qty={l.qty} label={p.name} onChange={(q) => setLineQty(l.id, q)} />
+                          <RemoveButton name={p.name} onClick={() => remove(l.id)} />
                         </div>
                       </div>
                       <div className="col-start-2 flex sm:col-start-3 max-sm:[&>div]:items-start">
