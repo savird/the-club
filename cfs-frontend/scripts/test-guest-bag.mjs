@@ -1,6 +1,7 @@
 // A guest's bag on the server: the team can change it live, and it goes with them when they sign in.
 // Same throwaway setup as test-bag-remove.mjs.
 import { chromium } from "playwright";
+import { adminHeader } from "./admin-sign-in.mjs";
 const U = process.env.SITE ?? "http://localhost:3203";
 const A = process.env.AGENT ?? "http://127.0.0.1:8203";
 const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok   " : "FAIL ", m); };
@@ -8,7 +9,8 @@ const until = async (fn, ms = 12000) => { const end = Date.now() + ms; while (Da
 const sms = await fetch(`${A}/sms/status`).then((r) => r.json()).catch(() => ({}));
 if (sms.active && !sms.dry_run) { console.log("This backend can send real texts. Use a throwaway one."); process.exit(1); }
 const members = (await fetch(`${A}/data`).then((r) => r.json())).members.members;
-const post = (u, b, method = "POST") => fetch(`${A}${u}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
+const admin = await adminHeader(A);
+const post = (u, b, method = "POST") => fetch(`${A}${u}`, { method, headers: { "Content-Type": "application/json", ...(u.startsWith("/admin") ? admin : {}) }, body: JSON.stringify(b) });
 const cart = async (q) => { const r = await fetch(`${A}/cart?${q}`); return r.ok ? (await r.json()).lines.map((l) => `${l.id}x${l.qty}`).sort().join() : r.status; };
 const [X, Y, Z] = ["edb-003", "flw-001", "vap-001"];
 const line = (...ids) => ids.map((id) => ({ id, qty: 1 }));

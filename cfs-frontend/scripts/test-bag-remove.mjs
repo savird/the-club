@@ -1,10 +1,11 @@
 // Removing items from the bag, in the drawer and at checkout: the item goes, the totals follow, it
 // stays gone (reload, a second tab, a slow connection), and the order still goes through.
 // Run against a throwaway backend with no .env.local (carts in memory, no texting, no store system):
-//   cd cfs-backend && .venv/bin/uvicorn main:app --port 8203
+//   cd cfs-backend && VAL_OWNER_PHONES=+16025550105 NORA_SMS_DRY_RUN=1 .venv/bin/uvicorn main:app --port 8203
 //   cd cfs-frontend && NORA_AGENT_URL=http://127.0.0.1:8203 npx next dev -p 3203
 //   SITE=http://localhost:3203 AGENT=http://127.0.0.1:8203 node scripts/test-bag-remove.mjs
 import { chromium } from "playwright";
+import { adminHeader } from "./admin-sign-in.mjs";
 
 const U = process.env.SITE ?? "http://localhost:3203";
 const A = process.env.AGENT ?? "http://127.0.0.1:8203";
@@ -115,7 +116,7 @@ const cases = {
     await setCart("scott", [X, Y]);
     await until(async () => (await label(one.p)).includes("2 items"));
     await removeBtn(one.p, X).click();
-    await fetch(`${A}/admin/cart`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ member: "scott", op: "add", id: Z, qty: 1 }) });
+    await fetch(`${A}/admin/cart`, { method: "POST", headers: { "Content-Type": "application/json", ...(await adminHeader(A)) }, body: JSON.stringify({ member: "scott", op: "add", id: Z, qty: 1 }) });
     // several slow round trips: refused, fetched, combined, sent again
     await until(async () => (await serverCart("scott")) === [Y, Z].sort().join(), 25000);
     await sleep(2500); // and it stays that way

@@ -1,8 +1,11 @@
 """The delivery, end to end, on made-up orders held in memory. Nothing is texted, charged or stored.
 
     cd cfs-backend && .venv/bin/python -m tests.test_delivery
+
+The shared command (python -m unittest discover -s tests -t .) runs these too.
 """
 import os
+import unittest
 
 # Before anything of ours loads: no shared store, no Onfleet, texts are only recorded.
 for k in ("KV_REST_API_URL", "KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "ONFLEET_API_KEY", "NORA_AGENT_SECRET"):
@@ -18,7 +21,6 @@ from app.store import cart_store, kv, orders  # noqa: E402
 
 assert not kv.SHARED and not onfleet.ENABLED and sms_bridge.DRY_RUN, "refusing to run against anything live"
 
-shop.SETTINGS["payments"]["bank_connected"] = True  # so the paid path can be tested too (the mock eZePay)
 c = TestClient(app)
 ID_OK = {"valid_id": True, "age_21": True, "name_match": True, "dob": "1990-01-01"}
 LINES = [{"id": "vap-001", "qty": 1}, {"id": "edb-003", "qty": 2}]
@@ -190,8 +192,24 @@ def test_guards():
     assert track(back)["status"] == "canceled" and "canceled" in texts()[-1] and len(texts()) == n + 2
 
 
+def _start():
+    """A clean store, a signed-in owner (a made-up number from tests/__init__.py), and the mock bank on."""
+    for d in (kv._mem, kv._mem_exp, kv._mem_lists):
+        d.clear()
+    shop.SETTINGS["payments"]["bank_connected"] = True  # so the paid path can be tested too (the mock eZePay)
+    owner = "6025550101"
+    c.post("/admin/auth/code", json={"phone": owner}).raise_for_status()
+    code = next(m["text"] for m in reversed(sms_bridge.state["outbox"]) if m["to"] == f"+1{owner}")[:6]
+    c.headers["x-admin-session"] = c.post("/admin/auth/verify", json={"phone": owner, "code": code}).json()["token"]
+
+
+def _stop():
+    shop.SETTINGS["payments"]["bank_connected"] = False  # other tests expect the real setting
+
+
+def load_tests(_loader, _tests, _pattern):
+    return unittest.TestSuite(unittest.FunctionTestCase(fn, _start, _stop, name) for name, fn in globals().items() if name.startswith("test_"))
+
+
 if __name__ == "__main__":
-    for name, fn in list(globals().items()):
-        if name.startswith("test_"):
-            fn()
-            print("ok  ", name)
+    unittest.main()
