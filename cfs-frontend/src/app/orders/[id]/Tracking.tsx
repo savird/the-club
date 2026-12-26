@@ -124,7 +124,7 @@ export function Tracking({ id, initialTip = 5, slot, to }: { id: string; initial
     out: { title: "Out for delivery", sub: `${first} picked up your order and is on the way.` },
     arriving: { title: `${first} is at your door`, sub: "Have your ID ready. Members 21+ only, name must match the order." },
     delivered: { title: deliveredAt ? `Delivered at ${clock(deliveredAt)}` : "Delivered", sub: idChecked ? `Enjoy. ${first} checked your ID at the door.` : "Enjoy." },
-    canceled: { title: "This order was canceled", sub: live?.payment && !unpaid ? "Text Val with any questions about your payment, or to place it again." : "You haven't been charged. Text Val if you'd like to place it again." },
+    canceled: { title: "This order was canceled", sub: unpaid ? "You haven't been charged. Text Val if you'd like to place it again." : "Text Val with any questions about your payment, or to place it again." },
   };
 
   // A short "Update" banner each time the stage moves on (not on first load)
