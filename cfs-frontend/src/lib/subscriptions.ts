@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { accountKey } from "@/lib/accountKey";
-import { SUBSCRIBE, subscribePct } from "@/lib/data";
+import { SUBSCRIBE } from "@/lib/data";
 
 /** One Subscribe & Save item: it arrives every `weeks` weeks, next on `next` (YYYY-MM-DD). */
 export type Subscription = { id: string; qty: number; weeks: number; next: string; skipped?: boolean };
@@ -78,8 +78,8 @@ export function useSubscriptions() {
   const set = (fn: (s: Subscription[]) => Subscription[]) => write(fn(read()));
   return {
     subs,
-    /** Subscribe & Save rate for this member right now. */
-    pct: subscribePct(subs.length),
+    /** Percent off every subscribed delivery. */
+    pct: SUBSCRIBE.pct,
     find: (id: string) => subs.find((s) => s.id === id),
     /** Subscribe to items (or change the schedule of ones already subscribed). First delivery on `first`. */
     add: (items: { id: string; qty: number }[], weeks: number = SUBSCRIBE.default_weeks, first = isoIn(weeks * 7)) =>

@@ -5,10 +5,11 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from app.agent import shop
 from app.agent.turn import CartLine
 from app.channels import delivery, sms_bridge
 from app.core import admin_auth
-from app.store import orders, pilot
+from app.store import cart_store, orders, pilot
 
 router = APIRouter()
 
@@ -23,18 +24,55 @@ class OrderNew(BaseModel):
     lines: list[CartLine] = Field(default_factory=list, max_length=60)
     total: float = Field(default=0, ge=0, le=100000)
     tip: float = Field(default=0, ge=0, le=1000)  # the driver's tip (shown in the driver app)
+    subscribed: bool = False  # Subscribe & Save was switched on for these items
+    promo: str = Field(default="", max_length=40)
+
+
+class PromoCheck(BaseModel):
+    code: str = Field(max_length=40)
+
+
+@router.post("/promo")
+def promo_check(req: PromoCheck):
+    """Does this code work? Codes stay on the server; the site only learns about one the member typed."""
+    code = shop.promo(req.code)
+    return {"code": code, "free": True} if code else JSONResponse({"message": "That code isn't valid."}, status_code=404)
+
+
+def _refusal(req: OrderNew) -> str | None:
+    """Why the website can't place this order, as a sentence for the member."""
+    cart = [l.model_dump() for l in req.lines]
+    if not any(l["id"] in shop.BY_ID for l in cart):
+        return "Your cart is empty."
+    if req.promo and not shop.promo(req.promo):
+        return "That promo code isn't valid."
+    if req.promo and req.member not in shop.MEMBERS:
+        return "Sign in as a member to use a promo code."
+    if not req.promo and not shop.SETTINGS["payments"]["bank_connected"]:
+        return "Bank payment isn't available yet, so this order needs a promo code."
+    return shop.limit_problem(cart)
 
 
 @router.post("/orders")
 async def orders_add(req: OrderNew):
-    """The website saves an order when a member places it, so the team can deliver it (and Onfleet gets its task)."""
+    """The website saves an order when a member places it, so the team can deliver it (and Onfleet gets its task).
+    The price is worked out here; the total the page sends is never trusted. 409 with a message when it's refused."""
+    if why := _refusal(req):
+        return JSONResponse({"message": why}, status_code=409)
+    lines = [l.model_dump() for l in req.lines]
+    amounts = shop.order_totals(lines, subscribed=req.subscribed, tip=req.tip, code=req.promo)
+    free = amounts["promo"]
     try:
-        o = pilot.place({**req.model_dump(), "lines": [l.model_dump() for l in req.lines], "source": "web",
-                         "payment": {"status": "awaiting", "channel": "web"}})  # paid on the eZePay page next
+        o = pilot.place({**req.model_dump(), "lines": lines, "source": "web", "amounts": amounts, "promo": free,
+                         "total": amounts["total"], "tip": amounts["tip"],
+                         # a free order has nothing to pay, so no payment to wait for
+                         "payment": None if free else {"status": "awaiting", "channel": "web"}})
     except pilot.Closed as e:  # outside the order hours, or over the day's cap
         return JSONResponse({"message": str(e), "closed": True}, status_code=409)
+    if free:
+        cart_store.order_done(o["member"], o["id"], o["lines"])
     await delivery.dispatch(o)
-    return {"id": o["id"]}
+    return {"id": o["id"], "total": o["total"], "amounts": amounts}
 
 
 @router.get("/orders/{oid}")
@@ -49,6 +87,7 @@ def orders_get(oid: str):
     out["lines"] = [{"id": l["id"], "qty": l["qty"]} for l in o.get("lines", [])]
     out["address_line"] = o.get("address_line") or ""
     out["total"] = o.get("total") or 0
+    out["promo"] = o.get("promo")
     out["tracking"] = (o.get("onfleet") or {}).get("tracking")  # Onfleet's live driver map, once connected
     out["steps"] = o.get("steps") or {}
     pay = o.get("payment")

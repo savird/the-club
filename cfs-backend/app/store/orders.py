@@ -55,6 +55,10 @@ def add(order: dict[str, Any]) -> dict[str, Any]:
         "updated": now,
         "history": [{"status": "confirmed", "at": now}],
     }
+    if order.get("promo"):
+        o["promo"] = order["promo"]  # the code that made it free
+    if order.get("amounts"):
+        o["amounts"] = order["amounts"]  # how the total was worked out (shop.order_totals)
     if order.get("payment"):
         o["payment"] = order["payment"]  # eZePay: {"status": "awaiting" | "authorized" | "settled" | "returned", ...}
     orders = [x for x in all_orders() if x["id"] != o["id"]]

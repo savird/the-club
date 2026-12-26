@@ -49,7 +49,7 @@ type BaseMember = {
 };
 type MemberAccount = { id: string; first: string; last: string; email: string; password: string; phone: string };
 export type Member = BaseMember & MemberAccount;
-type Subscribe = { pct: number; pct_multi: number; multi_at: number; weeks: number[]; default_weeks: number };
+type Subscribe = { pct: number; weeks: number[]; default_weeks: number };
 
 /** The delivery compliance demo data (fleet, drivers, licence, rule citations): trip report and admin drivers. */
 export type Compliance = {
@@ -85,6 +85,8 @@ export type ShopData = {
   persona: { name: string; role: string };
   settings: {
     tax_rate: number;
+    service_fee_pct: number;
+    payments: { bank_connected: boolean };
     delivery_slots: Record<"Today" | "Tomorrow", string[]>;
     membership: { monthly: number; yearly: number };
     box: { size: number; pct: number };
@@ -152,7 +154,11 @@ export function findMember(login: string, password: string): Member | null {
   );
 }
 
-export let TAX_RATE = 0; // fixed demo rate (settings.json)
+export let TAX_RATE = 0; // adult-use cannabis in Phoenix, state to city, excise tax included (settings.json)
+/** Percent of the discounted items charged as a service fee. */
+export let SERVICE_FEE_PCT = 0;
+/** Whether a real bank payment can be taken. While it can't, only orders a promo code makes free can be placed. */
+export let BANK_CONNECTED = false;
 /** Demo membership fees (the pitch shows real numbers; Copperstate sets them before launch). */
 export let PLANS: { name: string; perMonth: number; billed: string }[] = [];
 /** How much less members pay than retail across the menu, as a whole percent (every product is the same today). */
@@ -186,9 +192,6 @@ export function limitProblem(lines: { id: string; qty: number }[]): string | nul
   if (total > LIMITS.total_grams) return `It comes to ${n(total)} g, and Arizona allows 1 ounce (${LIMITS.total_grams} g) per order.`;
   return null;
 }
-/** Box discount on a member subtotal, rounded to the cent; zero until the cart holds a full box. */
-export const boxDiscount = (count: number, memberSubtotal: number) =>
-  count >= BOX.size ? Math.round(memberSubtotal * BOX.pct) / 100 : 0;
 export let DELIVERY_SLOTS: Record<"Today" | "Tomorrow", string[]> = { Today: [], Tomorrow: [] };
 export let ADDRESSES: Address[] = [];
 export const money = (n: number) =>
@@ -205,9 +208,7 @@ export let MEMBER_SAVED = 0;
 export let WEEKLY_PICKS: { id: string; reason: string }[] = [];
 
 /** Subscribe & Save: any item repeats on its own schedule at an extra discount (replaces the monthly box). */
-export let SUBSCRIBE: Subscribe = { pct: 0, pct_multi: 0, multi_at: 0, weeks: [], default_weeks: 0 };
-/** Subscribe & Save percentage for a member with `count` subscriptions (the higher rate from SUBSCRIBE.multi_at on). */
-export const subscribePct = (count: number) => (count >= SUBSCRIBE.multi_at ? SUBSCRIBE.pct_multi : SUBSCRIBE.pct);
+export let SUBSCRIBE: Subscribe = { pct: 0, weeks: [], default_weeks: 0 };
 export const subscribePrice = (price: number, pct: number = SUBSCRIBE.pct) => Math.round(price * (100 - pct)) / 100;
 export const everyLabel = (weeks: number) => (weeks === 1 ? "Every week" : `Every ${weeks} weeks`);
 
@@ -230,6 +231,8 @@ export function setData(d: ShopData) {
   MEMBERS = members.members.map((m) => ({ ...member, ...m }));
   DEFAULT_MEMBER = MEMBERS.find((m) => m.id === DEMO_MEMBER_ID) ?? MEMBERS[0];
   TAX_RATE = settings.tax_rate;
+  SERVICE_FEE_PCT = settings.service_fee_pct;
+  BANK_CONNECTED = settings.payments.bank_connected;
   PLANS = [
     { name: "Monthly", perMonth: settings.membership.monthly, billed: `$${settings.membership.monthly} billed each month. Cancel anytime.` },
     { name: "Yearly", perMonth: Math.round((settings.membership.yearly / 12) * 100) / 100, billed: `$${settings.membership.yearly} billed once a year.` },

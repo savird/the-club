@@ -21,7 +21,9 @@ def member_for_phone(handle: str) -> str | None:
     d = re.sub(r"\D", "", handle)[-10:]
     return next((mid for mid, m in MEMBERS.items() if re.sub(r"\D", "", m.get("phone", ""))[-10:] == d), None) if len(d) == 10 else None
 LIMITS: dict = load("limits.json")
-BOX: dict = load("settings.json")["box"]  # any BOX["size"] items take BOX["pct"]% off the member subtotal
+SETTINGS: dict = load("settings.json")
+PROMOS: dict = load("promos.json")
+BOX: dict = SETTINGS["box"]  # any BOX["size"] items take BOX["pct"]% off the member subtotal
 BY_ID = {p["id"]: p for p in CATALOG}
 
 
@@ -108,8 +110,43 @@ def cart_view(cart: list[Line]) -> dict:
         "member_savings": money(retail - subtotal),
         "delivery": "Free",
         "subtotal": subtotal,
-        "note": "Tax and driver tip are added at checkout.",
+        "note": f"Tax, a {SETTINGS['service_fee_pct']}% service fee and the driver tip are added at checkout.",
     }
+
+
+def promo(code: str | None) -> str | None:
+    """The promo code as it's written on orders, if it's one that works today."""
+    c = (code or "").strip().upper()
+    p = PROMOS.get(c)
+    return c if isinstance(p, dict) and p.get("active") and p.get("free") else None
+
+
+def _cents(n: float) -> int:
+    return int(n * 100 + 0.5 + 1e-6)
+
+
+def _pct(cents: int, pct: float) -> int:
+    """A percentage of an amount in cents, half a cent rounding up. Whole numbers only, so it always matches the site."""
+    return (cents * round(pct * 100) + 5000) // 10000
+
+
+def order_totals(cart: list[Line], *, subscribed: bool = False, tip: float = 0, code: str | None = None) -> dict:
+    """What an order costs, line by line. The approved rule (PRICING.md); same maths as the site's lib/pricing.ts.
+
+    member price, then the box discount, then Subscribe & Save, each off what's left. The service fee and tax
+    are worked out on that. A free promo code makes everything $0, the tip included."""
+    known = [(BY_ID[l["id"]], l["qty"]) for l in cart if l["id"] in BY_ID]
+    retail = sum(_cents(p["retail_price"]) * q for p, q in known)
+    member = sum(_cents(unit_price(p, q)) * q for p, q in known)
+    box = _pct(member, BOX["pct"]) if sum(q for _, q in known) >= BOX["size"] else 0
+    sub = _pct(member - box, SETTINGS["subscribe"]["pct"]) if subscribed else 0
+    items = member - box - sub
+    free = promo(code)
+    fee, tax, tip_c = (0, 0, 0) if free else (_pct(items, SETTINGS["service_fee_pct"]), _pct(items, SETTINGS["tax_rate"] * 100), _cents(tip))
+    off = items if free else 0
+    out = {"retail": retail, "member": member, "box": box, "subscribe": sub, "items": items, "promo_off": off,
+           "service_fee": fee, "tip": tip_c, "tax": tax, "total": items - off + fee + tip_c + tax}
+    return {**{k: v / 100 for k, v in out.items()}, "delivery": 0, "promo": free}
 
 
 def box_offer(cart: list[Line]) -> dict:

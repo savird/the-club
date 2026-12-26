@@ -1,0 +1,4 @@
+{
+  "_note": "Promo codes. Checked on the server and never sent to the website (not part of GET /data). free: the whole order is $0. Any signed-in member can use a code on any number of orders until active is false.",
+  "PILOT": { "free": true, "active": true }
+}
