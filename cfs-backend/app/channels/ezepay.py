@@ -30,7 +30,7 @@ import os
 
 from app.agent import shop
 from app.core import config
-from app.store import kv, orders
+from app.store import cart_store, kv, orders
 
 AZ = timezone(timedelta(hours=-7))
 PAYEE = "Val Dispensary"
@@ -220,6 +220,7 @@ def handle_postback(body: bytes, header: str) -> dict:
         prev = (orders.get(p["order"]) or {}).get("payment") or {}
         o = orders.set_payment(p["order"], {**prev, **info})
         if status == "authorized" and o:
+            cart_store.order_done(o.get("member"), o["id"], o.get("lines") or [])  # bought: out of the bag
             _start_delivery(o)
     return {"ok": True}
 

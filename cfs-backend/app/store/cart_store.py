@@ -45,12 +45,23 @@ def lines(mid: str | None) -> list[dict]:
     return [dict(l) for l in _load(mid)["lines"]]
 
 
-def replace(mid: str | None, new_lines: list[dict], source: str) -> int:
-    """The website sends its whole cart after a change it made itself."""
+class Moved(Exception):
+    """The cart changed since the version the website's change was made from. `cart` is how it stands now."""
+
+    def __init__(self, cart: dict):
+        super().__init__("The cart has changed.")
+        self.cart = cart
+
+
+def replace(mid: str | None, new_lines: list[dict], source: str, base: int | None = None) -> int:
+    """The website sends its whole cart after a change it made itself. `base` is the version that change
+    was made from; if someone else has changed the cart since, nothing is saved and Moved is raised."""
     state = _load(mid)
     clean = [{"id": l["id"], "qty": int(l["qty"])} for l in new_lines if l.get("id") in shop.BY_ID and int(l.get("qty", 0)) > 0]
     if clean == state["lines"]:
         return state["v"]
+    if base is not None and base != state["v"]:
+        raise Moved({"v": state["v"], "lines": [dict(l) for l in state["lines"]]})
     state["lines"] = clean
     _event(state, source, "sync")
     _save(mid, state)
@@ -77,10 +88,43 @@ def apply(mid: str | None, op: str, pid: str, qty: int, source: str) -> None:
 
 
 def order_placed(mid: str | None, order: dict, source: str) -> None:
+    """Val or the team placed the whole cart as an order: the cart empties."""
     state = _load(mid)
     state["lines"] = []
+    _bought(state, order.get("id"))
     _event(state, source, "order", order=order)
     _save(mid, state)
+
+
+def _bought(state: dict, oid: str | None) -> bool:
+    """Notes that this order's items have left the cart. False when they already had."""
+    done = state.setdefault("bought", [])
+    if not oid or oid in done:
+        return False
+    done.append(oid)
+    del done[:-MAX_EVENTS]
+    return True
+
+
+def order_done(mid: str | None, oid: str, lines: list[dict], source: str = "system") -> bool:
+    """Take a paid or delivered order's items out of its member's cart, once per order. Only the bought
+    quantities go; anything added since stays. False when there was nothing to do (already taken out, or
+    no such member)."""
+    if mid not in shop.MEMBERS:
+        return False
+    state = _load(mid)
+    if not _bought(state, oid):
+        return False
+    bought: dict[str, int] = {}
+    for l in lines:
+        bought[l["id"]] = bought.get(l["id"], 0) + int(l["qty"])
+    left = [{"id": l["id"], "qty": l["qty"] - bought.get(l["id"], 0)} for l in state["lines"]]
+    left = [l for l in left if l["qty"] > 0]
+    if left != state["lines"]:
+        state["lines"] = left
+        _event(state, source, "sync")
+    _save(mid, state)
+    return True
 
 
 def since(mid: str | None, v: int) -> dict:
