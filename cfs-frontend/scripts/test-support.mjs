@@ -102,7 +102,7 @@ for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ON
   ok(c.status === "missed", `${size}: a missed call`);
   const pretty = `(${c.num.slice(0, 3)}) ${c.num.slice(3, 6)}-${c.num.slice(6)}`;
   ok(await until(async () => (await outbox(SAM)).some((m) => m.includes(pretty) && /Call back needed/.test(m))), `${size}: their number is texted to Sam`);
-  ok(await until(async () => /texted to Sam/.test(await t.locator("li", { hasText: `+1${c.num}` }).first().innerText())), `${size}: and is in the queue on the dashboard`);
+  ok(await until(async () => /texted to Sam/.test(await t.locator("li", { hasText: `+1${c.num}` }).filter({ hasText: "Mark handled" }).first().innerText())), `${size}: and is in the queue on the dashboard`);
   ok((await t.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${size}: nothing runs off the screen`);
   if (shots) { await t.screenshot({ path: `${shots}/support-${size}.png`, fullPage: true }); }
 

@@ -43,7 +43,7 @@ export function SignupHelp({ onUse }: { onUse: (d: SignupSuggestion) => void }) 
   if (!id || !rows.length || handled === key) return null;
 
   return (
-    <section aria-label="From the Val team" aria-live="polite" data-signup-help className="mb-8 border border-[var(--color-hairline-strong)] p-5">
+    <section aria-label="From the Val team" aria-live="polite" data-signup-help className="mt-8 border border-[var(--color-hairline-strong)] p-5">
       <p className="text-[15px] font-medium">From the Val team</p>
       <dl className="mt-3 space-y-1.5 text-[14px]">
         {rows.map(([k, v]) => (

@@ -85,6 +85,24 @@ for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ON
   // sign up, with the team still editing
   await p.goto(`${U}/join`, { waitUntil: "domcontentloaded" });
   const next = () => p.getByRole("button", { name: "Continue", exact: true }).click();
+  // the team types in what they said out loud; it's offered on the guest's page, and used only if they tap
+  const typed = { password: "Only-On-My-Screen-9" };
+  const leaked = [];
+  p.on("request", (r) => (r.postData() ?? "").includes(typed.password) && leaked.push(r.url()));
+  await t.fill("#su-name", "Dana Test");
+  await t.fill("#su-email", "dana@example.com");
+  await t.fill("#su-mobile", "602 555 0140");
+  await t.getByRole("button", { name: "Send to their screen" }).click();
+  const help = p.locator("[data-signup-help]");
+  ok(await help.waitFor().then(() => true, () => false), `${size}: the team's details are offered on the guest's sign-up page`);
+  ok((await p.inputValue("#name")) !== "Dana Test", `${size}: nothing is filled in until they tap`);
+  if (shots) await p.screenshot({ path: `${shots}/signup-${size}.png`, fullPage: true });
+  await help.getByRole("button", { name: "Use these" }).click();
+  ok((await p.inputValue("#name")) === "Dana Test" && (await p.inputValue("#email")) === "dana@example.com" && (await p.inputValue("#mobile")).replace(/\D/g, "").endsWith("6025550140"), `${size}: tapping fills in the three details`);
+  for (const id of ["#password", "#password-confirm"]) await p.fill(id, typed.password);
+  await sleep(3500); // long enough for the team's page to refresh
+  ok(!(await t.content()).includes(typed.password) && !leaked.length, `${size}: the password never leaves the guest's screen`);
+  ok((await t.locator('input[type="password"]').count()) === 0, `${size}: the team's page has nowhere to type a password`);
   await until(async () => { await next().catch(() => {}); return p.getByRole("button", { name: /sample ID/ }).isVisible(); });
   await p.getByRole("button", { name: /sample ID/ }).click();
   await p.getByRole("button", { name: /Verify my ID/ }).click();

@@ -8,6 +8,7 @@ import { useSession } from "@/lib/session";
 import { DeliveryNote } from "@/components/DeliveryNote";
 import { PasswordField } from "@/components/PasswordField";
 import { BirthDate, birthDateProblem } from "./BirthDate";
+import { SignupHelp } from "./SignupHelp";
 import { BankLink } from "@/app/join/BankLink";
 import { ArizonaCheck, AZ_CHECKS } from "@/app/join/ArizonaCheck";
 import { CaptureFrame, Checklist, FailCard, ResultCard, SampleId, useChecks, useDocCheck, verifyDocument, type DocResult } from "@/app/join/Verify";
@@ -180,6 +181,13 @@ export function MembershipFlow({
               We&rsquo;ll use these to confirm your order and text you when it&rsquo;s on its way. Already a member?{" "}
               <Link href={signInHref} className="btn-text">Sign in</Link>
             </p>
+            <SignupHelp
+              onUse={(d) => {
+                if (d.name) { setFullName(d.name); resetId(); }
+                if (d.email) setEmail(d.email);
+                if (d.mobile) setMobile(d.mobile);
+              }}
+            />
             <div className="mt-10 space-y-6">
               <Field id="name" label="Full name" autoComplete="name" value={fullName} onChange={(e) => { setFullName(e.target.value); resetId(); }} help="As it appears on your ID." error={checked ? problems.name : ""} />
               <Field id="email" label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={checked ? problems.email : ""} />
