@@ -2,8 +2,11 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { byId, money, unitPrice } from "@/lib/data";
+import type { CallStatus } from "@/lib/agent/events";
 
 /* ------------------------------------------------------------------ types */
+
+export type { CallStatus };
 
 export type Line = { id: string; qty: number };
 export type CartEvent = { v: number; at: number; source: string; kind: string; id?: string; qty?: number; order?: { id: string; total: number; items: number } };
@@ -23,17 +26,20 @@ export type Member = {
   pastOrders: { id: string; date: string; items: string[]; total: number }[];
   cart: Cart;
 };
-export type CallStatus = "ringing" | "connected" | "missed" | "unanswered" | "failed";
 export type Call = {
   id: string;
   at: number;
   member: string | null;
+  /** The cart code of the guest who asked, if it was one. */
+  guest?: string | null;
   phone: string;
   via: "button" | "nora" | "inbound" | "callback";
   provider: string;
   status: CallStatus;
   resolved: boolean;
 };
+/** A shopper who hasn't signed in, by the cart code they read out. */
+export type GuestCart = { code: string; phone: string; at: number; member: string | null; cart: Cart };
 export type OrderStatus = "confirmed" | "packed" | "out" | "delivered" | "canceled";
 export type Driver = { id: string; name: string; vehicle: string; plate: string };
 export type Order = {
@@ -122,7 +128,8 @@ type Api = {
     plan: { day: string; slot: string; address: string; notify: boolean },
   ) => Promise<{ error: string } | { order: Order; texted: { sent: boolean; reason?: string } }>;
   updateOrder: (id: string, change: { status?: OrderStatus; driver?: string | null; notify?: boolean }) => Promise<string | null>;
-  callBack: (member: string, call?: string) => Promise<string | null>;
+  /** Ring a member, or whoever a call in the queue came from. Returns an error message, or null. */
+  callBack: (member: string | null, call?: string) => Promise<string | null>;
   resolveCall: (id: string, resolved: boolean) => Promise<void>;
   signOut: () => Promise<void>;
 };

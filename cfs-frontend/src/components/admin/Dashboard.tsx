@@ -57,7 +57,7 @@ export function Dashboard() {
       at: c.at,
       who: member(c.member),
       text: c.via === "callback" ? "was called back" : c.via === "inbound" ? "called Val" : "asked to speak to someone",
-      how: c.status === "connected" ? "connected" : c.status === "ringing" ? "ringing" : c.status === "unanswered" ? "didn’t pick up" : c.status,
+      how: c.status === "connected" ? "connected" : c.status === "answered" ? "waiting for us" : c.status === "unanswered" ? "didn’t pick up" : c.status,
       source: "call",
     })),
   ]

@@ -47,7 +47,9 @@ export function Avatar({ m, size = 40 }: { m: Pick<Member, "first" | "last">; si
 }
 
 const CALL_PILL: Record<CallStatus, { label: string; tone: Tone }> = {
+  calling: { label: "Calling", tone: "quiet" },
   ringing: { label: "Ringing", tone: "quiet" },
+  answered: { label: "Waiting for us", tone: "warn" },
   connected: { label: "Connected", tone: "good" },
   missed: { label: "Missed", tone: "bad" },
   unanswered: { label: "Didn’t pick up", tone: "warn" },
@@ -118,11 +120,16 @@ export function CallRow({ c, showWho = true }: { c: Call; showWho?: boolean }) {
         </p>
       </div>
       <CallPill s={c.status} resolved={c.resolved} />
-      {needs && m && (
+      {c.guest && showWho && (
+        <Link className="btn-text text-[13px]" href={`/admin/calls?g=${c.guest}`}>
+          Cart {c.guest}
+        </Link>
+      )}
+      {needs && c.phone && (
         <button
           className="btn btn-sm btn-primary h-8 px-3"
           onClick={async () => {
-            const err = await callBack(m.id, c.id);
+            const err = await callBack(c.member, c.id);
             if (err) alert(err);
           }}
         >

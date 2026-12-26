@@ -9,13 +9,13 @@ import json
 import logging
 from typing import Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agent import realtime, shop
 from app.agent.tools import run_tool
-from app.agent.turn import CartLine
+from app.agent.turn import CartLine, caller
 from app.core import config
 
 log = logging.getLogger("val.voice")
@@ -39,6 +39,7 @@ class ToolRequest(BaseModel):
     cart: list[CartLine] = Field(default_factory=list)
     account: Literal["guest", "member"] = "guest"
     member_id: str | None = Field(default=None, max_length=40)
+    guest: str | None = Field(default=None, max_length=40)  # a guest's cart id
 
 
 @router.get("/mode")
@@ -59,12 +60,13 @@ async def session(req: SessionRequest):
 
 
 @router.post("/tool")
-def tool(req: ToolRequest):
+def tool(req: ToolRequest, request: Request):
     try:
         raw: Any = json.loads(req.arguments or "{}")
     except json.JSONDecodeError:
         return {"output": json.dumps({"INVALID_INPUT": "arguments were not valid JSON"}), "is_error": True, "events": []}
     cart: list[shop.Line] = [{"id": l.id, "qty": l.qty} for l in req.cart if l.id in shop.BY_ID]
     events: list[dict] = []
-    out = run_tool(req.name, raw, cart, events.append, member=req.account == "member", phone=False, member_id=req.member_id)
+    out = run_tool(req.name, raw, cart, events.append, member=req.account == "member", phone=False, member_id=req.member_id,
+                   guest=req.guest, **caller(request))
     return {"output": out.content, "is_error": out.is_error, "events": events}
