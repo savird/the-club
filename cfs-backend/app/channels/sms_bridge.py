@@ -532,6 +532,8 @@ def _order_text(o: dict, status: str, first: str) -> str | None:
     if status == "delivered":
         return f"Your order {oid} was delivered. Enjoy, {first}! Text me anytime to reorder."
     if status == "canceled":
+        if orders.payable(o):  # paid (or no payment on record): don't claim they weren't charged
+            return f"Hi {first}, your order {oid} was canceled. Text me with any questions about your payment, or to place it again."
         return f"Hi {first}, your order {oid} was canceled and you haven't been charged. Text me if you'd like to place it again."
     return None
 
