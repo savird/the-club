@@ -12,6 +12,13 @@ struct DashView: View {
     var body: some View {
         VStack(spacing: 0) {
             TopBar(dash: dash)
+            if dash.disconnected {
+                Notice(icon: "wifi.slash", text: "No connection. This is the last update; trying again.")
+            } else if dash.online, dash.location.access == .denied {
+                Notice(icon: "location.slash", text: "Location is off, so your route and arrival time are missing.", button: "Settings", action: LocationService.openSettings)
+            } else if dash.location.access == .allowed, !dash.location.precise {
+                Notice(icon: "location.slash", text: "Turn on Precise Location to see your route.", button: "Settings", action: LocationService.openSettings)
+            }
             ZStack(alignment: .top) {
                 switch tab {
                 case .dash: dashTab
@@ -38,6 +45,13 @@ struct DashView: View {
         .background(Palette.canvas)
         .task { await dash.poll() }
         .task { await dash.tick() }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of: dash.location.access) { dash.locationAnswered() }
+        .fullScreenCover(isPresented: $dash.askingLocation) { LocationIntro { dash.askLocation() } }
+        .sheet(item: $dash.shift) { ShiftView(shift: $0).presentationDetents([.medium]) }
+        .alert("Order changed", isPresented: Binding(get: { dash.gone != nil }, set: { if !$0 { dash.gone = nil } })) {
+            Button("OK") { dash.gone = nil }
+        } message: { Text(dash.gone ?? "") }
         .overlay {
             if tab == .dash, let offer = dash.offer {
                 OfferView(offer: offer, dash: dash)
@@ -56,7 +70,7 @@ struct DashView: View {
 
     @ViewBuilder private var dashTab: some View {
         VStack(spacing: 0) {
-            RouteMap(order: dash.active, online: dash.online, now: dash.now)
+            RouteMap(order: dash.active, online: dash.online, here: dash.location.here, route: dash.route, now: dash.now)
                 .frame(height: 280)
             ZStack(alignment: .topLeading) {
                 Group {
@@ -99,7 +113,12 @@ struct DashView: View {
             let n = dash.board?.offers.count ?? 0
             Text("You’re offline. Go online to get delivery offers from Val." + (n > 0 ? " \(n) \(n == 1 ? "order is" : "orders are") waiting now." : ""))
                 .font(.system(size: 15)).foregroundStyle(Palette.muted).padding(.top, 8)
-            Button("Go online") { dash.goOnline(true) }
+            if dash.location.access == .denied {
+                Text("Going online needs your location. In Settings, tap Location and choose While Using the App.")
+                    .font(.system(size: 14)).foregroundStyle(Palette.clay)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 16)
+            }
+            Button(dash.location.access == .denied ? "Open Settings" : "Go online") { dash.goOnline(true) }
                 .buttonStyle(PrimaryButtonStyle()).padding(.top, 24)
         }
     }

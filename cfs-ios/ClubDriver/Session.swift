@@ -9,6 +9,7 @@ final class Session {
     enum Auth { case checking, signedOut, signedIn }
 
     let api: DriverAPI
+    let location = LocationService()
     var auth: Auth = .checking
     var roster: [Driver] = []
     var onfleet = false
@@ -52,15 +53,22 @@ final class Session {
     }
 
     func pick(_ id: String?) {
+        if let old = driverId, old != id { Task { await api.endShift(driver: old) } }
+        location.stop()
         UserDefaults.standard.removeObject(forKey: Keys.online)
         driverId = id
     }
 
     func signOut() async {
+        location.stop()
+        if let driverId { await api.endShift(driver: driverId) } // while still signed in
         await api.signOut()
         UserDefaults.standard.removeObject(forKey: Keys.online)
         auth = .signedOut
     }
 
-    func expired() { auth = .signedOut }
+    func expired() {
+        location.stop()
+        auth = .signedOut
+    }
 }

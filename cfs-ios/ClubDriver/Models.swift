@@ -98,6 +98,19 @@ struct Board: Codable {
     let offers: [Order]
     let active: [Order]
     let done: [Order]
+    var week: [DayPay]? // the last 7 days, today last (missing from servers older than this app)
+}
+
+struct DayPay: Codable, Hashable, Identifiable {
+    let day: String // YYYY-MM-DD, Phoenix time
+    let deliveries: Int
+    let total: Double
+    var id: String { day }
+
+    var weekday: String {
+        guard let d = try? Date(day, strategy: .iso8601.year().month().day()) else { return day }
+        return d.formatted(Date.FormatStyle(timeZone: .gmt).weekday(.abbreviated))
+    }
 }
 
 struct OrderReply: Codable {

@@ -52,6 +52,8 @@ happens, repeat steps 6 to 8.
 2. Under "Who's driving today?" choose the driver the Val team gave you.
 3. You're in when you see the driver's screen. Go online only when the team says your test order is
    ready.
+4. The first time you go online, tap **Continue**, then **Allow While Using App** for location and
+   **Allow** for notifications. You can't go online without location.
 
 ## If something goes wrong
 
@@ -63,6 +65,7 @@ happens, repeat steps 6 to 8.
 | "Maximum number of apps for free development profiles" | A free account allows 3 such apps on an iPhone. Delete one, then Run again |
 | "Val Driver is no longer available", or it closes at once | The 7 days are up: steps 6 to 8 |
 | "Sign in as an admin." | The email or password is wrong. Ask the Val team |
+| "Going online needs your location" | Tap Open Settings > Location > While Using the App, with Precise Location on |
 | "No connection" | Check that the iPhone is online |
 
 Don't commit the changes Xcode makes in step 3; they're for your Mac only.

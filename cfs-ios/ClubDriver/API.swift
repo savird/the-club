@@ -15,6 +15,8 @@ protocol DriverAPI {
     func roster() async throws -> Roster
     func board(driver: String) async throws -> Board
     func act(driver: String, order: String, body: [String: Any]) async throws -> Order
+    func sendLocation(driver: String, lat: Double, lng: Double, accuracy: Double) async throws
+    func endShift(driver: String) async
 }
 
 final class LiveAPI: DriverAPI {
@@ -53,6 +55,15 @@ final class LiveAPI: DriverAPI {
 
     func act(driver: String, order: String, body: [String: Any]) async throws -> Order {
         try decode(OrderReply.self, try await send("api/driver/\(path(driver))/orders/\(path(order))", body: body)).order
+    }
+
+    func sendLocation(driver: String, lat: Double, lng: Double, accuracy: Double) async throws {
+        _ = try await send("api/driver/\(path(driver))/location", body: ["lat": lat, "lng": lng, "accuracy": accuracy])
+    }
+
+    /// Offline: the server forgets where this driver was.
+    func endShift(driver: String) async {
+        _ = try? await send("api/driver/\(path(driver))/offline", body: [:])
     }
 
     // MARK: -

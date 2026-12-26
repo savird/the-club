@@ -57,8 +57,15 @@ final class MockAPI: DriverAPI {
             driver: drivers.first { $0.id == driver } ?? drivers[0],
             offers: all.filter { [.confirmed, .packed].contains($0.status) && owner[$0.id] == nil },
             active: all.filter { [.confirmed, .packed, .out].contains($0.status) && owner[$0.id] == driver },
-            done: all.filter { [.delivered, .canceled].contains($0.status) && owner[$0.id] == driver })
+            done: all.filter { [.delivered, .canceled].contains($0.status) && owner[$0.id] == driver },
+            week: [("2026-12-20", 6, 92.4), ("2026-12-21", 0, 0), ("2026-12-22", 4, 61.15), ("2026-12-23", 7, 118.9),
+                   ("2026-12-24", 3, 47.2), ("2026-12-25", 0, 0), ("2026-12-26", 2, 31.6)].map { DayPay(day: $0.0, deliveries: $0.1, total: $0.2) })
     }
+
+    func sendLocation(driver: String, lat: Double, lng: Double, accuracy: Double) async throws {
+        print("mock location \(driver) \(lat),\(lng) ±\(Int(accuracy)) m")
+    }
+    func endShift(driver: String) async { print("mock offline \(driver)") }
 
     func act(driver: String, order id: String, body: [String: Any]) async throws -> Order {
         try await Task.sleep(for: .milliseconds(250))
