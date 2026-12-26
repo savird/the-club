@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { SlidersHorizontal, X } from "lucide-react";
 import { BRANDS, EFFECTS, PERSONA, PRODUCTS } from "@/lib/data";
+import { DeliveryNote } from "@/components/DeliveryNote";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { Storefront } from "./Storefront";
 
@@ -149,8 +150,9 @@ export function ShopGrid({ category, q }: { category: string | null; q: string }
           <div>
             <h1 className="display animate-[fade-up_700ms_var(--ease-out)_both] text-[44px] leading-none sm:text-[64px]">{heading}</h1>
             <p className="mt-4 text-[13px] text-[var(--color-muted)]">
-              {items.length} {items.length === 1 ? "result" : "results"} · free delivery tonight
+              {items.length} {items.length === 1 ? "result" : "results"} · free delivery*
             </p>
+            <DeliveryNote className="mt-1.5 max-w-[60ch]" />
           </div>
           <div className="flex items-center gap-2">
             <button className="btn btn-sm btn-outline lg:hidden" onClick={() => setDrawer(true)}>

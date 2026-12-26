@@ -22,3 +22,17 @@ export async function agentProxy(path: string, init: RequestInit = {}) {
     return Response.json({ message: "Couldn't reach the backend. Is it running?" }, { status: 502 });
   }
 }
+
+/** The address people reach the site at (behind Vercel or a tunnel). */
+export function originOf(req: Request) {
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
+  const proto = req.headers.get("x-forwarded-proto") ?? "http";
+  return host ? `${proto.split(",")[0]}://${host.split(",")[0]}` : "";
+}
+
+/** Who is asking, for the backend: where the site is reached (calls report back there) and the
+ *  visitor's address (guests' calls are limited per visitor). */
+export const callerHeaders = (req: Request) => ({
+  "x-club-origin": originOf(req),
+  "x-club-visitor": (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim(),
+});

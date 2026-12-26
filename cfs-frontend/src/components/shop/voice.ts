@@ -134,7 +134,29 @@ const PAUSE_MS = Number(process.env.NEXT_PUBLIC_NORA_PAUSE_MS) || 1800;
 /** Val's voice goes through gain, compression and a limiter: louder, and even from sentence to sentence.
  * Measured on Sienna: about -12.7 LUFS, the same as iPad/iPhone get from the server (/api/val/tts ?loud=1),
  * and as loud as before; the limiter now keeps peaks under 0 dBFS (they used to go slightly over). */
-const BOOST = { pre: 2, threshold: -20, ratio: 4, post: 1.3, limit: -6 };
+export const BOOST = { pre: 2, threshold: -20, ratio: 4, post: 1.3, limit: -6 };
+
+/** Gain, compressor, gain, limiter. Returns the last node, for the caller to send to the speakers. */
+export function louder(ctx: BaseAudioContext, source: AudioNode, preGain: number): AudioNode {
+  const pre = ctx.createGain();
+  pre.gain.value = preGain;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = BOOST.threshold;
+  comp.knee.value = 10;
+  comp.ratio.value = BOOST.ratio;
+  comp.attack.value = 0.003;
+  comp.release.value = 0.25;
+  const post = ctx.createGain();
+  post.gain.value = BOOST.post;
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = BOOST.limit;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.001;
+  limiter.release.value = 0.1;
+  source.connect(pre).connect(comp).connect(post).connect(limiter);
+  return limiter;
+}
 /** How long to wait for any speech before trying again. */
 const NOTHING_MS = 8000;
 /** Empty listens in a row before pausing (about half a minute of silence). */
@@ -283,23 +305,8 @@ export function useVoice({ onInterim, onFinal }: { onInterim: (text: string) => 
       ctx.resume().then(
         () => {
           if (ctx.state !== "running") return void (boost.current = null);
-          const pre = ctx.createGain();
-          pre.gain.value = BOOST.pre;
-          const comp = ctx.createDynamicsCompressor();
-          comp.threshold.value = BOOST.threshold;
-          comp.knee.value = 10;
-          comp.ratio.value = BOOST.ratio;
-          comp.attack.value = 0.003;
-          comp.release.value = 0.25;
-          const post = ctx.createGain();
-          post.gain.value = BOOST.post;
-          const limiter = ctx.createDynamicsCompressor();
-          limiter.threshold.value = BOOST.limit;
-          limiter.knee.value = 0;
-          limiter.ratio.value = 20;
-          limiter.attack.value = 0.001;
-          limiter.release.value = 0.1;
-          ctx.createMediaElementSource(el).connect(pre).connect(comp).connect(post).connect(limiter).connect(ctx.destination);
+          const limiter = louder(ctx, ctx.createMediaElementSource(el), BOOST.pre);
+          limiter.connect(ctx.destination);
           const tap = ctx.createAnalyser(); // lets barge-in tell her echo from the member (see watchBargeIn)
           tap.fftSize = 1024;
           limiter.connect(tap);

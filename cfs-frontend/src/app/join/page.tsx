@@ -14,7 +14,7 @@ export default function Join() {
   const [done, setDone] = useState(false);
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+    <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       {/* Atmosphere panel */}
       <aside className="relative hidden overflow-hidden lg:sticky lg:top-0 lg:block lg:h-dvh lg:self-start" aria-hidden>
         {/* a still from the estate film, the same image the home page opens on */}

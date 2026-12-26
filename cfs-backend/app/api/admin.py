@@ -15,7 +15,7 @@ from app.agent import shop
 from app.channels import onfleet, team
 from app.channels.team import drivers  # noqa: F401  (the driver app imports it from here)
 from app.core import admin_auth, trip_report
-from app.store import admins, call_log, cart_store, kv, orders, pilot
+from app.store import admins, call_log, cart_store, guests, kv, orders, pilot
 
 router = APIRouter(prefix="/admin")
 
@@ -147,6 +147,9 @@ def find_cart(q: str = Query("", max_length=80), _me: dict = Depends(admin_auth.
         {"kind": "member", "id": m["id"], "name": " ".join(p for p in (m.get("first"), m.get("last")) if p), "phone": m.get("phone") or "",
          "lines": cart_store.lines(m["id"])}
         for m in found
+    ] + [
+        {"kind": "guest", "id": g["code"], "name": f"Guest {g['code']}", "phone": phone, "lines": cart_store.lines(g["id"])}
+        for g, phone in guests.find(q) if not g["member"]
     ]}
 
 

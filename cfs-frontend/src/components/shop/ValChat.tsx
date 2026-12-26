@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUp, Check, Hand, Mic, Minus, RotateCcw } from "lucide-react";
+import { ArrowUp, Check, Hand, Mic, Minus, Phone, RotateCcw } from "lucide-react";
 import { CallRepButton } from "@/components/CallRepButton";
+import { useCall } from "@/components/useCall";
+import { ensureGuest } from "@/lib/guest";
 import { sentenceSplitter, speechChunks, useVoice, type Spoken } from "./voice";
 import { liveSupported, useLiveVoice } from "./live";
 import { PERSONA, bundleFor, byId, money } from "@/lib/data";
@@ -20,7 +22,7 @@ import { useValPointer } from "@/components/ValPointer";
 type CheckoutPlan = Omit<Extract<ValEvent, { t: "checkout" }>, "t">;
 
 
-type Part = { k: "text"; text: string } | { k: "products"; picks: Pick[] } | { k: "status"; id: string; text: string };
+type Part = { k: "text"; text: string } | { k: "products"; picks: Pick[] } | { k: "status"; id: string; text: string } | { k: "call"; id: string; text: string };
 // `key`: a live-voice message whose words are still being transcribed (filled in when they arrive)
 type UiMsg = { from: "member"; text: string; key?: string } | { from: "val"; parts: Part[] };
 type CartEvent = Extract<ValEvent, { t: "cart" }>;
@@ -93,6 +95,19 @@ function StatusLine({ id, text }: { id: string; text: string }) {
   );
 }
 
+/** A call Val placed for them, kept up to date with what the phone service reports. */
+function CallLine({ id, text }: { id: string; text: string }) {
+  const now = useCall(id);
+  return (
+    <p className="chat-part mt-2 flex items-center gap-2.5 text-[13px] text-[var(--color-muted)]" role="status" data-call-status={now?.status ?? "calling"}>
+      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--color-copper)] text-white">
+        <Phone size={14} strokeWidth={1.6} aria-hidden className={now?.done ? "" : "animate-pulse"} />
+      </span>
+      {now?.message ?? text}
+    </p>
+  );
+}
+
 /* ---------------------------------------------------------------- window */
 
 export function ValChat() {
@@ -104,6 +119,8 @@ export function ValChat() {
   memberRef.current = session.member;
   const memberIdRef = useRef(session.memberId);
   memberIdRef.current = session.memberId;
+  /** A guest's cart id, so a call they ask Val for is tied to their cart. */
+  const guestId = async () => (memberRef.current ? undefined : (await ensureGuest())?.id);
   const end = useRef<HTMLLIElement>(null);
   const panel = useRef<HTMLElement>(null);
   const sendBtn = useRef<HTMLButtonElement>(null);
@@ -179,6 +196,7 @@ export function ValChat() {
           cart: linesRef.current.map(({ id, qty }) => ({ id, qty })),
           account: memberRef.current ? "member" : "guest",
           member_id: memberIdRef.current,
+          guest: await guestId(),
         }),
       });
       const b = (await r.json()) as { output: string; events: ValEvent[] };
@@ -236,6 +254,11 @@ export function ValChat() {
         later(() => moveCart(e));
         break;
       }
+      case "call":
+        ensureLiveBubble();
+        liveNewPara.current = true;
+        patchVal((parts) => [...parts, { k: "call", id: e.id, text: e.text }]);
+        break;
       case "chips":
         setChips(e.items);
         break;
@@ -447,6 +470,10 @@ export function ValChat() {
           later(() => moveCart(e));
           break;
         }
+        case "call":
+          breakPara();
+          show(() => patchVal((parts) => [...parts, { k: "call", id: e.id, text: e.text }]));
+          break;
         case "chips":
           nextChips = e.items; // shown once the turn is over
           break;
@@ -482,6 +509,7 @@ export function ValChat() {
           cart: linesRef.current.map(({ id, qty }) => ({ id, qty })),
           account: memberRef.current ? "member" : "guest",
           member_id: memberIdRef.current,
+          guest: "message" in input ? await guestId() : undefined,
         }),
         signal: abort.current.signal,
       });
@@ -769,6 +797,8 @@ export function ValChat() {
                             <PickCard key={pk.id} {...pk} />
                           ))}
                         </div>
+                      ) : part.k === "call" ? (
+                        <CallLine key={j} id={part.id} text={part.text} />
                       ) : (
                         <StatusLine key={j} id={part.id} text={part.text} />
                       ),

@@ -27,7 +27,7 @@ export function AccountView() {
   // Delivery address typed in here or at checkout (suggested as you type), kept in this browser.
   const [address, setAddress] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
-  useEffect(() => setAddress(loadOtherAddress()?.line ?? null), []);
+  useEffect(() => setAddress(loadOtherAddress()?.line ?? null), [me.email]);
   return (
     <div className="min-h-dvh">
       <ShopHeader />

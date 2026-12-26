@@ -7,7 +7,10 @@ places Val's calls) share the same data. Without them, data lives in this proces
 import json
 import logging
 import os
+import threading
+import time
 import urllib.request
+from contextlib import contextmanager
 from typing import Any
 
 from app.core import config  # noqa: F401  (loads .env files)
@@ -19,6 +22,7 @@ TOKEN = os.getenv("KV_REST_API_TOKEN") or os.getenv("UPSTASH_REDIS_REST_TOKEN") 
 SHARED = bool(URL and TOKEN)
 
 _mem: dict[str, Any] = {}
+_mem_lock = threading.RLock()
 
 
 def _redis(*cmd: Any) -> Any:
@@ -77,7 +81,6 @@ _mem_exp: dict[str, float] = {}
 
 
 def _alive(key: str) -> bool:
-    import time
     exp = _mem_exp.get(key)
     if exp is not None and exp < time.time():
         _mem.pop(key, None)
@@ -89,7 +92,6 @@ def _alive(key: str) -> bool:
 def claim(key: str, ttl_s: int) -> bool:
     """Set `key` only if it doesn't exist yet (SET NX EX). True when this caller got it."""
     if not SHARED:
-        import time
         if _alive(key):
             return False
         _mem[key] = "1"
@@ -112,6 +114,25 @@ def delete(key: str) -> None:
         _redis("DEL", key)
     except Exception as e:
         log.warning("shared store unreachable: %s", e)
+
+
+@contextmanager
+def lock(key: str, wait_s: float = 3.0):
+    """Hold `key` while reading, changing and writing it back, so two changes made at the same moment
+    both count (across instances when the store is shared; in one process a thread lock is enough).
+    A holder that died is waited out, never waited for forever."""
+    if not SHARED:
+        with _mem_lock:
+            yield
+        return
+    end = time.time() + wait_s
+    while not (got := claim(f"{key}:lock", 5)) and time.time() < end:
+        time.sleep(0.05)
+    try:
+        yield
+    finally:
+        if got:
+            delete(f"{key}:lock")
 
 
 def push(key: str, value: Any, ttl_s: int) -> None:

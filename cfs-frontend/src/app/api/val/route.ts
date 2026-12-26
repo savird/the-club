@@ -3,7 +3,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60; // Val's replies and ID reading can take a while
 
-import { agentFetch } from "@/lib/agent/upstream";
+import { agentFetch, callerHeaders } from "@/lib/agent/upstream";
 
 
 export async function POST(req: Request) {
@@ -11,7 +11,7 @@ export async function POST(req: Request) {
   try {
     upstream = await agentFetch(`/chat`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...callerHeaders(req) },
       body: await req.text(),
       signal: req.signal,
     });

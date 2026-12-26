@@ -56,7 +56,7 @@ The key is read from the environment (`ANTHROPIC_API_KEY` or `ANTHROPIC_KEY`), l
 - `cfs-backend/main.py`: the entry point (`uvicorn main:app`, and Vercel's). The app is built in `app/main.py`.
 - `cfs-backend/app/api/`: the HTTP routes, one file per area: `chat.py` (`POST /chat`, `GET /health`), `data.py` (`GET /data` and one route per data file), `cart.py`, `orders.py`, `calls.py`, `sms.py` (texting controls and webhooks), `verify.py` (ID checks) and `admin.py` (the team's dashboard; every route checks the admin's session and role).
 - `cfs-backend/app/agent/`: Val. `turn.py` runs the streaming tool-use loop on `claude-sonnet-5-5` and yields newline-delimited JSON events (`cfs-frontend/src/lib/agent/events.ts`). `tools.py` holds the brief's tools (`search_catalog`, `get_product`, `add_to_cart`, `remove_from_cart`, `update_quantity`, `view_cart`, `get_member_profile`, `get_bundles`) plus `show_products`, `go_to_checkout`, `send_text` and `suggest_replies`. `shop.py` does catalog search, cart totals, bundles and purchase limits (the model never does the maths), `prompt.py` the persona and rules, and `verify.py` the ID and medical card reads.
-- `cfs-backend/app/channels/`: texting (`sms_bridge.py`, with iMessage, Twilio and Sendblue) and Val's calls to the representative (`rep_call.py`).
+- `cfs-backend/app/channels/`: texting (`sms_bridge.py`, with iMessage, Twilio and Sendblue) and calls to a person (`rep_call.py`, the only place calls are placed). `cfs-backend/tests/` runs whole calls against a stand-in phone service.
 - `cfs-backend/app/store/`: carts, orders and the call log, in Upstash Redis when `KV_REST_API_URL` / `KV_REST_API_TOKEN` are set, otherwise in memory. Only the backend touches the store; the admin goes through it too.
 - `cfs-backend/app/core/config.py`: settings, loaded from the repo root's `.env.local`.
 - `cfs-backend/data/*.json`: the catalog, bundles, members, persona, purchase limits, tax rate and delivery compliance data. The backend owns them and serves them at `GET /data`; the site fetches them from there.
@@ -73,6 +73,8 @@ Customers and the Val team use the same number. The approved list (`cfs-backend/
 - **By text:** text `admin`, then `help`. `exit`, or 30 minutes without a text, goes back to shopping. Add commands in `cfs-backend/app/channels/admin_text.py`.
 - **Order hours and daily cap:** owners set them at `/admin/hours`; unset means no limit. Every new order goes through `cfs-backend/app/store/pilot.py`, which refuses it outside the limits. Everything else keeps working.
 - **Driver app:** still signs in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`, which open the driver app only.
+- **Support calls:** the text "I'm working" makes calls ring that person's phone; `off` stops them, and `hand off to Sam` or `swap Alex for Sam` puts someone else on. The same is under Calls on the dashboard. This only routes calls; it isn't the POS time clock. A missed caller's number is texted to whoever is on.
+- **A caller's cart:** guests read out the 4-character code on their screen. Text `add 2 LA Baker to K7PM`, or open the code under Calls. While someone is on the phone with a caller, texts don't need the code.
 - **Tests:** from `cfs-backend/`, `.venv/bin/python -m unittest discover -s tests -t .` (nothing is really texted).
 
 ## Voice mode

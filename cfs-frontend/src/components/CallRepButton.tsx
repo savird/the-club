@@ -6,22 +6,38 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Phone, X } from "lucide-react";
 import { useSession } from "@/lib/session";
+import { ensureGuest, useGuest } from "@/lib/guest";
+import type { CallStatus } from "@/lib/agent/events";
+import { useCall } from "./useCall";
 
 type CallState = "idle" | "calling" | "done" | "error";
 
-async function placeCall(body: { member_id?: string; phone?: string }): Promise<{ ok: boolean; message?: string }> {
+type Placed = { ok: boolean; message?: string; call?: string | null };
+
+async function placeCall(body: { member_id?: string; phone?: string; guest?: string }): Promise<Placed> {
   try {
     const r = await fetch("/api/call-rep", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const b = (await r.json().catch(() => ({}))) as { ok?: boolean; message?: string };
-    return { ok: r.ok && !!b.ok, message: b.message };
+    const b = (await r.json().catch(() => ({}))) as { ok?: boolean; message?: string; call?: string | null };
+    return { ok: r.ok && !!b.ok, message: b.message, call: b.call };
   } catch {
     return { ok: false };
   }
 }
+
+const TITLE: Record<CallStatus, string> = {
+  calling: "Calling you now",
+  ringing: "Pick up your phone",
+  answered: "Finding someone",
+  connected: "You’re connected",
+  missed: "We’ll call you back",
+  unanswered: "We’ll call you back",
+  failed: "We’ll call you back",
+  requested: "We’ll call you back",
+};
 
 /** (555) 123-4567 as they type. */
 const formatPhone = (v: string) => {
@@ -33,13 +49,17 @@ const formatPhone = (v: string) => {
 
 /**
  * A guest has no number on file, so "Speak to someone" asks how to reach them: sign in (we call the
- * number on their account) or type a phone number and we call that, then connect a representative.
+ * number on their account) or type a phone number and we call that, then ring someone from the team.
+ * It then follows the call. If nobody takes it, their number is already in the team's queue.
  */
 function GuestCallDialog({ onClose }: { onClose: () => void }) {
   const path = usePathname() || "/";
   const [phone, setPhone] = useState("");
   const [state, setState] = useState<CallState>("idle");
   const [message, setMessage] = useState("");
+  const [callId, setCallId] = useState<string | null>(null);
+  const now = useCall(callId);
+  const guest = useGuest();
   const input = useRef<HTMLInputElement>(null);
   const digits = phone.replace(/\D/g, "");
   const valid = digits.length === 10;
@@ -56,8 +76,11 @@ function GuestCallDialog({ onClose }: { onClose: () => void }) {
     if (!valid || state === "calling") return;
     setState("calling");
     setMessage("");
-    const r = await placeCall({ phone: digits });
-    setState(r.ok ? "done" : "error");
+    // so the team can find this guest's cart while they talk
+    const r = await placeCall({ phone: digits, guest: (await ensureGuest())?.id });
+    setCallId(r.call ?? null);
+    // a call that couldn't be placed is still logged (it has an id): the team has the number
+    setState(r.ok || r.call ? "done" : "error");
     setMessage(r.message ?? (r.ok ? "" : "The call couldn’t be placed. Try again shortly."));
   };
 
@@ -79,19 +102,26 @@ function GuestCallDialog({ onClose }: { onClose: () => void }) {
           <Phone size={18} strokeWidth={1.6} aria-hidden />
         </span>
         <h2 id="call-dialog-title" className="display mt-4 text-[28px] leading-tight">
-          {state === "done" ? "Pick up your phone" : "Speak to someone"}
+          {state === "done" ? TITLE[now?.status ?? "calling"] : "Speak to someone"}
         </h2>
 
         {state === "done" ? (
           <>
-            <p className="mt-2 text-[14px] text-[var(--color-muted)]">
-              We’re calling {formatPhone(digits)} now. Answer and we’ll connect you to a representative.
+            <p className="mt-2 text-[14px] text-[var(--color-muted)]" role="status" data-call-status={now?.status ?? "calling"}>
+              {now?.message ?? message}
             </p>
-            <button type="button" onClick={onClose} className="btn btn-primary mt-6 w-full">Done</button>
+            <p className="tnum mt-2 text-[13px] text-[var(--color-faint)]">{formatPhone(digits)}</p>
+            {guest && <CartCode code={guest.code} />}
+            <button type="button" onClick={onClose} className="btn btn-primary mt-6 w-full">Back to the shop</button>
+            {now?.done && now.status !== "connected" && (
+              <button type="button" onClick={() => { setCallId(null); setState("idle"); }} className="btn btn-outline mt-3 w-full">
+                Try the call again
+              </button>
+            )}
           </>
         ) : (
           <>
-            <p className="mt-2 text-[14px] text-[var(--color-muted)]">We’ll call you and connect you to a real person. How should we reach you?</p>
+            <p className="mt-2 text-[14px] text-[var(--color-muted)]">We’ll call you, then ring someone from the team. How should we reach you?</p>
 
             <Link href={`/signin?next=${encodeURIComponent(path)}`} onClick={onClose} className="btn btn-primary mt-6 h-auto min-h-[46px] w-full px-4 py-3 text-center leading-snug whitespace-normal" data-call-signin>
               Sign in and we’ll call your number on file
@@ -120,9 +150,10 @@ function GuestCallDialog({ onClose }: { onClose: () => void }) {
                 </button>
               </div>
               <p className={`mt-2 text-[12px] ${state === "error" ? "text-[var(--color-clay)]" : "text-[var(--color-faint)]"}`} role="status">
-                {state === "error" ? message : "US numbers only. We only use it for this call."}
+                {state === "error" ? message : "US numbers only. We use it to reach you about this, nothing else."}
               </p>
             </form>
+            {guest && <CartCode code={guest.code} />}
           </>
         )}
       </div>
@@ -130,37 +161,61 @@ function GuestCallDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** What a guest reads out so the team can open their cart. */
+function CartCode({ code }: { code: string }) {
+  return (
+    <p className="mt-5 flex items-center justify-between gap-4 border border-[var(--color-hairline-strong)] px-4 py-3 text-[13px] text-[var(--color-muted)]" data-cart-code={code}>
+      <span>Your cart code. Read it out and we can add things while you talk.</span>
+      <span className="num text-[24px] leading-none tracking-[0.12em] text-[var(--color-ivory)]" aria-label={code.split("").join(" ")}>{code}</span>
+    </p>
+  );
+}
+
 /**
- * "Speak to someone": a copper button that sits beside Ask Val at the bottom right. For a signed-in
- * member, /api/call-rep calls their phone and connects them to a representative; a guest is asked
- * to sign in or give a number to be called on. On phones it's a half-width bar like Val's.
+ * "Speak to someone": a copper button that sits beside Ask Val at the bottom right. A signed-in
+ * member's phone is rung right away; a guest is asked to sign in or give a number to be called on.
+ * Either way the button (or dialog) then says how the call is really going. On phones it's a
+ * half-width bar like Val's.
  */
 export function CallRepButton({ hidden = false }: { hidden?: boolean }) {
   const [state, setState] = useState<CallState>("idle");
   const [asking, setAsking] = useState(false);
+  const [callId, setCallId] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const now = useCall(callId);
   const { signedIn, memberId } = useSession();
   const bridged = signedIn && !!memberId;
 
   const call = async () => {
     if (!bridged) return setAsking(true);
-    if (state === "calling") return;
+    if (state === "calling" || (state === "done" && now && !now.done)) return;
     setState("calling");
     const r = await placeCall({ member_id: memberId });
-    setState(r.ok ? "done" : "error");
-    window.setTimeout(() => setState("idle"), 6000);
+    setMessage(r.message ?? "Tap to try again");
+    setCallId(r.call ?? null);
+    setState(r.ok || r.call ? "done" : "error");
   };
+  // how it ended stays up for a moment, then the button is ready again
+  useEffect(() => {
+    if (state !== "error" && !(state === "done" && now?.done)) return;
+    const t = window.setTimeout(() => {
+      setState("idle");
+      setCallId(null);
+    }, 12_000);
+    return () => window.clearTimeout(t);
+  }, [state, now?.done]);
 
   const [title, note] =
     state === "calling"
       ? ["Calling…", "Ringing your phone"]
       : state === "done"
-        ? ["Pick up your phone", "We’ll connect you to someone"]
+        ? [TITLE[now?.status ?? "calling"], now?.message ?? message]
         : state === "error"
-          ? ["Couldn’t call", "Tap to try again"]
-          : ["Speak to someone", bridged ? "We’ll call you and connect you" : "A real person, right now"];
+          ? ["Couldn’t call", message]
+          : ["Speak to someone", bridged ? "We’ll call your phone" : "We’ll call you"];
 
   // phones show one short line in the bottom bar; the title and note show from sm up
-  const short = state === "calling" ? "Calling…" : state === "done" ? "Pick up your phone" : state === "error" ? "Try again" : "Speak to someone";
+  const short = state === "calling" ? "Calling…" : state === "done" ? TITLE[now?.status ?? "calling"] : state === "error" ? "Try again" : "Speak to someone";
 
   return (
     <>
@@ -184,7 +239,7 @@ export function CallRepButton({ hidden = false }: { hidden?: boolean }) {
         <span className="text-[14px] font-medium whitespace-nowrap sm:hidden">{short}</span>
         <span className="hidden text-left sm:block">
           <span className="display block text-[19px] leading-none">{title}</span>
-          <span className="mt-1 block text-[12px] text-white/80">{note}</span>
+          <span className="mt-1 block max-w-[34ch] text-[12px] text-white/80">{note}</span>
         </span>
       </button>
       {/* on the body, so the dock's own layer can't trap it */}

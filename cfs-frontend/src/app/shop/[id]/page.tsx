@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const proto = (h.get("x-forwarded-proto") ?? "http").split(",")[0];
   const base = `${proto}://${host.split(",")[0]}`;
   const title = `${p.name} · $${p.member_price.toFixed(2)} for members`;
-  const description = `${p.brand} · ${p.format} · ${p.potency}. Free delivery tonight from Val.`;
+  const description = `${p.brand} · ${p.format} · ${p.potency}. Delivered by Val. Restrictions apply.`;
   return {
     title: `${p.name} · Val`,
     description,
