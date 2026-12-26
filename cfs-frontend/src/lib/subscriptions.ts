@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { accountKey } from "@/lib/accountKey";
 import { SUBSCRIBE, subscribePct } from "@/lib/data";
 
 /** One Subscribe & Save item: it arrives every `weeks` weeks, next on `next` (YYYY-MM-DD). */
@@ -15,10 +16,13 @@ const SEED: Subscription[] = [
 ];
 
 let cache: Subscription[] | null = null;
+let cachedFor = ""; // the account the cache belongs to
 function read(): Subscription[] {
-  if (cache) return cache;
+  const key = accountKey(KEY);
+  if (cache && cachedFor === key) return cache;
+  cachedFor = key;
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(key);
     cache = raw ? (JSON.parse(raw) as Subscription[]) : SEED;
   } catch {
     cache = SEED;
@@ -27,14 +31,15 @@ function read(): Subscription[] {
 }
 function write(next: Subscription[]) {
   cache = next;
+  cachedFor = accountKey(KEY);
   try {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    localStorage.setItem(cachedFor, JSON.stringify(next));
   } catch {}
   window.dispatchEvent(new Event(EVENT));
 }
 function subscribe(cb: () => void) {
   const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY) {
+    if (e.key?.startsWith(KEY)) {
       cache = null;
       cb();
     }

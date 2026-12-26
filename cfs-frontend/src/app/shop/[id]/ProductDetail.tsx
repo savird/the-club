@@ -7,6 +7,8 @@ import { Check, IdCard, MapPin, MessageCircle, Repeat, Truck } from "lucide-reac
 import { BoxMeter } from "@/components/cart";
 import { PERSONA, PRODUCTS, SUBSCRIBE, byId, everyLabel, money, plateAlt, plateImage, subscribePrice, type Product } from "@/lib/data";
 import { arrives, isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
+import { DeliveryNote } from "@/components/DeliveryNote";
+import { LabProfile } from "@/components/shop/LabProfile";
 import { ProductArt } from "@/components/ProductArt";
 import { Aurora } from "@/components/Aurora";
 import { ValAvatar } from "@/components/brand";
@@ -36,7 +38,7 @@ function reviewsFor(p: Product) {
   const fx = p.effects.slice(0, 2).join(" and ");
   return [
     { stars: 5, title: "Exactly what the label says", body: `Consistent from one order to the next. I'd describe it as ${fx}.${p.flavor[0] ? ` The ${p.flavor[0]} note is real, not a gimmick.` : ""}` },
-    { stars: Math.round(p.rating) >= 5 ? 5 : 4, title: "Good value at the member price", body: `Cheaper than the shop down the road once you count the free delivery. Arrived in about an hour and the driver checked ID at the door.` },
+    { stars: Math.round(p.rating) >= 5 ? 5 : 4, title: "Good value at the member price", body: `Cheaper than the shop down the road. The driver checked ID at the door.` },
     { stars: 4, title: p.category === "Edibles" ? "Go slow the first time" : "Nice, but know your dose", body: p.category === "Edibles" ? "I took one and waited like the label says. Glad I did. Easy to share with friends who are new to this." : "Stronger than I expected for the size. Val suggested starting small and that was the right call." },
   ];
 }
@@ -305,7 +307,8 @@ export function ProductDetail({ id }: { id: string }) {
 
           <div className="mt-8 border-t border-[var(--color-hairline)] pt-7">
             <ProductPrice p={p} size={30} detail />
-            <p className="mt-3 text-[13px] text-[var(--color-muted)]">Free delivery · Tax calculated at checkout</p>
+            <p className="mt-3 text-[13px] text-[var(--color-muted)]">Free delivery* · Tax calculated at checkout</p>
+            <DeliveryNote className="mt-1.5" />
           </div>
 
           <p className={`mt-6 text-[13px] ${p.in_stock ? "text-[var(--color-ivory)]" : "text-[var(--color-clay)]"}`}>
@@ -329,7 +332,7 @@ export function ProductDetail({ id }: { id: string }) {
             <div className="flex gap-3">
               <Truck size={16} strokeWidth={1.25} className="mt-0.5 shrink-0" aria-hidden />
               <dt className="sr-only">Delivery</dt>
-              <dd><span className="font-medium">Free delivery</span> tonight, 7:00 to 8:00 PM</dd>
+              <dd>Pick your delivery window at checkout</dd>
             </div>
             <div className="flex gap-3 text-[var(--color-muted)]">
               <MapPin size={16} strokeWidth={1.25} className="mt-0.5 shrink-0" aria-hidden />
@@ -381,7 +384,8 @@ export function ProductDetail({ id }: { id: string }) {
             ))}
           </ul>
         </div>
-        <table className="w-full self-start border-t border-[var(--color-ivory)] lg:col-span-5 lg:col-start-8">
+        <div className="self-start lg:col-span-5 lg:col-start-8">
+        <table className="w-full border-t border-[var(--color-ivory)]">
           <tbody>
             <Row k="Brand" v={p.brand} />
             <Row k="Type" v={p.strain_type} />
@@ -391,6 +395,8 @@ export function ProductDetail({ id }: { id: string }) {
             <Row k="Effects" v={p.effects.map(cap).join(", ")} />
           </tbody>
         </table>
+        <LabProfile id={p.id} />
+        </div>
       </section>
 
       {/* Related */}

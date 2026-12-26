@@ -1,5 +1,6 @@
 "use client";
 
+import { DeliveryNote } from "@/components/DeliveryNote";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ChevronDown, Landmark, MessageCircle, Repeat, SkipForward, Undo2, X } from "lucide-react";
@@ -94,7 +95,8 @@ export default function Subscriptions() {
                   <CalendarDays size={16} strokeWidth={1.4} aria-hidden /> Next delivery
                 </p>
                 <p className="display mt-2 text-[32px] leading-tight" aria-live="polite">{dates[0] ? longDate(dates[0]) : "None scheduled"}</p>
-                <p className="mt-3 text-[14px] text-[var(--color-muted)]">We&rsquo;ll text you two days before. Delivery is always free.</p>
+                <p className="mt-3 text-[14px] text-[var(--color-muted)]">We&rsquo;ll text you two days before. Free delivery.*</p>
+                <DeliveryNote className="mt-1.5" />
                 <dl className="mt-6 space-y-2 border-t border-[var(--color-hairline)] pt-4 text-[14px]">
                   <div className="flex justify-between"><dt className="text-[var(--color-muted)]">Subscriptions</dt><dd className="tnum">{subs.length}</dd></div>
                   <div className="flex justify-between"><dt className="text-[var(--color-muted)]">Your rate</dt><dd className="tnum font-medium text-[var(--color-brass)]">{pct}% off</dd></div>

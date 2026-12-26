@@ -14,6 +14,7 @@ import { ProductArt } from "@/components/ProductArt";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { ClubSeal } from "@/components/shop/Price";
 import { useShop } from "@/components/shop/ShopState";
+import { DeliveryNote } from "@/components/DeliveryNote";
 import { RevealOnScroll } from "@/components/LandingMotion";
 
 function Rail({ id, title, note, href, items, limit = 8 }: { id: string; title: string; note?: string; href?: string; items: Product[]; limit?: number }) {
@@ -191,6 +192,10 @@ const GUEST_STILL = [
   { id: "cnc-001", x: 73, h: 84, y: -8 },
 ];
 
+/** PLACEHOLDER: the approved headline goes here. The delivery-by-eight promise was removed on purpose,
+ *  and "sun-grown" waits for Copper State Farms to confirm it. */
+const GUEST_HEADLINE = "Lorem ipsum dolor sit amet, consectetur.";
+
 /** The house range, one category at a time, so the rail never repeats the Flower rail below it. */
 function houseMix() {
   const house = PRODUCTS.filter((p) => p.house_brand && p.in_stock);
@@ -241,11 +246,12 @@ function ValBoxPlate() {
   );
 }
 
-/** Guests: three house pieces standing together on the tan, each one a way into its page. */
+/** Guests: three house pieces standing together on the tan, each one a way into its page. The way into
+ *  the house sits above them: at the bottom, "Speak to someone" and "Ask Val" covered it on load. */
 function GuestStill() {
   return (
     <div className="relative min-h-[440px] overflow-hidden sm:min-h-[600px]">
-      <div className="absolute inset-x-0 top-0 bottom-28">
+      <div className="absolute inset-x-0 top-36 bottom-0 lg:top-20">
         {GUEST_STILL.map(({ id, x, h, y }, i) => {
           const p = byId(id);
           return (
@@ -269,10 +275,10 @@ function GuestStill() {
       </div>
       <Link
         href="/shop?q=Copperstate"
-        className="group absolute inset-x-0 bottom-0 flex items-end justify-between gap-6 p-6 text-[#111111] sm:p-8 lg:pr-[max(2rem,calc(50vw-800px+3rem))]"
+        className="group absolute inset-x-0 top-0 z-10 flex items-end justify-between gap-6 p-6 max-lg:flex-col max-lg:items-start max-lg:gap-2 text-[#111111] sm:p-8 lg:pr-[max(2rem,calc(50vw-800px+3rem))]"
       >
         <span>
-          <span className="smallcaps block text-[11px] text-[#111111]/70">Copperstate</span>
+          <span className="smallcaps block text-[11px] text-[#111111]/70">Copper State Farms</span>
           <span className="display mt-1 block text-[24px] leading-tight sm:text-[28px]">From the house, grown in Arizona</span>
         </span>
         <span className="nav-link smallcaps shrink-0">Shop the house</span>
@@ -301,13 +307,14 @@ export function Storefront() {
               <ClubSeal /> {member ? `Member prices are on · you save ${MEMBER_SAVE_PCT}%` : `Open to browse · members save ${MEMBER_SAVE_PCT}%`}
             </p>
             <h1 className="display mt-7 max-w-[13ch] text-[46px] leading-[1] tracking-[-0.015em] sm:text-[68px] xl:text-[84px]">
-              <span className="rise"><span>{member ? `Welcome back, ${me.first}.` : "Tonight’s shelf, at your door by eight."}</span></span>
+              <span className="rise"><span>{member ? `Welcome back, ${me.first}.` : GUEST_HEADLINE}</span></span>
             </h1>
             <p className="mt-7 max-w-[44ch] animate-[fade-up_1000ms_var(--ease-out)_400ms_both] text-[15px] leading-relaxed text-[var(--color-muted)] sm:text-[16px]">
               {member
                 ? `Every price below is your member price. ${PERSONA.name} remembers what you like and can reorder in one message.`
-                : `Browse the whole shelf and fill your cart. Join at checkout and every price drops ${MEMBER_SAVE_PCT}%, with free delivery.`}
+                : `Browse the whole shelf and fill your cart. Join at checkout and every price drops ${MEMBER_SAVE_PCT}%, with free delivery.*`}
             </p>
+            {!member && <DeliveryNote className="mt-3 max-w-[52ch] animate-[fade-up_1000ms_var(--ease-out)_460ms_both]" />}
             <div className="mt-10 flex animate-[fade-up_1000ms_var(--ease-out)_540ms_both] flex-wrap items-center gap-x-9 gap-y-4">
               <a href="#best" className="btn btn-lg btn-primary">
                 Shop best sellers
@@ -366,7 +373,7 @@ export function Storefront() {
 
         <BoxBand />
 
-        <Rail id="rail-house" title="From the Copperstate house" note="Grown and made in Arizona" href="/shop?q=Copperstate" items={house} limit={4} />
+        <Rail id="rail-house" title="From Copper State Farms" note="Grown and made in Arizona" href="/shop?q=Copperstate" items={house} limit={4} />
 
         {/* Val: one quiet line, not a widget */}
         <section aria-label={`Ask ${PERSONA.name}`} data-reveal className="border-y border-[var(--color-hairline)] py-16 text-center sm:py-24">

@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
 import { useSession } from "@/lib/session";
+import { PasswordField } from "@/components/PasswordField";
 import { Wordmark } from "@/components/brand";
 import { SiteFooter } from "@/components/SiteChrome";
 
 export function SignIn({ next }: { next: string }) {
-  const { signIn } = useSession();
+  const { signIn, signedIn, profile } = useSession();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -27,6 +28,11 @@ export function SignIn({ next }: { next: string }) {
           <div className="border border-[var(--color-hairline-strong)] bg-[var(--color-raised)] p-7 sm:p-10">
             <h1 className="display text-[34px]">Sign in</h1>
             <p className="mt-2 text-[14px] text-[var(--color-muted)]">Welcome back to Val.</p>
+            {signedIn && !busy && (
+              <p className="mt-4 bg-[var(--color-cream)] px-3.5 py-3 text-[13px]" data-switching>
+                You&rsquo;re signed in as <span className="font-medium">{profile.first}</span>. Signing in below switches to the other account.
+              </p>
+            )}
 
             <form
               className="mt-8 space-y-5"
@@ -44,20 +50,18 @@ export function SignIn({ next }: { next: string }) {
             >
               <div>
                 <label htmlFor="email" className="field-label">Email or mobile number</label>
-                <input id="email" name="login" className="field" type="text" inputMode="email" autoComplete="username" aria-invalid={!!error} aria-describedby={error ? "signin-error" : undefined} onChange={() => setError("")} required />
+                <input id="email" name="login" className="field" type="text" inputMode="email" autoComplete="username" aria-invalid={!!error} aria-describedby={error ? "pw-error" : undefined} onChange={() => setError("")} required />
               </div>
-              <div>
-                <div className="flex items-baseline justify-between">
-                  <label htmlFor="pw" className="field-label">Password</label>
-                  <button type="button" className="btn-text mb-1.5 text-[13px] text-[var(--color-muted)]">Forgot it?</button>
-                </div>
-                <input id="pw" name="password" className="field" type="password" autoComplete="current-password" aria-invalid={!!error} aria-describedby={error ? "signin-error" : undefined} onChange={() => setError("")} required />
-                {error ? (
-                  <p id="signin-error" role="alert" className="mt-2 text-[13px] text-[var(--color-copper)]">
-                    {error}
-                  </p>
-                ) : null}
-              </div>
+              <PasswordField
+                id="pw"
+                name="password"
+                label="Password"
+                labelEnd={<button type="button" className="btn-text mb-1.5 text-[13px] text-[var(--color-muted)]">Forgot it?</button>}
+                autoComplete="current-password"
+                error={error}
+                onChange={() => setError("")}
+                required
+              />
               <button className="btn btn-lg btn-primary w-full" disabled={busy}>
                 {busy ? (
                   <span className="size-4 animate-spin rounded-full border-2 border-[var(--color-on-brass)]/30 border-t-[var(--color-on-brass)]" aria-hidden />

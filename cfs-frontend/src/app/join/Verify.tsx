@@ -31,13 +31,15 @@ export function CaptureFrame({
   id: string;
   label: string;
   image: string | null;
-  onImage: (url: string | null) => void;
+  onImage: (url: string) => void;
   scanning?: boolean;
   sample?: React.ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
-  const take = (f?: File) => f && f.type.startsWith("image/") && onImage(URL.createObjectURL(f));
+  // iPad can hand over a photo from Files with no type; its name still says what it is
+  const isPhoto = (f: File) => f.type.startsWith("image/") || (!f.type && /\.(jpe?g|png|webp|gif|hei[cf])$/i.test(f.name));
+  const take = (f?: File) => f && isPhoto(f) && onImage(URL.createObjectURL(f));
 
   return (
     <div>
@@ -79,17 +81,20 @@ export function CaptureFrame({
         {scanning && (
           <span className="scan-line pointer-events-none absolute inset-x-4 h-[2px] rounded-full bg-[var(--color-brass)] shadow-[0_0_16px_4px_rgb(17_17_17/0.45)]" aria-hidden />
         )}
-        <input ref={input} id={id} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={(e) => take(e.target.files?.[0])} />
+        <input ref={input} id={id} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={(e) => {
+          take(e.target.files?.[0]);
+          e.target.value = ""; // so choosing the same photo again still counts
+        }} />
       </div>
       {(image || sample) && !scanning && (
         <button
           className="btn-text mt-2 inline-flex items-center gap-1.5 text-[13px] text-[var(--color-muted)]"
-          onClick={() => {
-            onImage(null);
-            input.current?.click();
-          }}
+          type="button"
+          aria-describedby={`${id}-label`}
+          // the current photo stays until there's a new one, so cancelling loses nothing
+          onClick={() => input.current?.click()}
         >
-          <RotateCcw size={13} aria-hidden /> Retake
+          <RotateCcw size={13} aria-hidden /> Retake or replace
         </button>
       )}
     </div>

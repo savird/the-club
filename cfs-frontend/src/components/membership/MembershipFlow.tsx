@@ -1,9 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Lock, MessageCircle, ScanLine } from "lucide-react";
-import { PERSONA, PLANS } from "@/lib/data";
+import { MEMBERS, DEFAULT_MEMBER, PERSONA, PLANS } from "@/lib/data";
+import { useSession } from "@/lib/session";
+import { DeliveryNote } from "@/components/DeliveryNote";
+import { PasswordField } from "@/components/PasswordField";
+import { BirthDate, birthDateProblem } from "./BirthDate";
 import { BankLink } from "@/app/join/BankLink";
 import { ArizonaCheck, AZ_CHECKS } from "@/app/join/ArizonaCheck";
 import { CaptureFrame, Checklist, FailCard, ResultCard, SampleId, useChecks, useDocCheck, verifyDocument, type DocResult } from "@/app/join/Verify";
@@ -16,12 +20,12 @@ import { CaptureFrame, Checklist, FailCard, ResultCard, SampleId, useChecks, use
 
 const ALL_STEPS = ["Account", "Age and ID", "Arizona check", "Bank", "Plan"] as const;
 
-function Field({ id, label, help, ...rest }: { id: string; label: string; help?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+function Field({ id, label, help, error, ...rest }: { id: string; label: string; help?: string; error?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <div>
       <label htmlFor={id} className="field-label">{label}</label>
-      <input id={id} className="field" aria-describedby={help ? `${id}-help` : undefined} {...rest} />
-      {help && <p id={`${id}-help`} className="field-help">{help}</p>}
+      <input id={id} className="field" aria-invalid={!!error} aria-describedby={error ? `${id}-error` : help ? `${id}-help` : undefined} {...rest} />
+      {error ? <p id={`${id}-error`} role="alert" className="mt-2 text-[13px] text-[var(--color-clay)]">{error}</p> : help && <p id={`${id}-help`} className="field-help">{help}</p>}
     </div>
   );
 }
@@ -56,6 +60,7 @@ export function MembershipFlow({
 }) {
   const STEPS = skipAccount ? ALL_STEPS.slice(1) : ALL_STEPS;
   const offset = skipAccount ? 1 : 0;
+  const { join } = useSession();
   const [step, setStep] = useState(0);
   const [bank, setBank] = useState<string | null>(null);
   const onLinked = useCallback((summary: string | null) => setBank(summary), []);
@@ -66,10 +71,15 @@ export function MembershipFlow({
   const [idRun, setIdRun] = useState(false);
   const [idResult, setIdResult] = useState<DocResult | null>(null);
   const idCheck = useDocCheck(ID_CHECKS, idRun, idResult);
-  const idReady = idSample || !!idFront; // the back is needed for a license or state ID (its barcode), not a passport
   // what the member typed, which the ID must match
   const [fullName, setFullName] = useState("Scott Barker");
   const [dob, setDob] = useState("1991-04-18");
+  const idReady = (idSample || !!idFront) && !birthDateProblem(dob); // the back is needed for a license or state ID (its barcode), not a passport
+  const [email, setEmail] = useState("scott@gmail.com");
+  const [password, setPassword] = useState("clubdemo2026");
+  const [confirm, setConfirm] = useState("clubdemo2026");
+  const [checked, setChecked] = useState(false); // problems on the account step show once they try to continue
+  const [confirmLeft, setConfirmLeft] = useState(false); // ...or, for the second password, once they leave it
   const [plan, setPlan] = useState("Yearly");
   // state eligibility (AZDHS) runs by itself when the step opens
   const [stateRun, setStateRun] = useState(false);
@@ -89,15 +99,33 @@ export function MembershipFlow({
       .then((d) => d.nora_number && setValNumber(d.nora_number))
       .catch(() => {});
   }, []);
+  const problems = {
+    name: fullName.trim() ? "" : "Enter your full name.",
+    email: !/^\S+@\S+\.\S+$/.test(email.trim()) ? "Enter an email address, like name@example.com." : "",
+    password: password ? "" : "Create a password.",
+    confirm: !confirm ? "Type your password again." : confirm !== password ? "These passwords don’t match. Type the same password in both fields." : "",
+  };
+  // someone else's account: they sign in to it, not join as it (the prefilled demo account is fine)
+  const taken = MEMBERS.some((m) => m.id !== DEFAULT_MEMBER.id && m.email.toLowerCase() === email.trim().toLowerCase());
+  const accountOk = !taken && !Object.values(problems).some(Boolean);
   const canNext =
     at === 1 ? idCheck.passed : at === 2 ? stateCheck.finished : at === 3 ? !!bank : true;
 
+  const idTry = useRef(0); // each check, so a slow answer about a replaced photo is ignored
   const runId = async () => {
+    const mine = ++idTry.current;
     setIdRun(true);
     setIdResult(null);
-    setIdResult(idSample || !idFront ? SAMPLE_ID : await verifyDocument("id", idFront, fullName, dob, idBack));
+    const result = idSample || !idFront ? SAMPLE_ID : await verifyDocument("id", idFront, fullName, dob, idBack);
+    if (mine === idTry.current) setIdResult(result);
   };
-  const resetId = () => { setIdRun(false); setIdResult(null); };
+  // anything the ID was checked against changed: check it again, and the state eligibility after it
+  const resetId = () => {
+    idTry.current++;
+    setIdRun(false);
+    setIdResult(null);
+    setStateRun(false);
+  };
 
   const finish = async () => {
     setFinishing(true);
@@ -111,7 +139,20 @@ export function MembershipFlow({
         new Promise((r) => setTimeout(r, 2500)),
       ]);
     }
+    const [first, ...rest] = fullName.trim().split(/\s+/);
+    // sign in as the person who just joined; a page that calls join() again afterwards keeps these details
+    if (!skipAccount) join({ first, last: rest.join(" "), email: email.trim(), phone: mobile.trim() ? pretty(mobile) : "" });
     onDone();
+  };
+  const next = () => {
+    if (at === 0 && !accountOk) {
+      setChecked(true);
+      const bad = taken ? "email" : (["name", "email", "password", "confirm"] as const).find((k) => problems[k]);
+      document.getElementById(bad === "confirm" ? "password-confirm" : bad!)?.focus();
+      return;
+    }
+    if (step === STEPS.length - 1) finish();
+    else setStep(step + 1);
   };
   const h1 = compact ? "display text-[34px] sm:text-[40px]" : "display text-[44px] sm:text-[52px]";
 
@@ -140,10 +181,24 @@ export function MembershipFlow({
               <Link href={signInHref} className="btn-text">Sign in</Link>
             </p>
             <div className="mt-10 space-y-6">
-              <Field id="name" label="Full name" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} help="As it appears on your ID." />
-              <Field id="email" label="Email" type="email" autoComplete="email" defaultValue="scott@gmail.com" />
+              <Field id="name" label="Full name" autoComplete="name" value={fullName} onChange={(e) => { setFullName(e.target.value); resetId(); }} help="As it appears on your ID." error={checked ? problems.name : ""} />
+              <Field id="email" label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={checked ? problems.email : ""} />
+              {taken && (
+                <p role="alert" className="!mt-2 text-[13px] text-[var(--color-clay)]">
+                  That email already has an account. <Link href={signInHref} className="underline underline-offset-4">Sign in instead</Link>
+                </p>
+              )}
               <Field id="mobile" label="Mobile number" type="tel" autoComplete="tel" placeholder="+1 (602) 697-3300" value={mobile} onChange={(e) => setMobile(e.target.value)} help={`${PERSONA.name}, your concierge, will recognize you when you text from this number.`} />
-              <Field id="password" label="Create a password" type="password" autoComplete="new-password" defaultValue="clubdemo2026" help="Demo only. Nothing is stored." />
+              <PasswordField id="password" label="Create a password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} help="Demo only. Your password isn’t stored." error={checked ? problems.password : ""} />
+              <PasswordField
+                id="password-confirm"
+                label="Confirm your password"
+                autoComplete="new-password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                onBlur={() => setConfirmLeft(true)}
+                error={checked || (confirmLeft && confirm) ? problems.confirm : ""}
+              />
             </div>
           </>
         )}
@@ -153,7 +208,7 @@ export function MembershipFlow({
             <h1 className={h1}>Age and ID</h1>
             <p className="mt-3 text-[var(--color-muted)]">Members must be 21 or older. Your driver checks the same ID at the door.</p>
             <div className="mt-10 space-y-8">
-              <Field id="dob" label="Date of birth" type="date" value={dob} onChange={(e) => { setDob(e.target.value); resetId(); }} />
+              <BirthDate id="dob" value={dob} onChange={(iso) => { setDob(iso); resetId(); }} />
               <div className="grid gap-5 sm:grid-cols-2">
                 <CaptureFrame
                   id="id-front"
@@ -177,7 +232,7 @@ export function MembershipFlow({
                   <button className="btn btn-primary" disabled={!idReady} onClick={runId}>
                     <ScanLine size={17} aria-hidden /> Verify my ID
                   </button>
-                  {!idReady && (
+                  {!idSample && !idFront && (
                     <button className="btn-text text-[14px] text-[var(--color-muted)]" onClick={() => setIdSample(true)}>
                       Use a sample ID for the demo
                     </button>
@@ -232,7 +287,8 @@ export function MembershipFlow({
         {at === 4 && (
           <>
             <h1 className={h1}>Choose your plan</h1>
-            <p className="mt-3 text-[var(--color-muted)]">Member pricing and free delivery on both. The fee is paid from the bank you just linked.</p>
+            <p className="mt-3 text-[var(--color-muted)]">Member pricing and free delivery* on both. The fee is paid from the bank you just linked.</p>
+            <DeliveryNote className="mt-2" />
             <div className="mt-10 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Plan">
               {PLANS.map((p) => (
                 <button
@@ -289,7 +345,7 @@ export function MembershipFlow({
         <button
           className="btn btn-lg btn-primary min-w-[180px]"
           disabled={!canNext || finishing}
-          onClick={() => (step === STEPS.length - 1 ? finish() : setStep(step + 1))}
+          onClick={next}
         >
           {step === STEPS.length - 1 ? (
             <>
