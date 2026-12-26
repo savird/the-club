@@ -3,6 +3,7 @@
 // cart goes with them when they sign up. Setup as in test-guest-call.mjs (nobody is rung):
 //   SITE=http://localhost:3210 AGENT=http://127.0.0.1:8210 [SHOTS=dir] [ONLY=phone|computer] node scripts/test-guest-cart.mjs
 import { chromium } from "playwright";
+import { signIn } from "./admin-sign-in.mjs";
 
 const U = process.env.SITE ?? "http://localhost:3210";
 const A = process.env.AGENT ?? "http://127.0.0.1:8210";
@@ -33,6 +34,8 @@ const guestPage = async (opts, id) => {
     return (await bag(p)) === `${id}x1`;
   });
   await until(() => p.evaluate(() => !!localStorage.getItem("club-guest")));
+  // adding something opens the cart over the page; close it, as a shopper would
+  await until(async () => { if (!(await p.getByRole("dialog", { name: "Cart" }).isVisible())) return true; await p.keyboard.press("Escape"); await sleep(400); return false; });
   return { p, code: await p.evaluate(() => JSON.parse(localStorage.getItem("club-guest") ?? "{}").code) };
 };
 
@@ -47,9 +50,7 @@ for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ON
   const t = await (await b.newContext(opts)).newPage();
   t.setDefaultTimeout(15_000);
   await t.goto(`${U}/admin/calls?nogate`, { waitUntil: "domcontentloaded" });
-  await t.fill("#a-email", "admin@rla.com");
-  await t.fill("#a-pw", "rla");
-  await t.getByRole("button", { name: "Sign in" }).click();
+  await signIn(t, A, { phone: "6025550103", computer: "6025550104" }[size]);
   await t.fill("#guest-code", code.toLowerCase());
   await t.getByRole("button", { name: "Open this cart" }).click();
   const cart = t.locator(`[data-guest-cart="${code}"]`);

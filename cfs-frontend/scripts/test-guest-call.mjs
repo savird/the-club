@@ -6,8 +6,10 @@
 //   cd cfs-frontend && NORA_AGENT_URL=http://127.0.0.1:8210 npx next dev -p 3210
 //   SITE=http://localhost:3210 PHONE=http://127.0.0.1:8899 [SHOTS=dir] node scripts/test-guest-call.mjs
 import { chromium } from "playwright";
+import { signIn } from "./admin-sign-in.mjs";
 
 const U = process.env.SITE ?? "http://localhost:3210";
+const A = process.env.AGENT ?? "http://127.0.0.1:8210";
 const P = process.env.PHONE ?? "http://127.0.0.1:8899";
 const shots = process.env.SHOTS;
 const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok   " : "FAIL ", m); };
@@ -76,9 +78,7 @@ for (const { size, opts, num } of runs) {
   const team = await ctx.newPage();
   team.setDefaultTimeout(12_000);
   await team.goto(`${U}/admin/calls?nogate`, { waitUntil: "domcontentloaded" });
-  await team.fill("#a-email", "admin@rla.com");
-  await team.fill("#a-pw", "rla");
-  await team.getByRole("button", { name: "Sign in" }).click();
+  await signIn(team, A, { phone: "6025550101", computer: "6025550102" }[size]);
   const row = team.locator("li", { hasText: `+1${num}` }).filter({ has: team.getByRole("button", { name: "Call back" }) });
   ok(await row.waitFor({ timeout: 15000 }).then(() => true, () => false), `${size} admin: the missed guest is in the queue with their number`);
   if (shots) await team.screenshot({ path: `${shots}/${size}-admin.png`, fullPage: true });
