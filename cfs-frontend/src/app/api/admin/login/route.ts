@@ -1,3 +1,4 @@
+// The iOS driver app's sign-in. It opens /api/driver only; the dashboard signs in at /api/admin/auth.
 import { checkLogin, sessionCookie } from "@/lib/admin/auth";
 
 export const runtime = "nodejs";

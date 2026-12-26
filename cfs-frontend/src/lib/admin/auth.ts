@@ -1,5 +1,6 @@
-// Server-only: the admin's sign-in. ADMIN_EMAIL / ADMIN_PASSWORD (default admin@rla.com / rla) are
-// checked on the server; a signed, httpOnly cookie keeps the admin signed in for 12 hours.
+// Server-only: the iOS driver app's sign-in (the installed build only knows email and password). It opens
+// /api/driver and nothing else; the dashboard uses session.ts. ADMIN_EMAIL / ADMIN_PASSWORD (default
+// admin@rla.com / rla) are checked on the server; a signed, httpOnly cookie lasts 12 hours.
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const COOKIE = "club_admin";

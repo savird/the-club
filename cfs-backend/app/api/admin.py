@@ -1,46 +1,31 @@
 """The Val team's console (the shop's /admin pages).
 
-The shop checks the admin's sign-in (a signed cookie, cfs-frontend/src/lib/admin/auth.ts) and only
-then calls these, the same way it calls everything else here (x-nora-secret when hosted).
+Every route here needs a signed-in admin whose role allows it. The shop passes the admin's session
+along (x-admin-session, from cfs-frontend/src/lib/admin/session.ts); app/core/admin_auth.py checks it.
 """
-import asyncio
 import re
 import time
 from typing import Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agent import shop
-from app.channels import delivery, onfleet
-from app.core import config, trip_report
-from app.store import call_log, cart_store, kv, orders
+from app.channels import onfleet, team
+from app.channels.team import drivers  # noqa: F401  (the driver app imports it from here)
+from app.core import admin_auth, trip_report
+from app.store import admins, call_log, cart_store, kv, orders
 
 router = APIRouter(prefix="/admin")
 
-COMPLIANCE = config.load("compliance.json")
-
-
-def drivers() -> list[dict]:
-    """The delivery team the admin can assign: the Onfleet drivers when Onfleet is connected,
-    otherwise a demo roster from the fictional names and fleet."""
-    if onfleet.ENABLED:
-        return onfleet.drivers()
-    first, last, fleet = COMPLIANCE["drivers"]["first"], COMPLIANCE["drivers"]["last"], COMPLIANCE["fleet"]
-    out = []
-    for i, name in enumerate(first[:6]):
-        v = fleet[i % len(fleet)]
-        out.append({"id": f"d{i + 1}", "name": f"{name} {last[i]}", "vehicle": f"{v['color']} {v['make']} {v['model']}", "plate": v["plate"]})
-    return out
-
-
 @router.get("/overview")
-def overview():
+def overview(me: dict = Depends(admin_auth.require("orders.view"))):
     """Everything the dashboard shows: each member with their live cart, the call log, the orders."""
     members = [{**{k: v for k, v in m.items() if k != "password"}, "cart": cart_store.since(mid, 0)} for mid, m in shop.MEMBERS.items()]
     return {
         "at": int(time.time() * 1000),
+        "me": admin_auth.profile(me),  # the dashboard shows only what this role can use
         "members": members,
         "calls": call_log.all_calls(),
         "orders": orders.all_orders(),
@@ -58,7 +43,7 @@ class CartChange(BaseModel):
 
 
 @router.post("/cart")
-def change_cart(req: CartChange):
+def change_cart(req: CartChange, _me: dict = Depends(admin_auth.require("carts.change"))):
     """The team changes a member's cart; the member's open site shows a "From the Val team" card."""
     if req.member not in shop.MEMBERS:
         return JSONResponse({"message": "Bad request."}, status_code=400)
@@ -77,34 +62,12 @@ class OrderChange(BaseModel):
 
 
 @router.patch("/orders/{oid}")
-async def change_order(oid: str, req: OrderChange):
-    """Move a delivery along (confirmed, packed, out, delivered, or canceled) and assign its driver.
-    Val texts the member about each step unless the team turns that off for this change."""
-    set_driver = "driver" in req.model_fields_set
-    driver = None
-    if set_driver and req.driver is not None:
-        driver = next((d for d in drivers() if d["id"] == req.driver), None)
-        if driver is None:
-            return JSONResponse({"message": "Unknown driver."}, status_code=400)
-    current = orders.get(oid)
-    if not current:
-        return JSONResponse({"message": "No such order."}, status_code=404)
-    if not orders.payable(current) and ((req.status and req.status not in ("confirmed", "canceled")) or (set_driver and req.driver)):
-        return JSONResponse({"message": "Awaiting the eZePay payment. The delivery starts once it's paid."}, status_code=409)
-    task = (current.get("onfleet") or {}).get("task")
-    if task and set_driver:
-        # Onfleet first: if it refuses, nothing changes here either
-        try:
-            await asyncio.to_thread(onfleet.assign, task, driver["id"] if driver else None)
-        except onfleet.OnfleetError as e:
-            return JSONResponse({"message": f"Couldn't assign the driver in Onfleet. {e}"}, status_code=502)
-    o = await delivery.move(oid, status=req.status, driver=driver, set_driver=set_driver, notify=req.notify)
-    if task and req.status == "canceled":
-        try:
-            await asyncio.to_thread(onfleet.delete_task, task)
-            o = orders.set_onfleet(oid, None) or o
-        except onfleet.OnfleetError as e:  # e.g. the driver already started it; the team sorts it out in Onfleet
-            o = orders.set_onfleet(oid, {**(o.get("onfleet") or {}), "error": f"Couldn't cancel in Onfleet. {e}"}) or o
+async def change_order(oid: str, req: OrderChange, me: dict = Depends(admin_auth.signed_in)):
+    """Move a delivery along and assign its driver (team.change_order checks the role for each)."""
+    try:
+        o = await team.change_order(me, oid, status=req.status, driver_id=req.driver, set_driver="driver" in req.model_fields_set, notify=req.notify)
+    except team.TeamError as e:
+        return JSONResponse({"message": e.message}, status_code=e.status)
     return {"ok": True, "order": o}
 
 
@@ -161,7 +124,7 @@ def _trip_row(o: dict) -> dict:
 
 
 @router.get("/trips")
-def trips(username: str = Query("", max_length=80)):
+def trips(username: str = Query("", max_length=80), _me: dict = Depends(admin_auth.require("trips.view"))):
     """Trip reports by member: every delivery for the member(s) the username names, newest first."""
     found = find_members(username)
     ids = {m["id"] for m in found}
@@ -172,3 +135,104 @@ def trips(username: str = Query("", max_length=80)):
         "members": [{k: m.get(k) for k in ("id", "first", "last", "email", "phone")} for m in found],
         "trips": rows,
     }
+
+
+@router.get("/carts/find")
+def find_cart(q: str = Query("", max_length=80), _me: dict = Depends(admin_auth.require("carts.view"))):
+    """Find someone's cart by name, phone, email, username or order number."""
+    found = find_members(q)
+    if not found and _digits(q):
+        found = [shop.MEMBERS[o["member"]] for o in orders.all_orders() if _digits(o["id"]) == _digits(q) and o.get("member") in shop.MEMBERS]
+    return {"query": q.strip(), "carts": [
+        {"kind": "member", "id": m["id"], "name": " ".join(p for p in (m.get("first"), m.get("last")) if p), "phone": m.get("phone") or "",
+         "lines": cart_store.lines(m["id"])}
+        for m in found
+    ]}
+
+
+# ---------- signing in ----------
+
+
+class CodeRequest(BaseModel):
+    phone: str = Field(min_length=7, max_length=30)
+
+
+@router.post("/auth/code")
+async def auth_code(req: CodeRequest):
+    if not admins.phone10(req.phone):
+        return JSONResponse({"message": "Enter a 10-digit US mobile number."}, status_code=400)
+    await admin_auth.send_code(req.phone)
+    return {"ok": True}  # the same answer whether or not the number is an admin's
+
+
+class CodeCheck(CodeRequest):
+    code: str = Field(min_length=1, max_length=12)
+
+
+@router.post("/auth/verify")
+def auth_verify(req: CodeCheck):
+    done = admin_auth.sign_in(req.phone, req.code)
+    if not done:
+        return JSONResponse({"message": "That code didn't work. Check it, or send a new one."}, status_code=401)
+    token, a = done
+    return {"token": token, "me": admin_auth.profile(a)}
+
+
+@router.get("/auth/me")
+def auth_me(me: dict = Depends(admin_auth.signed_in)):
+    return admin_auth.profile(me)
+
+
+@router.post("/auth/logout")
+def auth_logout(x_admin_session: str = Header(default="")):
+    admin_auth.sign_out(x_admin_session)
+    return {"ok": True}
+
+
+# ---------- the approved admin numbers (owners only) ----------
+
+manage = admin_auth.require("admins.manage")
+
+
+def _team_list() -> dict:
+    return {"admins": [{k: a.get(k) for k in ("phone", "name", "role", "fixed", "added_at", "added_by")} for a in admins.all_admins()]}
+
+
+class AdminNew(BaseModel):
+    phone: str = Field(max_length=30)
+    name: str = Field(max_length=60)
+    role: Literal["owner", "staff"]
+
+
+class AdminRole(BaseModel):
+    role: Literal["owner", "staff"]
+
+
+def _edit(change) -> dict | JSONResponse:
+    try:
+        change()
+    except ValueError as e:
+        return JSONResponse({"message": str(e)}, status_code=400)
+    except OSError:
+        return JSONResponse({"message": "Couldn't save the change. The list is as it was. Try again."}, status_code=503)
+    return _team_list()
+
+
+@router.get("/team")
+def team_list(_me: dict = Depends(manage)):
+    return _team_list()
+
+
+@router.post("/team")
+def team_add(req: AdminNew, me: dict = Depends(manage)):
+    return _edit(lambda: admins.add(req.phone, req.name, req.role, by=me["phone"]))
+
+
+@router.patch("/team/{phone}")
+def team_role(phone: str, req: AdminRole, _me: dict = Depends(manage)):
+    return _edit(lambda: admins.set_role(phone, req.role))
+
+
+@router.delete("/team/{phone}")
+def team_remove(phone: str, _me: dict = Depends(manage)):
+    return _edit(lambda: admins.remove(phone))

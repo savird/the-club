@@ -4,7 +4,7 @@ import { MEMBERS } from "@/lib/data";
 import { loadData } from "@/lib/data-server";
 import { e164 } from "@/lib/callScript";
 import { callProvider, callbackBase, placeCall, repNumber } from "@/lib/calls";
-import { denied, isAdmin } from "@/lib/admin/auth";
+import { refuseUnless } from "@/lib/admin/session";
 import { agentFetch } from "@/lib/agent/upstream";
 
 export const runtime = "nodejs";
@@ -18,7 +18,8 @@ const resolveCall = (id: string) =>
 
 export async function POST(req: Request) {
   await loadData();
-  if (!isAdmin(req)) return denied();
+  const refused = await refuseUnless(req, "calls.handle");
+  if (refused) return refused;
   const { member: id, call } = (await req.json().catch(() => ({}))) as { member?: string; call?: string };
   const member = MEMBERS.find((m) => m.id === id);
   const phone = member ? e164(member.phone) : "";

@@ -1,12 +1,13 @@
 """Placed orders: saved by the website, followed by the tracking page, checked out by the team."""
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agent.turn import CartLine
 from app.channels import delivery, sms_bridge
+from app.core import admin_auth
 from app.store import orders
 
 router = APIRouter()
@@ -59,7 +60,7 @@ class OrderNotify(BaseModel):
 
 
 @router.post("/orders/{oid}/notify")
-async def orders_notify(oid: str, req: OrderNotify):
+async def orders_notify(oid: str, req: OrderNotify, _me: dict = Depends(admin_auth.require("orders.text_member"))):
     """The admin moved a delivery along: Val texts the member about it."""
     o = orders.get(oid)
     if not o:
@@ -76,7 +77,7 @@ class AdminCheckout(BaseModel):
 
 
 @router.post("/orders/checkout")
-async def orders_checkout(req: AdminCheckout):
+async def orders_checkout(req: AdminCheckout, _me: dict = Depends(admin_auth.require("orders.checkout"))):
     """The Val team checks out a member's cart for them from the admin."""
     try:
         return await sms_bridge.admin_checkout(req.member, req.day, req.slot, req.address, req.notify)

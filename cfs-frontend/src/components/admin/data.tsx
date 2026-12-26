@@ -53,7 +53,8 @@ export type Order = {
   history: { status: OrderStatus; at: number }[];
   texts?: { status: OrderStatus; at: number; sent: boolean; text?: string; reason?: string }[];
 };
-export type Overview = { at: number; members: Member[]; calls: Call[]; orders: Order[]; drivers: Driver[] };
+export type Me = { phone: string; name: string; role: "owner" | "staff"; actions: string[] };
+export type Overview = { at: number; me: Me; members: Member[]; calls: Call[]; orders: Order[]; drivers: Driver[] };
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -77,6 +78,7 @@ export const cartTotal = (lines: Line[]) =>
     return p ? s + unitPrice(p, l.qty) * l.qty : s;
   }, 0);
 export const itemCount = (lines: Line[]) => lines.reduce((s, l) => s + l.qty, 0);
+export const usPhone = (d: string) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
 export const fullName = (m: Pick<Member, "first" | "last">) => [m.first, m.last].filter(Boolean).join(" ");
 export const initials = (m: Pick<Member, "first" | "last">) => (m.first[0] ?? "") + (m.last[0] ?? "");
 

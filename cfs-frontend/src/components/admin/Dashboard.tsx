@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Headset, MessageCircle, Monitor, Package, PhoneMissed, Truck } from "lucide-react";
 import { money } from "@/lib/data";
 import { ACTIVE, SOURCE_LABEL, ago, cartTotal, eventText, fullName, isToday, itemCount, needsFollowUp, useAdmin, type OrderStatus } from "./data";
+import { FindCart } from "./FindCart";
 import { Avatar, Empty, ORDER_LABEL, PageHeader, Panel, VIA } from "./ui";
 
 const PIPELINE: OrderStatus[] = ["confirmed", "packed", "out", "delivered"];
@@ -73,6 +74,8 @@ export function Dashboard() {
         title={greeting}
         sub={new Date(now).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) + " · Phoenix"}
       />
+
+      <FindCart />
 
       {/* headline numbers */}
       <dl className="grid grid-cols-2 border-y border-[var(--color-hairline-strong)] lg:grid-cols-4">

@@ -17,6 +17,7 @@ from app.agent.turn import run_turn
 from app.api import admin, calls, cart, chat, data, driver, onfleet, orders, sms, verify, voice
 from app.api import ezepay as ezepay_api
 from app.channels import sms_bridge
+from app.store import admins
 
 log = logging.getLogger("val")
 
@@ -37,6 +38,12 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Val concierge agent", lifespan=lifespan)
+
+
+@app.exception_handler(admins.Refused)
+async def refused(_request: Request, e: admins.Refused):
+    return JSONResponse({"message": e.message}, status_code=e.status)
+
 
 # When hosted, only the shop may call Val: it sends NORA_AGENT_SECRET in x-nora-secret.
 # Locally the secret is unset and nothing changes. /health stays open for the host's checks.
