@@ -384,9 +384,10 @@ async def _reply(handle: str, text: str) -> None:
             thread["history"].extend(e["messages"])
             _save_thread(handle, thread)
     async def not_open(why: str) -> None:
-        await _say(handle, f"I couldn't place the order. {why}")
+        msg = f"I couldn't place the order. {why} Your cart is still here."
+        await _say(handle, msg)
         thread = _load_thread(handle)
-        thread["sent_first"] = f'after your last reply, the order was NOT placed and the cart is unchanged. You texted: "{why}"'
+        thread["sent_first"] = f'after your last reply, the order was NOT placed and the cart is unchanged. You texted: "{msg}"'
         _save_thread(handle, thread)
 
     if order_plan and cart_store.lines(mid):

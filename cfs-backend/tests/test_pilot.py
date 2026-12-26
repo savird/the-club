@@ -83,6 +83,18 @@ class Limits(Base):
                 self.assertEqual([o["source"] for o in orders.all_orders()], ["sms"])
                 self.assertEqual(cart_store.lines("scott"), [])
 
+    def test_a_refused_order_id_is_not_counted_and_can_be_sent_again(self):
+        pilot.save("10:00", "20:00", None, 1)
+        with at(0, 9):
+            for _ in range(3):
+                r = web(id="VL-30001")
+                self.assertEqual((r.status_code, r.json()["message"]), (409, "Val takes orders from 10 AM to 8 PM, Phoenix time."))
+        self.assertEqual(orders.all_orders(), [])
+        with at(0, 11):
+            self.assertEqual(web(id="VL-30001").json()["id"], "VL-30001")
+            self.assertEqual(web(id="VL-30002").status_code, 409)
+        self.assertEqual(len(orders.all_orders()), 1)
+
     def test_existing_orders_carry_on_when_closed(self):
         with at(0, 12):
             oid = web().json()["id"]

@@ -19,7 +19,8 @@ DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sun
 
 
 class Closed(Exception):
-    """A new order can't be placed now. The message is for the customer."""
+    """A new order can't be placed now. The message is for the customer: the reason only, in full
+    sentences. Checkout and Val's texts add that nothing was placed and the cart is kept."""
 
 
 def settings() -> dict[str, Any]:
@@ -59,15 +60,15 @@ def problem(skip: str | None = None) -> str | None:
     try:
         s = settings()
     except Exception:
-        return "I can't place orders just now. Please try again in a few minutes."
+        return "Val can't take orders right now."
     now = dt.datetime.fromtimestamp(time.time(), PHOENIX)
     hours = f" from {_clock(s['open'])} to {_clock(s['close'])}" if s["open"] else ""
     if s["days"] is not None and now.weekday() not in s["days"]:
-        return f"Val takes orders on {', '.join(DAYS[d] for d in s['days'])}{hours}, Phoenix time. Your cart will be here."
+        return f"Val takes orders on {', '.join(DAYS[d] for d in s['days'])}{hours}, Phoenix time."
     if s["open"] and not s["open"] <= now.strftime("%H:%M") < s["close"]:
-        return f"Val takes orders{hours}, Phoenix time. Your cart will be here."
+        return f"Val takes orders{hours}, Phoenix time."
     if s["daily_cap"] is not None and orders_today(now, skip) >= s["daily_cap"]:
-        return "Val has taken all the orders it can for today. Your cart will be here tomorrow."
+        return "Val has taken all the orders it can for today."
     return None
 
 
@@ -79,7 +80,7 @@ def place(order: dict[str, Any]) -> dict[str, Any]:
             break
         time.sleep(0.1)
     else:
-        raise Closed("I couldn't place the order just now. Please try again.")
+        raise Closed("Val is busy with other orders right now.")
     try:
         why = problem(skip=order.get("id"))
         if why:
