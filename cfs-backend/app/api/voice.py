@@ -9,14 +9,14 @@ import json
 import logging
 from typing import Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agent import realtime, shop
 from app.agent.tools import run_tool
-from app.agent.turn import CartLine
-from app.core import config
+from app.agent.turn import CartLine, caller
+from app.core import config, member_auth
 
 log = logging.getLogger("val.voice")
 router = APIRouter(prefix="/voice")
@@ -28,8 +28,6 @@ class SaidLine(BaseModel):
 
 
 class SessionRequest(BaseModel):
-    account: Literal["guest", "member"] = "guest"
-    member_id: str | None = Field(default=None, max_length=40)
     transcript: list[SaidLine] = Field(default_factory=list, max_length=60)
 
 
@@ -37,8 +35,7 @@ class ToolRequest(BaseModel):
     name: str = Field(max_length=60)
     arguments: str = Field(default="{}", max_length=20_000)  # JSON, as GPT wrote it
     cart: list[CartLine] = Field(default_factory=list)
-    account: Literal["guest", "member"] = "guest"
-    member_id: str | None = Field(default=None, max_length=40)
+    guest: str | None = Field(default=None, max_length=40)  # a guest's cart id
 
 
 @router.get("/mode")
@@ -47,24 +44,25 @@ def mode():
 
 
 @router.post("/session")
-async def session(req: SessionRequest):
+async def session(req: SessionRequest, me: dict | None = Depends(member_auth.maybe)):
     if not config.OPENAI_API_KEY:
         return JSONResponse({"message": "Live voice isn't set up: OPENAI_API_KEY is missing."}, status_code=503)
     try:
         transcript = [{"from": l.from_, "text": l.text} for l in req.transcript]
-        return await realtime.client_secret(req.account, req.member_id, transcript)
+        return await realtime.client_secret(me, transcript)
     except Exception as e:
         log.error("realtime session: %s", e)
         return JSONResponse({"message": "Val's voice couldn't connect. Try again in a moment."}, status_code=502)
 
 
 @router.post("/tool")
-def tool(req: ToolRequest):
+def tool(req: ToolRequest, request: Request, me: dict | None = Depends(member_auth.maybe)):
     try:
         raw: Any = json.loads(req.arguments or "{}")
     except json.JSONDecodeError:
         return {"output": json.dumps({"INVALID_INPUT": "arguments were not valid JSON"}), "is_error": True, "events": []}
     cart: list[shop.Line] = [{"id": l.id, "qty": l.qty} for l in req.cart if l.id in shop.BY_ID]
     events: list[dict] = []
-    out = run_tool(req.name, raw, cart, events.append, member=req.account == "member", phone=False, member_id=req.member_id)
+    out = run_tool(req.name, raw, cart, events.append, member=bool(me), phone=False, member_id=me["id"] if me else None,
+                   guest=req.guest, **caller(request))
     return {"output": out.content, "is_error": out.is_error, "events": events}

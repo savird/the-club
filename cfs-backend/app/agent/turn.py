@@ -2,6 +2,7 @@
 
 Used by the web chat (POST /chat) and by the texting bridge (channels/sms_bridge.py).
 """
+import asyncio
 import json
 import logging
 from typing import Any, AsyncIterator, Literal
@@ -14,6 +15,7 @@ from app.agent import shop
 from app.agent.prompt import CHAT_OPENED, PHONE_PREFIX, REFUSAL_TEXT, SYSTEM_PROMPT, VOICE_PREFIX
 from app.agent.tools import TOOLS, run_tool
 from app.core import config
+from app.store import accounts
 
 log = logging.getLogger("val")
 
@@ -42,8 +44,16 @@ class ChatRequest(BaseModel):
     # Who is shopping. Guests can browse, chat and fill a cart; only members check out, and only
     # members can have Val place an order for them.
     account: Literal["guest", "member"] = "guest"
-    # Which demo member is signed in (members.json); ignored for guests.
+    # Their account id. The web chat fills both in from the sign-in (api/chat.py); a text, from its number.
     member_id: str | None = Field(default=None, max_length=40)
+    # A guest's cart id (store/guests.py), so a call they ask for is tied to their cart.
+    guest: str | None = Field(default=None, max_length=40)
+
+
+def caller(request: Any) -> dict[str, str]:
+    """Who is asking, as the shop passed it on (a text thread has no headers)."""
+    h = getattr(request, "headers", {})
+    return {"visitor": h.get("x-club-visitor", ""), "origin": h.get("x-club-origin", "")}
 
 
 def line(event: dict) -> str:
@@ -59,7 +69,8 @@ async def run_turn(req: ChatRequest, request: Request) -> AsyncIterator[str]:
         user_text = f"{VOICE_PREFIX} {(req.message or '').strip()}"
     else:
         user_text = (req.message or "").strip()
-    who = f"member, {shop.member(req.member_id)['first']}" if req.account == "member" else "guest"
+    me = await asyncio.to_thread(accounts.get, req.member_id) if req.account == "member" else None
+    who = f"member, {me['first']}" if me else "guest"
     user_text = f"[account: {who}] {user_text}"
     user_msg = {"role": "user", "content": user_text}
     cart: list[shop.Line] = [{"id": l.id, "qty": l.qty} for l in req.cart if l.id in shop.BY_ID]
@@ -129,7 +140,9 @@ async def run_turn(req: ChatRequest, request: Request) -> AsyncIterator[str]:
 
             results = []
             for tu in tool_uses:
-                out = run_tool(tu.name, tu.input, cart, emit, member=req.account == "member", phone=req.channel == "phone", member_id=req.member_id)
+                out = await asyncio.to_thread(
+                    run_tool, tu.name, tu.input, cart, emit, member=bool(me), phone=req.channel == "phone", member_id=req.member_id,
+                               guest=req.guest, **caller(request))
                 results.append({"type": "tool_result", "tool_use_id": tu.id, "content": out.content, **({"is_error": True} if out.is_error else {})})
                 for e in pending:
                     yield line(e)

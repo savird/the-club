@@ -2,7 +2,7 @@
 
 Works on the same orders as the admin's Deliveries board, so every step shows there, on the member's
 tracking page and in Onfleet (assignments), and Val texts the member as the status moves.
-The shop only calls these for a signed-in team member (the admin cookie), like the admin API.
+Every call needs a driver signed in with a texted code (core/driver_auth.py).
 Drivers never see a member's phone number or full surname.
 """
 import asyncio
@@ -11,25 +11,61 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agent import shop
 from app.api.admin import drivers
 from app.channels import delivery, onfleet
-from app.core import config, trip_report
-from app.store import kv, orders
+from app.core import config, driver_auth, trip_report
+from app.store import admins, kv, orders
 
-router = APIRouter(prefix="/driver")
+signin = APIRouter(prefix="/driver/login")
+router = APIRouter(prefix="/driver", dependencies=[Depends(driver_auth.signed_in)])
 
 PREMISES = config.load("compliance.json")["premises"]
 PREMISES_AT = [-112.024, 33.4373]  # [lng, lat] of Val (the Onfleet hub)
-ADDRESSES = config.load("member.json")["addresses"]
 
 # Demo pay: guaranteed base plus distance, plus the member's whole tip.
 BASE_PAY = 5.50
 PER_MILE = 0.65
+
+
+# ---------- signing in ----------
+
+
+class CodeRequest(BaseModel):
+    phone: str = Field(min_length=7, max_length=30)
+
+
+@signin.post("/code")
+async def login_code(req: CodeRequest, request: Request):
+    if not admins.phone10(req.phone):
+        return JSONResponse({"message": "Enter a 10-digit US mobile number."}, status_code=400)
+    return {"ok": True, "request": await driver_auth.send_code(req.phone, request.headers.get("x-club-visitor", ""))}
+
+
+class CodeCheck(CodeRequest):
+    request: str = Field(max_length=60)  # what /login/code answered
+    code: str = Field(min_length=1, max_length=12)
+
+
+@signin.post("/verify")
+def login_verify(req: CodeCheck):
+    token = driver_auth.sign_in(req.phone, req.request, req.code)
+    if not token:
+        return JSONResponse({"message": "That code didn't work. Check it, or send a new one."}, status_code=401)
+    return {"token": token}
+
+
+@signin.post("/out")
+def login_out(x_driver_session: str = Header(default="")):
+    driver_auth.sign_out(x_driver_session)
+    return {"ok": True}
+
+
+# ---------- driving ----------
 
 
 def _miles(a: list[float], b: list[float]) -> float:
@@ -39,17 +75,10 @@ def _miles(a: list[float], b: list[float]) -> float:
     return round(2 * 3958.8 * math.asin(math.sqrt(h)) * 1.3, 1)
 
 
-def _location(o: dict) -> list[float] | None:
-    for a in ADDRESSES:
-        if a.get("location") and (a["label"] == o.get("address_label") or a["line"] == o.get("address_line")):
-            return a["location"]
-    return None
-
-
 def drive_minutes(o: dict) -> int | None:
     """The estimated drive from Val to this member, as the driver app counts it down. None when the address
     has no known spot, or the driver has another order on the road (the time to this one isn't known then)."""
-    where = _location(o)
+    where = o.get("address_at")
     if not where or not orders.sole_stop(o):
         return None
     here = _here((o.get("driver") or {}).get("id"))
@@ -80,10 +109,10 @@ def _minutes(miles: float) -> int:
 
 def _view(o: dict) -> dict:
     """An order as a driver sees it."""
-    m = shop.MEMBERS.get(o.get("member") or "") or {}
+    m = o.get("customer") or {}  # their name when they ordered
     first = m.get("first") or "Member"
     last = (m.get("last") or "").strip()
-    where = _location(o)
+    where = o.get("address_at")
     miles = _miles(PREMISES_AT, where) if where else 4.2
     tip = float(o.get("tip") or 0)
     distance = round(miles * PER_MILE, 2)

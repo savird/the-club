@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { FOLLOW_UP, isToday, needsFollowUp, useAdmin } from "./data";
+import { GuestCarts } from "./GuestCarts";
+import { OnSupport } from "./Shift";
 import { CallRow, Empty, PageHeader } from "./ui";
 
 export function Calls() {
@@ -19,7 +21,7 @@ export function Calls() {
     <>
       <PageHeader
         title="Calls"
-        sub="Every time a member asks for a person: the “Speak to someone” button, asking Val, or calling Val’s number."
+        sub="Every time someone asks for a person: the “Speak to someone” button, asking Val, or calling Val’s number."
       >
         <div className="flex border border-[var(--color-hairline-strong)] text-[13px]" role="group" aria-label="Show">
           {(
@@ -54,6 +56,10 @@ export function Calls() {
           </div>
         ))}
       </dl>
+
+      <OnSupport />
+
+      <GuestCarts />
 
       {shown.length === 0 ? (
         <Empty>{view === "follow" ? "Nothing to follow up. Every call got through or has been handled." : "No calls yet."}</Empty>

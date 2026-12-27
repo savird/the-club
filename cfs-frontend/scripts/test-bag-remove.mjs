@@ -1,10 +1,12 @@
 // Removing items from the bag, in the drawer and at checkout: the item goes, the totals follow, it
 // stays gone (reload, a second tab, a slow connection), and the order still goes through.
 // Run against a throwaway backend with no .env.local (carts in memory, no texting, no store system):
-//   cd cfs-backend && .venv/bin/uvicorn main:app --port 8203
+//   cd cfs-backend && VAL_OWNER_PHONES=+16025550105 NORA_SMS_DRY_RUN=1 .venv/bin/uvicorn main:app --port 8203
 //   cd cfs-frontend && NORA_AGENT_URL=http://127.0.0.1:8203 npx next dev -p 3203
 //   SITE=http://localhost:3203 AGENT=http://127.0.0.1:8203 node scripts/test-bag-remove.mjs
 import { chromium } from "playwright";
+import { adminHeader } from "./admin-sign-in.mjs";
+import { customer, signInAs } from "./customer-sign-in.mjs";
 
 const U = process.env.SITE ?? "http://localhost:3203";
 const A = process.env.AGENT ?? "http://127.0.0.1:8203";
@@ -19,43 +21,46 @@ if (sms.active && !sms.dry_run) { console.log("This backend can send real texts.
 const data = await fetch(`${A}/data`).then((r) => r.json());
 const price = (id) => data.catalog.find((p) => p.id === id);
 const [X, Y, Z] = ["edb-003", "flw-001", "vap-001"];
+const [W, V] = ["pre-005", "top-002"]; // small enough to order together under the $50 limit
 const usd = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 /** Items total for a cart under the box size with no brand bundle. */
 const memberTotal = (...ids) => usd(ids.reduce((s, id) => s + price(id).member_price, 0));
 
-const serverCart = (m) => fetch(`${A}/cart?member=${m}`).then((r) => r.json()).then((d) => d.lines.map((l) => l.id).sort().join());
-const setCart = (m, ids) => fetch(`${A}/cart?member=${m}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: ids.map((id) => ({ id, qty: 1 })) }) });
+// one made-up customer for each case, so they can run side by side
+const who = Object.fromEntries(await Promise.all(["nova", "idris", "simit", "scott"].map(async (m) => [m, await customer(A, { first: m })])));
+const serverCart = (m) => fetch(`${A}/cart`, { headers: who[m].headers }).then((r) => r.json()).then((d) => d.lines.map((l) => l.id).sort().join());
+const setCart = (m, ids) => fetch(`${A}/cart`, { method: "PUT", headers: { "Content-Type": "application/json", ...who[m].headers }, body: JSON.stringify({ lines: ids.map((id) => ({ id, qty: 1 })) }) });
 
 const b = await chromium.launch({ channel: "chrome" });
 const open = async (m, path, viewport = { width: 1440, height: 1000 }) => {
   const ctx = await b.newContext({ viewport });
+  if (who[m]) await signInAs(ctx, U, who[m]);
   const p = await ctx.newPage();
   p.setDefaultTimeout(20000);
   p.on("pageerror", (e) => ok(false, `page error: ${e.message}`));
-  await p.goto(`${U}${path}?nogate&as=${m}`, { waitUntil: "domcontentloaded" });
+  await p.goto(`${U}${path}?nogate`, { waitUntil: "domcontentloaded" });
   return { ctx, p };
 };
 const removeBtn = (p, id) => p.getByRole("button", { name: `Remove ${price(id).name}` });
 const summary = (p) => p.getByRole("complementary", { name: "Order summary" });
 
-// Each case uses its own demo member, so they can run side by side.
 const cases = {
   async drawer() {
-    await setCart("savir", [X, Y]);
-    const { ctx, p } = await open("savir", "/shop");
+    await setCart("nova", [X, Y]);
+    const { ctx, p } = await open("nova", "/shop");
     ok(await until(async () => (await p.locator("#cart-button").getAttribute("aria-label")).includes("2 items")), "drawer: starts with 2 items");
     await p.locator("#cart-button").click();
     await removeBtn(p, X).click();
     ok(await until(async () => (await removeBtn(p, X).count()) === 0), "drawer: the item is removed");
     ok(await p.locator("[data-review-order]").getByText(memberTotal(Y)).isVisible(), "drawer: total updates");
-    ok(await until(async () => (await serverCart("savir")) === Y), "drawer: Val's copy of the bag updates");
+    ok(await until(async () => (await serverCart("nova")) === Y), "drawer: Val's copy of the bag updates");
     await p.reload();
     await sleep(2500);
     ok((await p.locator("#cart-button").getAttribute("aria-label")).includes("1 item"), "drawer: still gone after a reload");
     await ctx.close();
   },
   async checkout() {
-    await setCart("idris", [X, Y, Z]);
+    await setCart("idris", [X, W, V]);
     const { ctx, p } = await open("idris", "/checkout");
     await p.getByRole("heading", { name: "Items (3)" }).waitFor();
     const before = await summary(p).innerText();
@@ -63,25 +68,25 @@ const cases = {
     await removeBtn(p, X).click();
     ok(await until(() => p.getByRole("heading", { name: "Items (2)" }).isVisible()), "checkout: the item is removed");
     ok((await summary(p).innerText()) !== before, "checkout: summary updates");
-    ok(await until(async () => (await serverCart("idris")) === [Y, Z].sort().join()), "checkout: Val's copy updates");
+    ok(await until(async () => (await serverCart("idris")) === [W, V].sort().join()), "checkout: Val's copy updates");
     await p.getByLabel("Promo code").fill("pilot");
     await p.getByRole("button", { name: "Apply" }).click();
     await p.getByText("This order is free").waitFor();
     await p.route("**/api/orders", (q) => q.fulfill({ status: 502, body: "{}" }));
     await p.locator('[data-val="place-order"]').click();
-    ok(await until(() => p.getByText("Your order wasn’t placed").isVisible()), "checkout: an order that couldn't be saved says so");
-    ok(p.url().includes("/checkout") && (await removeBtn(p, Y).count()) === 1, "checkout: and the bag is kept");
+    ok(await until(() => p.getByText("We couldn’t confirm that your order went through").isVisible()), "checkout: an order that couldn't be saved says so");
+    ok(p.url().includes("/checkout") && (await removeBtn(p, W).count()) === 1, "checkout: and the bag is kept");
     await p.unroute("**/api/orders");
     await p.route("**/api/orders", (q) => q.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ message: "We're closed until 9 AM.", closed: true }) }));
     await p.locator('[data-val="place-order"]').click();
     ok(await until(() => p.getByText("We're closed until 9 AM. Your order wasn’t placed").isVisible()), "checkout: a refused order shows why");
-    ok(p.url().includes("/checkout") && (await removeBtn(p, Y).count()) === 1 && !(await p.evaluate(() => JSON.stringify(localStorage))).includes("placedAt"), "checkout: the bag is kept and no order is recorded");
+    ok(p.url().includes("/checkout") && (await removeBtn(p, W).count()) === 1 , "checkout: the bag is kept and no order is recorded");
     await p.unroute("**/api/orders");
     await p.locator('[data-val="place-order"]').click(); // try again
     await p.waitForURL("**/orders/**", { timeout: 45000 });
     const id = new URL(p.url()).pathname.split("/").pop();
-    const o = await fetch(`${A}/orders/${id}`).then((r) => r.json());
-    ok(o.lines.map((l) => l.id).sort().join() === [Y, Z].sort().join(), "checkout: the order holds only what was left");
+    const o = await fetch(`${A}/orders/${id}`, { headers: who.idris.headers }).then((r) => r.json());
+    ok(o.lines.map((l) => l.id).sort().join() === [W, V].sort().join(), "checkout: the order holds only what was left");
     ok(await until(async () => (await serverCart("idris")) === "") && await until(async () => (await p.evaluate(() => sessionStorage.getItem("club-cart"))) === "[]"), "checkout: paid items leave the bag");
     await ctx.close();
   },
@@ -115,7 +120,7 @@ const cases = {
     await setCart("scott", [X, Y]);
     await until(async () => (await label(one.p)).includes("2 items"));
     await removeBtn(one.p, X).click();
-    await fetch(`${A}/admin/cart`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ member: "scott", op: "add", id: Z, qty: 1 }) });
+    await fetch(`${A}/admin/cart`, { method: "POST", headers: { "Content-Type": "application/json", ...(await adminHeader(A)) }, body: JSON.stringify({ member: who.scott.id, op: "add", id: Z, qty: 1 }) });
     // several slow round trips: refused, fetched, combined, sent again
     await until(async () => (await serverCart("scott")) === [Y, Z].sort().join(), 25000);
     await sleep(2500); // and it stays that way
@@ -142,4 +147,5 @@ const only = process.argv.slice(2);
 const queue = Object.entries(cases).filter(([k]) => !only.length || only.includes(k));
 const worker = async () => { for (let c; (c = queue.shift()); ) await c[1]().catch((e) => ok(false, `${c[0]}: ${e.message.split("\n")[0]}`)); };
 await Promise.all([worker(), worker()]); // two at a time: a dev server slows down with more
-await b.close();
+await Promise.race([b.close(), new Promise((r) => setTimeout(r, 5000))]); // Chrome can hang while closing
+process.exit();

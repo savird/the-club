@@ -1,5 +1,6 @@
 {
-  "_note": "Arizona adult-use (21+) per-order limit, checked before an order is placed: up to 1 ounce in total, no more than 5 g of it concentrate (vapes count as concentrate). Edibles and topicals are measured in mg of THC and aren't counted here. Demo rule; confirm with the client.",
+  "_note": "Arizona adult-use (21+) per-order limit, checked before an order is placed: up to 1 ounce in total, no more than 5 g of it concentrate (vapes count as concentrate). Edibles and topicals are measured in mg of THC and aren't counted here. Confirm the Arizona rule with counsel. products_max: the most an order's products may come to, in dollars, after member price and discounts and before the service fee and tax (set by the owner 2026-12-26).",
   "total_grams": 28,
-  "concentrate_grams": 5
+  "concentrate_grams": 5,
+  "products_max": 50
 }

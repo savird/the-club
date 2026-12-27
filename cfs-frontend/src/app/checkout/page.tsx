@@ -4,11 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, Lock, MapPin, Plus, Repeat } from "lucide-react";
-import { ADDRESSES, type Address, DELIVERY_SLOTS, PERSONA, SERVICE_FEE_PCT, SUBSCRIBE, byId, everyLabel, limitProblem, money } from "@/lib/data";
+import { DELIVERY_SLOTS, PERSONA, SERVICE_FEE_PCT, SUBSCRIBE, byId, everyLabel, limitProblem, money } from "@/lib/data";
 import { orderTotals } from "@/lib/pricing";
 import { isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
-import { newOrderId, saveOrder } from "@/lib/trip";
-import { loadOtherAddress, saveOtherAddress } from "@/lib/otherAddress";
+import { saveAddress } from "@/lib/account";
 import { AddressSearch } from "@/components/shop/AddressSearch";
 import { Monogram, ValAvatar, Wordmark } from "@/components/brand";
 import { useSession, useMember } from "@/lib/session";
@@ -143,7 +142,6 @@ export default function Checkout() {
   const router = useRouter();
   const { lines, setQty: setLineQty, remove } = useShop();
   const session = useSession();
-  const memberId = session.member ? session.memberId : undefined;
   // gate: not a member yet, so joining comes first · welcome: the membership turn · order: delivery and payment
   const [phase, setPhase] = useState<"loading" | "gate" | "welcome" | "order">("loading");
   const plan = useRef<Autopilot | null>(null);
@@ -180,20 +178,15 @@ export default function Checkout() {
     } else setCodeError((r?.status === 404 && d?.message) || "Couldn\u2019t check the code. Please try again.");
   };
   const [payError, setPayError] = useState<string | null>(null);
-  const orderId = useRef<string | null>(null);
-  const [checking, setChecking] = useState(false); // Arizona purchase-limit check before placing
-  const [limitError, setLimitError] = useState<string | null>(null);
-  const [address, setAddress] = useState(ADDRESSES[0].id); // last used
-  // An address typed in at checkout (any street, suggested as you type), kept for next time.
-  const [other, setOther] = useState<Address | null>(null);
+  // This checkout's own mark, sent with the order: if it has to be sent again, it's still placed only once.
+  const orderKey = useRef<string | null>(null);
+  // Their saved addresses, the last one used first. A new one typed in here is saved to their account.
+  const choices = session.profile.addresses;
+  const [picked, setPicked] = useState<string | null>(null);
+  const chosen = choices.find((a) => a.id === picked) ?? choices[0];
   const [finding, setFinding] = useState(false);
-  useEffect(() => {
-    const saved = loadOtherAddress();
-    setOther(saved);
-    if (saved) setAddress("other"); // the last address typed in is the last one used
-  }, []);
-  const choices = other ? [...ADDRESSES, other] : ADDRESSES;
-  const chosen = choices.find((a) => a.id === address) ?? ADDRESSES[0];
+  const [addressError, setAddressError] = useState("");
+  const adding = finding || !choices.length;
   const [val, setVal] = useState<string | null>(null); // banner while Val is checking out
   const stopped = useRef(false);
   const pointer = useValPointer(() => ({ x: window.innerWidth - 160, y: window.innerHeight * 0.35 }));
@@ -216,9 +209,13 @@ export default function Checkout() {
     }
   }, [session.ready, session.member, phase]);
 
+  /** The saved address Val was told ("home"), by its label. */
+  const savedAddress = (name?: string | null) => (name ? choices.find((a) => a.label.toLowerCase() === name.trim().toLowerCase() || a.id === name) : undefined);
+
   // Delivery choices Val was given carry over after joining (she doesn't pay for a new member).
   const applyChoices = (p: Autopilot) => {
-    if (p.address && ADDRESSES.some((a) => a.id === p.address)) setAddress(p.address);
+    const saved = savedAddress(p.address);
+    if (saved) setPicked(saved.id);
     const d = (p.day && p.day in DELIVERY_SLOTS ? p.day : null) as keyof typeof DELIVERY_SLOTS | null;
     if (d) setDay(d);
     if (p.window && DELIVERY_SLOTS[d ?? day].includes(p.window)) setSlot(p.window);
@@ -246,10 +243,8 @@ export default function Checkout() {
       setVal("Val is checking out for you");
       await sleep(900);
       try {
-        if (auto.address) {
-          const a = ADDRESSES.find((x) => x.id === auto.address);
-          await step(`address-${auto.address}`, `Delivering to ${a?.label ?? "you"}`);
-        }
+        const to = savedAddress(auto.address);
+        if (to) await step(`address-${to.id}`, `Delivering to ${to.label}`);
         // skip a day tab that is already selected (clicking it would reset the time slot)
         if (auto.day && q(`day-${auto.day}`)?.getAttribute("aria-selected") !== "true") await step(`day-${auto.day}`, `Delivery ${auto.day.toLowerCase()}`);
         if (auto.window) {
@@ -283,6 +278,52 @@ export default function Checkout() {
     tip: tip === "custom" ? { amount: Math.max(0, Number(custom) || 0) } : { pct: tip },
     free: !!promo,
   });
+  const limit = lines.length ? limitProblem(lines, o.items) : null;
+
+  const placeOrder = async () => {
+    if (!chosen) return;
+    setPayError(null);
+    setPlacing(true);
+    orderKey.current ??= crypto.randomUUID();
+    const body = JSON.stringify({
+      key: orderKey.current,
+      day,
+      slot,
+      address_label: chosen.label,
+      address_line: chosen.line,
+      lines: lines.map((l) => ({ id: l.id, qty: l.qty })),
+      tip: o.tip,
+      subscribed: subWeeks !== null,
+      promo: promo ?? "",
+    });
+    // No answer doesn't mean no order: it may have been placed and the reply lost. Ask again with the same key,
+    // which gives back that order instead of placing another.
+    let saved: Response | null = null;
+    for (const wait of [0, 1000, 2000]) {
+      await sleep(wait);
+      saved = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => null);
+      if (saved && saved.status < 500) break;
+    }
+    const d = (await saved?.json().catch(() => null)) as { id?: string; message?: string } | null;
+    if (!saved?.ok || !d?.id) {
+      setPlacing(false);
+      if (saved?.status === 401) session.recheck();
+      // 409: refused (the code, a limit, the hours, the day is full), and the server says why
+      const why = saved?.status === 409 || saved?.status === 401 ? d?.message : null;
+      setPayError(
+        why
+          ? `${why} Your order wasn’t placed, and nothing was charged. Your cart is still here.`
+          : saved && saved.status < 500
+            ? "Your order wasn’t placed, and nothing was charged. Your cart is still here. Please try again."
+            : "We couldn’t confirm that your order went through. Look in your account, or try again: it won’t be placed twice.",
+      );
+      // refused outright, so the next try is a new order; without an answer, it may be the same one
+      if (saved && saved.status < 500) orderKey.current = null;
+      return;
+    }
+    if (subWeeks) subs.add(lines.map((l) => ({ id: l.id, qty: l.qty })), subWeeks, isoIn(subWeeks * 7));
+    router.push(`/orders/${d.id}`);
+  };
 
   return (
     <div className="min-h-dvh">
@@ -327,9 +368,7 @@ export default function Checkout() {
           </ol>
           <p className="flex items-center gap-2 text-[13px] text-[var(--color-muted)]">
             <Lock size={14} aria-hidden />
-            <span>
-              Secure demo checkout<span className="max-lg:hidden">. No payment is taken.</span>
-            </span>
+            <span>Secure checkout</span>
           </p>
         </div>
       </header>
@@ -364,10 +403,8 @@ export default function Checkout() {
                 <div className="flex min-h-[560px] flex-col">
                   <MembershipFlow
                     compact
-                    skipAccount={session.signedIn}
                     signInHref="/signin?next=/checkout"
                     onDone={() => {
-                      session.join();
                       runAutopilot.current = false;
                       setValNote(null);
                       setPhase("welcome");
@@ -387,7 +424,7 @@ export default function Checkout() {
                 <legend className="sr-only">Delivery address</legend>
                 {choices.map((a) => (
                   <label key={a.id} className="cursor-pointer">
-                    <input type="radio" name="address" className="peer sr-only" checked={address === a.id} onChange={() => { setAddress(a.id); setFinding(false); }} />
+                    <input type="radio" name="address" className="peer sr-only" checked={chosen?.id === a.id} onChange={() => { setPicked(a.id); setFinding(false); }} />
                     <span
                       data-val={`address-${a.id}`}
                       className="flex h-full gap-3 rounded-none border border-[var(--color-hairline-strong)] p-4 transition-colors peer-checked:border-[var(--color-brass)] peer-checked:bg-[var(--color-brass)]/10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-brass)] hover:border-[var(--color-ivory)]/40"
@@ -396,14 +433,13 @@ export default function Checkout() {
                       <span>
                         <span className="flex items-baseline gap-2">
                           <span className="font-medium">{a.label}</span>
-                          {a.note && <span className="text-[12px] text-[var(--color-faint)]">{a.note}</span>}
                         </span>
                         <span className="mt-0.5 block text-[14px] text-[var(--color-muted)]">{a.line}</span>
                       </span>
                     </span>
                   </label>
                 ))}
-                <button
+                {choices.length > 0 && <button
                   type="button"
                   aria-expanded={finding}
                   onClick={() => setFinding((f) => !f)}
@@ -411,23 +447,27 @@ export default function Checkout() {
                 >
                   <Plus size={18} strokeWidth={1.4} className="shrink-0 text-[var(--color-muted)]" aria-hidden />
                   <span>
-                    <span className="block font-medium">{other ? "A different address" : "Another address"}</span>
+                    <span className="block font-medium">Another address</span>
                     <span className="mt-0.5 block text-[14px] text-[var(--color-muted)]">Deliver anywhere we can reach</span>
                   </span>
-                </button>
+                </button>}
               </fieldset>
-              {finding && (
+              {adding && (
                 <div className="mt-4">
                   <AddressSearch
-                    autoFocus
+                    autoFocus={finding}
                     label="Deliver to this address"
                     onCancel={() => setFinding(false)}
-                    onPick={(found) => {
-                      setOther(saveOtherAddress(found));
-                      setAddress("other");
+                    onPick={async (found) => {
+                      const r = await saveAddress(found);
+                      setAddressError(r.ok ? "" : r.message);
+                      if (!r.ok || !r.addresses) return;
+                      session.signedInAs({ ...session.profile, addresses: r.addresses });
+                      setPicked(r.addresses[0].id);
                       setFinding(false);
                     }}
                   />
+                  {addressError && <p role="alert" className="mt-2 text-[14px] text-[var(--color-clay)]">{addressError}</p>}
                 </div>
               )}
             </Section>
@@ -647,98 +687,27 @@ export default function Checkout() {
                 )}
               </section>
 
-              {checking && (
-                <p className="mt-6 text-center text-[13px] text-[var(--color-muted)]" aria-live="polite">
-                  Checking your order with the Arizona Department of Health Services…
-                </p>
-              )}
               {payError && (
                 <p role="alert" className="mt-3 border border-[var(--color-clay)]/35 bg-[var(--color-clay)]/[0.06] px-4 py-3 text-[14px] leading-snug text-[var(--color-clay)]">
                   {payError}
                 </p>
               )}
-              {limitError && (
-                <p role="alert" className="mt-3 border border-[var(--color-clay)]/35 bg-[var(--color-clay)]/[0.06] px-4 py-3 text-[14px] leading-snug text-[var(--color-clay)]">
-                  {limitError}
+              {limit && (
+                <p role="status" data-limit className="mt-3 border border-[var(--color-clay)]/35 bg-[var(--color-clay)]/[0.06] px-4 py-3 text-[14px] leading-snug text-[var(--color-clay)]">
+                  {limit} Remove something from your cart to order.
                 </p>
               )}
-              <p className="mt-4 text-center text-[13px] text-[var(--color-muted)]">{promo || !lines.length ? "Your driver will check your ID at the door." : "Enter a promo code under Payment to place this order."}</p>
+              <p className="mt-4 text-center text-[13px] text-[var(--color-muted)]">{!chosen ? "Add a delivery address to place this order." : promo || !lines.length ? "Your driver will check your ID at the door." : "Enter a promo code under Payment to place this order."}</p>
               <button
                 data-val="place-order"
                 className="btn btn-lg btn-primary mt-4 w-full"
-                disabled={placing || lines.length === 0 || !promo}
-                onClick={() => {
-                  setPayError(null);
-                  setPlacing(true);
-                  setChecking(true);
-                  setLimitError(null);
-                  // demo: a beat "with the state", then Val’s own Arizona limit rule
-                  window.setTimeout(() => {
-                  setChecking(false);
-                  const problem = limitProblem(lines);
-                  if (problem) {
-                    setPlacing(false);
-                    setLimitError(`I couldn’t place the order. ${problem} Remove something from your cart and try again.`);
-                    return;
-                  }
-                  void (async () => {
-                  const where = chosen.label;
-                  // Each order gets its own id; trying again after a failure sends the same one.
-                  const id = (orderId.current ??= newOrderId());
-                  // Val keeps the order, so the team can deliver it and tracking follows its status
-                  const tracking = `/orders/${id}?tip=${o.tip.toFixed(2)}&window=${encodeURIComponent(`${day} ${slot}`)}&to=${encodeURIComponent(where)}`;
-                  const saved = await fetch("/api/orders", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      id,
-                      member: memberId,
-                      day,
-                      slot,
-                      address_label: where,
-                      address_line: chosen.line,
-                      lines: lines.map((l) => ({ id: l.id, qty: l.qty })),
-                      tip: o.tip,
-                      subscribed: subWeeks !== null,
-                      promo: promo ?? "",
-                    }),
-                    keepalive: true,
-                  }).catch(() => null);
-                  if (!saved || !saved.ok) {
-                    // 409: Val isn't taking this order right now (the code, the hours, the day is full), and says why
-                    const refused = saved?.status === 409 ? ((await saved.json().catch(() => ({}))) as { message?: string }).message : null;
-                    setPlacing(false);
-                    setPayError(
-                      refused
-                        ? `${refused} Your order wasn’t placed, and nothing was charged. Your cart is still here.`
-                        : "Your order wasn’t placed, and nothing was charged. Your cart is still here. Please try again.",
-                    );
-                    return;
-                  }
-                  // It's placed: keep a snapshot here (the delivery trip report is built from it) and start any subscription.
-                  saveOrder({
-                    id,
-                    placedAt: new Date().toISOString(),
-                    day,
-                    slot,
-                    addressId: chosen.id,
-                    ...(chosen.id === "other" ? { address: { label: chosen.label, line: chosen.line } } : {}),
-                    lines: lines.map((l) => ({ id: l.id, qty: l.qty })),
-                    charged: Math.round((o.items - o.promo) * 100) / 100,
-                    tax: o.tax,
-                    tip: o.tip,
-                    total: o.total,
-                  });
-                  if (subWeeks) subs.add(lines.map((l) => ({ id: l.id, qty: l.qty })), subWeeks, isoIn(subWeeks * 7));
-                  router.push(tracking);
-                  })();
-                  }, 1800);
-                }}
+                disabled={placing || lines.length === 0 || !promo || !!limit || !chosen}
+                onClick={() => void placeOrder()}
               >
                 {placing ? (
                   <>
                     <span className="size-4 animate-spin rounded-full border-2 border-[var(--color-ink)]/30 border-t-[var(--color-ink)]" aria-hidden />
-                    {checking ? "Checking with Arizona DHS…" : "Placing your order…"}
+                    Placing your order…
                   </>
                 ) : (
                   "Place order"

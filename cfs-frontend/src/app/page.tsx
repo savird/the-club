@@ -4,6 +4,7 @@ import { ValAvatar } from "@/components/brand";
 import { money, PLANS, PRODUCTS } from "@/lib/data";
 import { loadData } from "@/lib/data-server";
 import { LandingBackground, RevealOnScroll } from "@/components/LandingMotion";
+import { DeliveryNote } from "@/components/DeliveryNote";
 import { ProductCard } from "@/components/shop/ProductCard";
 
 const STEPS = [
@@ -13,7 +14,7 @@ const STEPS = [
   },
   {
     title: "Approve your cart with one tap",
-    body: "Retail and member prices side by side, delivery included. Change anything first.",
+    body: "Retail and member prices side by side. Change anything first.",
   },
   {
     title: "A licensed courier delivers it",
@@ -23,7 +24,7 @@ const STEPS = [
 
 const BENEFITS = [
   { title: "Member pricing on every item", body: "Every product, every order, at the member price." },
-  { title: "Free delivery", body: "No delivery fee on any order. Tip your driver if you like." },
+  { title: "Free delivery*", body: "Tip your driver if you like.", note: true },
   { title: "Subscribe & Save on your staples", body: "Put favorites on repeat, every 1 to 8 weeks, for up to 10% more off. Skip or cancel anytime." },
   { title: "A concierge who knows your taste", body: "Val remembers what you like and reorders in one message." },
 ];
@@ -194,9 +195,10 @@ export default async function Home() {
                   </div>
                   <div className="flex items-baseline justify-between border-t border-[var(--color-hairline)] pt-3.5">
                     <dt className="text-[14px] text-[var(--color-muted)]">Delivery</dt>
-                    <dd className="text-[14px]">Free</dd>
+                    <dd className="text-[14px]">Free*</dd>
                   </div>
                 </dl>
+                <DeliveryNote className="mt-3" />
                 <p className="mt-5 text-[12px] text-[var(--color-faint)]">Example pricing from the demo catalog.</p>
               </div>
             </div>
@@ -205,6 +207,7 @@ export default async function Home() {
                 <li key={b.title} data-reveal-child style={{ ["--i" as string]: i + 1 }} className="border-t border-[var(--color-hairline-strong)] pt-6">
                   <h3 className="display text-[26px] leading-[1.15]">{b.title}</h3>
                   <p className="mt-3 max-w-[34ch] text-[14px] text-[var(--color-muted)]">{b.body}</p>
+                  {b.note && <DeliveryNote className="mt-2 max-w-[42ch]" />}
                 </li>
               ))}
             </ul>
@@ -232,8 +235,9 @@ export default async function Home() {
                 Membership
               </h2>
               <p data-reveal-child style={{ ["--i" as string]: 1 }} className="mt-6 text-[var(--color-muted)]">
-                One fee, member pricing on everything, free delivery. Shop first and join at checkout.
+                One fee, member pricing on everything, free delivery.* Shop first and join at checkout.
               </p>
+              <DeliveryNote className="mt-3" />
             </div>
             <div className="mx-auto mt-16 grid max-w-[1040px] md:grid-cols-2">
               {[

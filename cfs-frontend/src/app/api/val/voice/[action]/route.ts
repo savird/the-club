@@ -6,6 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { agentProxy } from "@/lib/agent/upstream";
+import { memberProxy } from "@/lib/member/session";
 
 const ACTIONS = new Set(["session", "tool"]);
 
@@ -17,5 +18,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ action:
 export async function POST(req: Request, { params }: { params: Promise<{ action: string }> }) {
   const { action } = await params;
   if (!ACTIONS.has(action)) return Response.json({ message: "Unknown action." }, { status: 404 });
-  return agentProxy(`/voice/${action}`, { method: "POST", body: await req.text() });
+  return memberProxy(req, `/voice/${action}`, { method: "POST", body: await req.text() });
 }

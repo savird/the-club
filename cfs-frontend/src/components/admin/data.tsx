@@ -2,8 +2,11 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { byId, money, unitPrice } from "@/lib/data";
+import type { CallStatus } from "@/lib/agent/events";
 
 /* ------------------------------------------------------------------ types */
+
+export type { CallStatus };
 
 export type Line = { id: string; qty: number };
 export type CartEvent = { v: number; at: number; source: string; kind: string; id?: string; qty?: number; order?: { id: string; total: number; items: number } };
@@ -16,24 +19,25 @@ export type Member = {
   phone: string;
   since: string;
   plan: string;
-  address: string;
-  bank: string;
-  likes: string[];
-  dislikes: string[];
-  pastOrders: { id: string; date: string; items: string[]; total: number }[];
+  addresses: { id: string; label: string; line: string }[];
   cart: Cart;
 };
-export type CallStatus = "ringing" | "connected" | "missed" | "unanswered" | "failed";
 export type Call = {
   id: string;
   at: number;
   member: string | null;
+  /** The cart code of the guest who asked, if it was one. */
+  guest?: string | null;
   phone: string;
   via: "button" | "nora" | "inbound" | "callback";
   provider: string;
   status: CallStatus;
   resolved: boolean;
+  /** Who on the team was texted the number, when a call back was needed. */
+  told?: string[];
 };
+/** A shopper who hasn't signed in, by the cart code they read out. */
+export type GuestCart = { code: string; phone: string; at: number; member: string | null; cart: Cart; details?: { name?: string; email?: string; mobile?: string } };
 export type OrderStatus = "confirmed" | "packed" | "out" | "delivered" | "canceled";
 export type Driver = { id: string; name: string; vehicle: string; plate: string };
 export type Order = {
@@ -54,11 +58,12 @@ export type Order = {
   rating?: { stars: number; comment: string; at: number } | null; // the member's rating of the driver
   texts?: { status: OrderStatus; at: number; sent: boolean; text?: string; reason?: string }[];
 };
-export type Overview = { at: number; members: Member[]; calls: Call[]; orders: Order[]; drivers: Driver[] };
+export type Me = { phone: string; name: string; role: "owner" | "staff"; actions: string[] };
+export type Overview = { at: number; me: Me; members: Member[]; calls: Call[]; orders: Order[]; drivers: Driver[] };
 
 /* ---------------------------------------------------------------- helpers */
 
-export const FOLLOW_UP = new Set<CallStatus>(["missed", "unanswered", "failed"]);
+export const FOLLOW_UP = new Set<CallStatus>(["requested", "missed", "unanswered", "failed"]);
 export const needsFollowUp = (c: Call) => FOLLOW_UP.has(c.status) && !c.resolved;
 export const ACTIVE = new Set<OrderStatus>(["confirmed", "packed", "out"]);
 
@@ -78,6 +83,7 @@ export const cartTotal = (lines: Line[]) =>
     return p ? s + unitPrice(p, l.qty) * l.qty : s;
   }, 0);
 export const itemCount = (lines: Line[]) => lines.reduce((s, l) => s + l.qty, 0);
+export const usPhone = (d: string) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
 export const fullName = (m: Pick<Member, "first" | "last">) => [m.first, m.last].filter(Boolean).join(" ");
 export const initials = (m: Pick<Member, "first" | "last">) => (m.first[0] ?? "") + (m.last[0] ?? "");
 
@@ -120,10 +126,11 @@ type Api = {
   /** Check out a member's cart for them. Returns an error message, or the placed order and whether they were texted. */
   checkout: (
     member: string,
-    plan: { day: string; slot: string; address: string; notify: boolean },
+    plan: { day: string; slot: string; address: string; address_line: string; promo: string; notify: boolean },
   ) => Promise<{ error: string } | { order: Order; texted: { sent: boolean; reason?: string } }>;
   updateOrder: (id: string, change: { status?: OrderStatus; driver?: string | null; notify?: boolean }) => Promise<string | null>;
-  callBack: (member: string, call?: string) => Promise<string | null>;
+  /** Ring a member, or whoever a call in the queue came from. Returns an error message, or null. */
+  callBack: (member: string | null, call?: string) => Promise<string | null>;
   resolveCall: (id: string, resolved: boolean) => Promise<void>;
   signOut: () => Promise<void>;
 };

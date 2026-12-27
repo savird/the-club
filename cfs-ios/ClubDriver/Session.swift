@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// Who's signed in and which driver they are. Sign-in is the team sign-in; then the driver is picked
-/// from the roster (demo: one sign-in, several drivers).
+/// Who's signed in and which driver they are. Sign-in is a texted code; then the driver is picked
+/// from the roster (demo: any signed-in number may pick any driver).
 @MainActor
 @Observable
 final class Session {
@@ -23,6 +23,7 @@ final class Session {
     enum Keys {
         static let driver = "club-driver"
         static let online = "club-driver-online"
+        static let phone = "club-driver-phone" // the last number that signed in, filled in next time
     }
 
     init(api: DriverAPI) {
@@ -47,8 +48,8 @@ final class Session {
         }
     }
 
-    func signIn(email: String, password: String) async throws {
-        try await api.signIn(email: email, password: password)
+    func signIn(phone: String, request: String, code: String) async throws {
+        try await api.signIn(phone: phone, request: request, code: code)
         await load()
     }
 

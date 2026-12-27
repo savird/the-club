@@ -11,7 +11,6 @@ import { totals } from "@/components/cart";
 import { useShop } from "./ShopState";
 import { ThemeToggle } from "./ThemeToggle";
 import { ClubSeal } from "./Price";
-import { loadOtherAddress } from "@/lib/otherAddress";
 
 /** The store's top bar, used on every shopping and account page. */
 export function ShopHeader() {
@@ -67,7 +66,7 @@ function AccountMenu() {
         {signedIn && (
           <span className="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--color-ivory)] text-[10.5px] font-medium tracking-[0.08em]">
             {me.first[0]}
-            {me.last[0]}
+            {me.last[0] ?? ""}
           </span>
         )}
         {!signedIn && <UserRound size={20} strokeWidth={1.25} className="lg:hidden" aria-hidden />}
@@ -85,7 +84,7 @@ function AccountMenu() {
               <div className="flex items-center gap-3 border-b border-[var(--color-hairline)] pb-4">
                 <span className="grid size-11 place-items-center rounded-full border border-[var(--color-ivory)] text-[13px] tracking-[0.08em]">
                   {me.first[0]}
-                  {me.last[0]}
+                  {me.last[0] ?? ""}
                 </span>
                 <div className="min-w-0">
                   <p className="display text-[20px]">
@@ -115,10 +114,13 @@ function AccountMenu() {
                   </li>
                 ))}
               </ul>
+              <Link href={signInHref} onClick={() => setOpen(false)} className="btn btn-sm btn-outline mt-3 w-full">
+                Switch account
+              </Link>
               <button
-                className="btn btn-sm btn-outline mt-3 w-full"
+                className="btn btn-sm btn-outline mt-2 w-full"
                 onClick={() => {
-                  signOut();
+                  void signOut();
                   setOpen(false);
                   router.push("/shop");
                 }}
@@ -146,12 +148,9 @@ function Header() {
   const me = useMember();
   const { lines, setCartOpen } = useShop();
   const { signedIn, member } = useSession();
-  // "Phoenix 85018", or the city and ZIP of an address the member typed in
-  const [area, setArea] = useState("Phoenix 85018");
-  useEffect(() => {
-    const parts = loadOtherAddress()?.line.split(", ") ?? [];
-    if (parts.length >= 3) setArea(`${parts[parts.length - 2]} ${parts[parts.length - 1].split(" ")[1] ?? ""}`.trim());
-  }, []);
+  // the city and ZIP of their delivery address
+  const parts = me.addresses[0]?.line.split(", ") ?? [];
+  const area = parts.length >= 3 ? `${parts[parts.length - 2]} ${parts[parts.length - 1].split(" ")[1] ?? ""}`.trim() : "Phoenix, AZ";
   const t = totals(lines);
   const params = useSearchParams();
   const path = usePathname();
@@ -167,21 +166,21 @@ function Header() {
         name="category"
         value={cat}
         onChange={(e) => setCat(e.target.value)}
-        className="smallcaps h-full shrink-0 cursor-pointer appearance-none bg-transparent pr-3 text-[var(--color-muted)] outline-none max-sm:hidden"
+        className="smallcaps h-full shrink-0 cursor-pointer appearance-none bg-transparent pr-3 text-[var(--color-muted)] outline-none max-xl:hidden"
       >
         <option value="">All</option>
         {CATEGORIES.map((c) => (
           <option key={c.name} value={c.name}>{c.name}</option>
         ))}
       </select>
-      <span className="h-4 w-px shrink-0 bg-[var(--color-hairline-strong)] max-sm:hidden" aria-hidden />
+      <span className="h-4 w-px shrink-0 bg-[var(--color-hairline-strong)] max-xl:hidden" aria-hidden />
       <label htmlFor="q" className="sr-only">Search the shop</label>
       <input
         id="q"
         name="q"
         defaultValue={params.get("q") ?? ""}
         placeholder="Search flower, gummies, brands"
-        className="h-full min-w-0 flex-1 bg-transparent px-3 text-[14px] text-[var(--color-ivory)] outline-none placeholder:text-[var(--color-faint)]"
+        className="h-full min-w-0 flex-1 bg-transparent px-3 text-[14px] md:max-lg:pl-0 text-[var(--color-ivory)] outline-none placeholder:text-[var(--color-faint)]"
       />
       <button aria-label="Search" className="grid h-full w-9 shrink-0 place-items-center transition-opacity hover:opacity-60">
         <Search size={17} strokeWidth={1.25} aria-hidden />
@@ -197,7 +196,7 @@ function Header() {
           <form
             action="/shop"
             role="search"
-            className="hidden h-10 w-full max-w-[380px] min-w-0 items-center border-b border-[var(--color-hairline-strong)] transition-colors focus-within:border-[var(--color-ivory)] md:flex"
+            className="hidden h-10 w-full max-w-[380px] xl:max-w-[460px] min-w-0 items-center border-b border-[var(--color-hairline-strong)] transition-colors focus-within:border-[var(--color-ivory)] md:flex"
           >
             {search}
           </form>
@@ -238,7 +237,7 @@ function Header() {
           <span className="hidden w-[260px] shrink-0 items-center gap-2 text-[12px] text-[var(--color-muted)] 2xl:flex">
             <ClubSeal /> {member ? `Member prices on · you save ${MEMBER_SAVE_PCT}%` : `Members save ${MEMBER_SAVE_PCT}% · join at checkout`}
           </span>
-          <div className="smallcaps flex flex-1 items-center gap-7 lg:gap-8 2xl:justify-center">
+          <div className="smallcaps flex flex-1 items-center gap-7 md:max-lg:gap-[18px] lg:gap-8 2xl:justify-center">
             <Link href="/shop" className="nav-link shrink-0" aria-current={path === "/shop" && !active && !params.get("q") ? "page" : undefined}>
               All
             </Link>

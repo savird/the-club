@@ -3,16 +3,21 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock } from "lucide-react";
 import { useSession } from "@/lib/session";
+import { formatPhone, keepJoining } from "@/lib/account";
+import { CodeForm, sendCode } from "@/components/membership/CodeForm";
 import { Wordmark } from "@/components/brand";
 import { SiteFooter } from "@/components/SiteChrome";
 
 export function SignIn({ next }: { next: string }) {
-  const { signIn } = useSession();
+  const { signedInAs, signedIn, profile } = useSession();
   const router = useRouter();
+  const [phone, setPhone] = useState("");
+  const [request, setRequest] = useState("");
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
   const [error, setError] = useState("");
+  const [unknown, setUnknown] = useState(false); // the number is theirs, but it has no account
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -25,52 +30,63 @@ export function SignIn({ next }: { next: string }) {
       <main className="flex flex-1 items-start justify-center px-4 pt-14 pb-20 sm:pt-20">
         <div className="w-full max-w-[420px]">
           <div className="border border-[var(--color-hairline-strong)] bg-[var(--color-raised)] p-7 sm:p-10">
-            <h1 className="display text-[34px]">Sign in</h1>
-            <p className="mt-2 text-[14px] text-[var(--color-muted)]">Welcome back to Val.</p>
-
-            <form
-              className="mt-8 space-y-5"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                if (!signIn(String(f.get("login") ?? ""), String(f.get("password") ?? ""))) {
-                  setError("That email or password doesn’t match a Val account.");
-                  return;
-                }
-                setError("");
-                setBusy(true);
-                setTimeout(() => router.push(next), 450);
-              }}
-            >
-              <div>
-                <label htmlFor="email" className="field-label">Email or mobile number</label>
-                <input id="email" name="login" className="field" type="text" inputMode="email" autoComplete="username" aria-invalid={!!error} aria-describedby={error ? "signin-error" : undefined} onChange={() => setError("")} required />
-              </div>
-              <div>
-                <div className="flex items-baseline justify-between">
-                  <label htmlFor="pw" className="field-label">Password</label>
-                  <button type="button" className="btn-text mb-1.5 text-[13px] text-[var(--color-muted)]">Forgot it?</button>
-                </div>
-                <input id="pw" name="password" className="field" type="password" autoComplete="current-password" aria-invalid={!!error} aria-describedby={error ? "signin-error" : undefined} onChange={() => setError("")} required />
-                {error ? (
-                  <p id="signin-error" role="alert" className="mt-2 text-[13px] text-[var(--color-copper)]">
-                    {error}
+            <h1 className="display text-[34px]">{unknown ? "No account yet" : "Sign in"}</h1>
+            {unknown ? (
+              <>
+                <p className="mt-2 text-[14px] text-[var(--color-muted)]">{phone} isn&rsquo;t on a Val account. Your number is confirmed, so joining picks up from there.</p>
+                <Link href="/join" className="btn btn-lg btn-primary mt-8 w-full">Join Val</Link>
+                <button type="button" className="btn-text mt-5 text-[13px]" onClick={() => { setUnknown(false); setRequest(""); keepJoining(null); }}>Use another number</button>
+              </>
+            ) : (
+              <>
+                <p className="mt-2 text-[14px] text-[var(--color-muted)]">Val texts a code to your mobile. There&rsquo;s no password.</p>
+                {signedIn && !done && (
+                  <p className="mt-4 bg-[var(--color-cream)] px-3.5 py-3 text-[13px]" data-switching>
+                    You&rsquo;re signed in as <span className="font-medium">{profile.first}</span>. Signing in below switches to the other account.
                   </p>
-                ) : null}
-              </div>
-              <button className="btn btn-lg btn-primary w-full" disabled={busy}>
-                {busy ? (
-                  <span className="size-4 animate-spin rounded-full border-2 border-[var(--color-on-brass)]/30 border-t-[var(--color-on-brass)]" aria-hidden />
-                ) : (
-                  <Lock size={16} aria-hidden />
                 )}
-                {busy ? "Signing in…" : "Sign in"}
-              </button>
-            </form>
-
-            <p className="mt-5 text-[12px] leading-relaxed text-[var(--color-faint)]">
-              Demo accounts only. Sign in with your Val email or mobile number; nothing leaves this browser.
-            </p>
+                <div className="mt-8">
+                  {request ? (
+                    <CodeForm
+                      phone={phone}
+                      request={request}
+                      onRequest={setRequest}
+                      onBack={() => setRequest("")}
+                      onConfirmed={(c) => {
+                        if (c.account) {
+                          setDone(true);
+                          signedInAs(c.account);
+                          router.push(next);
+                        } else if (c.ticket) {
+                          keepJoining({ ticket: c.ticket, phone, sampleId: c.sample_id });
+                          setUnknown(true);
+                        }
+                      }}
+                    />
+                  ) : (
+                    <form
+                      className="space-y-5"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        setBusy(true);
+                        setError("");
+                        const r = await sendCode(phone);
+                        setBusy(false);
+                        if (r.request) setRequest(r.request);
+                        else setError(r.message);
+                      }}
+                    >
+                      <div>
+                        <label htmlFor="phone" className="field-label">Mobile number</label>
+                        <input id="phone" className="field tnum" type="tel" autoComplete="tel" required value={phone} aria-invalid={!!error} aria-describedby={error ? "phone-error" : undefined} onChange={(e) => { setPhone(formatPhone(e.target.value)); setError(""); }} />
+                        {error && <p id="phone-error" role="alert" className="mt-2 text-[13px] text-[var(--color-clay)]">{error}</p>}
+                      </div>
+                      <button className="btn btn-lg btn-primary w-full" disabled={busy}>{busy ? "One moment…" : "Text me a code"}</button>
+                    </form>
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
           <div className="mt-8 flex items-center gap-4 text-[13px] text-[var(--color-muted)]">

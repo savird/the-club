@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { ACCOUNT_EVENT, accountKey } from "@/lib/session";
 import { SUBSCRIBE } from "@/lib/data";
 
 /** One Subscribe & Save item: it arrives every `weeks` weeks, next on `next` (YYYY-MM-DD). */
@@ -8,41 +9,43 @@ export type Subscription = { id: string; qty: number; weeks: number; next: strin
 
 const KEY = "club-subscriptions";
 const EVENT = "club-subscriptions";
-// The demo member's subscriptions before they change anything.
-const SEED: Subscription[] = [
-  { id: "flw-001", qty: 2, weeks: 2, next: "2026-11-24" },
-  { id: "vap-001", qty: 1, weeks: 4, next: "2026-12-07" },
-];
+const NONE: Subscription[] = [];
 
 let cache: Subscription[] | null = null;
+let cachedFor = ""; // the account the cache belongs to
 function read(): Subscription[] {
-  if (cache) return cache;
+  const key = accountKey(KEY);
+  if (cache && cachedFor === key) return cache;
+  cachedFor = key;
   try {
-    const raw = localStorage.getItem(KEY);
-    cache = raw ? (JSON.parse(raw) as Subscription[]) : SEED;
+    const raw = localStorage.getItem(key);
+    cache = raw ? (JSON.parse(raw) as Subscription[]) : NONE;
   } catch {
-    cache = SEED;
+    cache = NONE;
   }
   return cache;
 }
 function write(next: Subscription[]) {
   cache = next;
+  cachedFor = accountKey(KEY);
   try {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    localStorage.setItem(cachedFor, JSON.stringify(next));
   } catch {}
   window.dispatchEvent(new Event(EVENT));
 }
 function subscribe(cb: () => void) {
   const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY) {
+    if (e.key?.startsWith(KEY)) {
       cache = null;
       cb();
     }
   };
   window.addEventListener(EVENT, cb);
+  window.addEventListener(ACCOUNT_EVENT, cb); // someone signed in or out: theirs, not the last person's
   window.addEventListener("storage", onStorage);
   return () => {
     window.removeEventListener(EVENT, cb);
+    window.removeEventListener(ACCOUNT_EVENT, cb);
     window.removeEventListener("storage", onStorage);
   };
 }
@@ -69,7 +72,7 @@ export const arrives = (s: Subscription) => {
 };
 
 export function useSubscriptions() {
-  const subs = useSyncExternalStore(subscribe, read, () => SEED);
+  const subs = useSyncExternalStore(subscribe, read, () => NONE);
   const set = (fn: (s: Subscription[]) => Subscription[]) => write(fn(read()));
   return {
     subs,

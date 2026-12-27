@@ -57,58 +57,49 @@ struct RootView: View {
 
 // MARK: - Sign in
 
+/// A mobile number, then the code Val texts to it.
 struct SignInView: View {
     @Environment(Session.self) private var session
-    @State private var email = ""
-    @State private var password = ""
-    @State private var showPassword = false
+    @State private var phone = UserDefaults.standard.string(forKey: Session.Keys.phone) ?? ""
+    @State private var code = ""
+    @State private var request: String? // set once a code has been asked for
+    @State private var resendAt = Date.distantPast
     @State private var busy = false
     @State private var error: String?
     @FocusState private var focus: Field?
-    enum Field { case email, password }
+    enum Field { case phone, code }
+
+    private var digits: String {
+        let d = phone.filter(\.isNumber)
+        return d.count == 11 && d.hasPrefix("1") ? String(d.dropFirst()) : d
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Monogram(size: 44)
                 Caps("Val · Driver").padding(.top, 40)
-                Text("Ready to drive?").font(.display(40)).foregroundStyle(Palette.ink).padding(.top, 10)
-                Text("Demo: sign in with the team sign-in, then choose your driver.")
+                Text(request == nil ? "Ready to drive?" : "Check your texts.")
+                    .font(.display(40)).foregroundStyle(Palette.ink).padding(.top, 10)
+                Text(request == nil
+                     ? "Enter your mobile number and Val will text you a sign-in code."
+                     : "If \(phone) is an approved driver number, a 6-digit code is on its way.")
                     .font(.system(size: 15)).foregroundStyle(Palette.muted).padding(.top, 10)
 
                 VStack(alignment: .leading, spacing: 20) {
-                    field("Email") {
-                        TextField("", text: $email)
-                            .textContentType(.username).keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .focused($focus, equals: .email).submitLabel(.next)
-                            .onSubmit { focus = .password }
-                    }
-                    field("Password") {
-                        HStack(spacing: 12) {
-                            Group {
-                                if showPassword {
-                                    TextField("", text: $password)
-                                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                                } else {
-                                    SecureField("", text: $password)
-                                }
-                            }
-                            .textContentType(.password)
-                            .focused($focus, equals: .password).submitLabel(.go)
-                            .onSubmit { Task { await submit() } }
-                            Button {
-                                let typing = focus == .password
-                                showPassword.toggle()
-                                if typing { Task { focus = .password } } // swapping the field drops the keyboard
-                            } label: {
-                                Image(systemName: showPassword ? "eye.slash" : "eye")
-                                    .font(.system(size: 17)).foregroundStyle(Palette.muted)
-                                    .frame(width: 44, height: 44).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.vertical, -12)
-                            .accessibilityLabel(showPassword ? "Hide password" : "Show password")
+                    if request == nil {
+                        field("Mobile number") {
+                            TextField("", text: $phone)
+                                .textContentType(.telephoneNumber).keyboardType(.phonePad)
+                                .focused($focus, equals: .phone)
+                                .accessibilityLabel("Mobile number")
+                        }
+                    } else {
+                        field("Code") {
+                            TextField("", text: $code)
+                                .textContentType(.oneTimeCode).keyboardType(.numberPad)
+                                .focused($focus, equals: .code)
+                                .accessibilityLabel("Code")
                         }
                     }
                     if let error {
@@ -117,13 +108,37 @@ struct SignInView: View {
                     }
                 }
                 .padding(.top, 40)
-                .onChange(of: email) { error = nil }
-                .onChange(of: password) { error = nil }
+                .onChange(of: phone) { error = nil }
+                .onChange(of: code) { _, new in
+                    let clean = String(new.filter(\.isNumber).prefix(6))
+                    if clean != new { code = clean; return }
+                    if !clean.isEmpty { error = nil }
+                    if clean.count == 6 { Task { await verify() } }
+                }
 
-                Button { Task { await submit() } } label: { Text(busy ? "Signing in…" : "Sign in") }
-                    .buttonStyle(PrimaryButtonStyle(tint: Palette.ink))
-                    .disabled(busy || email.isEmpty || password.isEmpty)
-                    .padding(.top, 40)
+                if request == nil {
+                    Button { Task { await send() } } label: { Text(busy ? "Sending…" : "Text me a code") }
+                        .buttonStyle(PrimaryButtonStyle(tint: Palette.ink))
+                        .disabled(busy || digits.count != 10)
+                        .padding(.top, 40)
+                } else {
+                    Button { Task { await verify() } } label: { Text(busy ? "One moment…" : "Sign in") }
+                        .buttonStyle(PrimaryButtonStyle(tint: Palette.ink))
+                        .disabled(busy || code.count != 6)
+                        .padding(.top, 40)
+                    HStack {
+                        // Val sends one code every 30 seconds at most
+                        TimelineView(.periodic(from: .now, by: 1)) { t in
+                            let left = Int(resendAt.timeIntervalSince(t.date).rounded(.up))
+                            Button(left > 0 ? "New code in \(left)s" : "Send a new code") { Task { await send() } }
+                                .disabled(busy || left > 0)
+                        }
+                        Spacer()
+                        Button("Change number") { request = nil; code = ""; error = nil; focus = .phone }
+                            .disabled(busy)
+                    }
+                    .font(.system(size: 14)).padding(.top, 20)
+                }
 
                 if let msg = session.loadError {
                     Text(msg).font(.system(size: 12)).foregroundStyle(Palette.muted).padding(.top, 12)
@@ -144,17 +159,32 @@ struct SignInView: View {
         }
     }
 
-    private func submit() async {
-        guard !email.isEmpty, !password.isEmpty, !busy else { return }
+    private func send() async {
+        guard digits.count == 10, !busy else { return }
         busy = true
         defer { busy = false }
         do {
-            try await session.signIn(email: email, password: password)
-            password = ""
-        } catch let e as APIError {
-            error = e.message
+            let r = try await session.api.sendCode(phone: digits)
+            code = ""
+            error = nil
+            request = r
+            resendAt = .now + 32
+            Task { focus = .code }
         } catch {
-            self.error = "Couldn’t sign in. Try again."
+            self.error = (error as? APIError)?.message ?? "Couldn’t send a code. Try again."
+        }
+    }
+
+    private func verify() async {
+        guard let request, code.count == 6, !busy else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await session.signIn(phone: digits, request: request, code: code)
+            UserDefaults.standard.set(phone, forKey: Session.Keys.phone)
+        } catch {
+            self.error = (error as? APIError)?.message ?? "Couldn’t sign in. Try again."
+            code = ""
         }
     }
 }

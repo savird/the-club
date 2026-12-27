@@ -38,7 +38,9 @@ final class MockAPI: DriverAPI {
         }
     }
 
-    func signIn(email: String, password: String) async throws {
+    func sendCode(phone: String) async throws -> String { "mock" }
+
+    func signIn(phone: String, request: String, code: String) async throws {
         try await Task.sleep(for: .milliseconds(300))
         signedIn = true
     }

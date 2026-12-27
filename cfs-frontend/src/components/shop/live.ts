@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BOOST, louder } from "./voice";
 
 /*
  * Val's live voice (VAL_VOICE=openai, the default): OpenAI Realtime, "GPT live".
@@ -13,6 +14,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * Our server only hands out a short-lived secret (/api/val/voice/session; the real key stays there)
  * and runs her tools (/api/val/voice/tool) with the same code the typed chat uses, so cards, cart moves
  * and checkout look the same.
+ *
+ * Loudness: OpenAI sends her at about -21.5 LUFS, 9 dB under the original voice, so she goes through the
+ * same gain and limiter (voice.ts, louder()) and comes out at about -13.
  *
  * The original voice method (voice.ts: Deepgram listening, Claude thinking, Deepgram speaking) is still
  * there; VAL_VOICE=deepgram switches back to it. Typed chat is always Claude.
@@ -47,7 +51,51 @@ const HARMLESS = /cancel|no active response|not active|buffer.*empty/i;
 export const liveSupported = () =>
   typeof window !== "undefined" && typeof window.RTCPeerConnection !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
 
-type Conn = { pc: RTCPeerConnection; dc: RTCDataChannel; mic: MediaStream; audio: HTMLAudioElement };
+type Conn = { pc: RTCPeerConnection; dc: RTCDataChannel; mic: MediaStream; audio: HTMLAudioElement; ctx: AudioContext | null };
+
+/** An audio context for her louder voice, made inside the member's tap. Null where there isn't one. */
+function audioContext(): AudioContext | null {
+  try {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new AC();
+    void ctx.resume().catch(() => {});
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Plays the stream louder than an audio element can. The element plays her as before until her voice is
+ * really coming through the louder path, and only then goes quiet, so she is never silenced where a
+ * browser won't run the stream through Web Audio.
+ */
+function playLouder(ctx: AudioContext, stream: MediaStream, audio: HTMLAudioElement) {
+  try {
+    const source = ctx.createMediaStreamSource(stream);
+    const out = ctx.createGain();
+    out.gain.value = 0;
+    louder(ctx, source, BOOST.pre).connect(out).connect(ctx.destination);
+    const meter = ctx.createAnalyser();
+    source.connect(meter);
+    const samples = new Uint8Array(meter.fftSize);
+    const timer = window.setInterval(() => {
+      if (ctx.state === "closed") return window.clearInterval(timer);
+      meter.getByteTimeDomainData(samples);
+      if (ctx.state !== "running" || !samples.some((x) => Math.abs(x - 128) > 1)) return;
+      window.clearInterval(timer);
+      out.gain.value = 1;
+      audio.muted = true; // still attached: Chrome only feeds Web Audio while an element plays the stream
+    }, 20);
+    // a phone call or another app can pause the louder path: hand her back to the element until it returns
+    ctx.onstatechange = () => {
+      if (out.gain.value === 1) audio.muted = ctx.state === "running";
+      if (ctx.state === "suspended") void ctx.resume().catch(() => {});
+    };
+  } catch {
+    // the element keeps playing her at her own level
+  }
+}
 
 export function useLiveVoice(handlers: LiveHandlers) {
   const [state, setState] = useState<LiveState>("off");
@@ -75,6 +123,7 @@ export function useLiveVoice(handlers: LiveHandlers) {
       try { c.pc.close(); } catch {}
       c.mic.getTracks().forEach((t) => t.stop());
       c.audio.srcObject = null;
+      c.ctx?.close().catch(() => {});
     }
     setState("off");
   }, []);
@@ -158,12 +207,13 @@ export function useLiveVoice(handlers: LiveHandlers) {
     [runCalls],
   );
 
-  /** Opens the live voice. `body` goes to /api/val/voice/session (account, member id, what was said so far). */
+  /** Opens the live voice. `body` goes to /api/val/voice/session (what was said so far). */
   const start = useCallback(
     async (body: object): Promise<boolean> => {
       if (conn.current) return true;
       setState("connecting");
       let mic: MediaStream | null = null;
+      const ctx = audioContext(); // before anything is awaited, while this is still the member's tap
       try {
         // the mic first, inside the member's tap (iOS asks here)
         mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -178,6 +228,7 @@ export function useLiveVoice(handlers: LiveHandlers) {
         pc.ontrack = (ev) => {
           audio.srcObject = ev.streams[0];
           void audio.play().catch(() => {});
+          if (ctx) playLouder(ctx, ev.streams[0], audio);
         };
         mic.getTracks().forEach((t) => pc.addTrack(t, mic!));
         const dc = pc.createDataChannel("oai-events");
@@ -195,7 +246,7 @@ export function useLiveVoice(handlers: LiveHandlers) {
             }
           }
         };
-        conn.current = { pc, dc, mic, audio };
+        conn.current = { pc, dc, mic, audio, ctx };
 
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
@@ -216,6 +267,7 @@ export function useLiveVoice(handlers: LiveHandlers) {
         if (conn.current) stop();
         else {
           mic?.getTracks().forEach((t) => t.stop());
+          ctx?.close().catch(() => {});
           setState("off");
         }
         h.current.onError(message);

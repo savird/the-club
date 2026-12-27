@@ -14,7 +14,7 @@ The app uses these routes:
 
 | Call | Route |
 |---|---|
-| Sign in / out | `POST /api/admin/login`, `POST /api/admin/logout` (team sign-in, cookie) |
+| Sign in / out | `POST /api/driver/login/code`, `POST /api/driver/login/verify` (a texted code, cookie), `POST /api/admin/logout` |
 | Drivers | `GET /api/driver/roster` |
 | Board | `GET /api/driver/{driver}/board` (polled every 2.5 s) |
 | Steps | `POST /api/driver/{driver}/orders/{order}` with `action` |

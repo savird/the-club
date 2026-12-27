@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Line } from "@/components/cart";
+import { clearGuest, currentGuest, ensureGuest, useGuest } from "@/lib/guest";
 import { useSession } from "@/lib/session";
 import { TextNotices } from "./TextNotices";
 
@@ -66,6 +67,8 @@ const forgetAgreed = () => {
   } catch {}
 };
 
+const guestWho = (id: string) => `guest=${encodeURIComponent(id)}`;
+
 /** Two sets of changes to the same cart: lines this tab changed since `base` stay as they are here
  *  (including removed ones); every other line follows `theirs`. */
 function combine(base: Line[], mine: Line[], theirs: Line[]): Line[] {
@@ -77,8 +80,9 @@ function combine(base: Line[], mine: Line[], theirs: Line[]): Line[] {
 }
 
 export function ShopProvider({ children }: { children: ReactNode }) {
-  const { member, ready, memberId } = useSession();
-  const who = member && memberId ? `member=${encodeURIComponent(memberId)}` : "";
+  const { member, ready, memberId, recheck } = useSession();
+  const guest = useGuest();
+  const who = member && memberId ? `member=${encodeURIComponent(memberId)}` : !member && guest ? guestWho(guest.id) : "";
   const [lines, setLines] = useState<Line[]>(START);
   const [cartOpen, setCartOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -108,11 +112,12 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, [lines, loaded]);
 
   /*
-   * Members share one cart with Val's text thread, the team and their other tabs and devices. The site
+   * Members share one cart with Val's text thread, the team and their other tabs and devices. Guests have
+   * one too (so the team can help them on a call), made once there's something in it. The site
    * sends its own changes to the agent and polls for everyone else's. `agreed` is the cart both sides
    * last had in common, so what this tab changed since (and hasn't sent) can be told apart from what
    * changed elsewhere: a removed item stays removed, and nobody else's change is overwritten.
-   * Guests keep a cart in this tab only.
+   * A guest who joins or signs in takes their cart with them.
    */
   const linesRef = useRef(lines);
   linesRef.current = lines;
@@ -134,7 +139,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, [ready, member, memberId]);
 
   useEffect(() => {
-    if (!ready || !loaded || !member) return;
+    if (ready && loaded && !member && !guest && lines.length) void ensureGuest();
+  }, [ready, loaded, member, guest, lines]);
+
+  useEffect(() => {
+    if (!ready || !loaded || !who) return;
     let stop = false;
     let timer: number | undefined;
     let busy = false;
@@ -163,7 +172,15 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
     const pull = async (from: Agreed | null) => {
       const r = await fetch(`${url}&since=${from?.v ?? 0}`, { cache: "no-store" });
-      if (!r.ok || stop) return;
+      if (stop) return;
+      if (r.status === 404 && !member) {
+        // The guest's cart expired, or they joined in another tab. What's in this tab starts a new one.
+        forgetAgreed();
+        clearGuest();
+        return;
+      }
+      if (r.status === 401 && member) return recheck();
+      if (!r.ok) return;
       const d: { v: number; lines: Line[]; events: CartEvent[] } = await r.json();
       if (stop) return;
       if (!from) {
@@ -191,6 +208,35 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     };
 
     const unsent = () => !!agreed.current && !same(agreed.current.lines, linesRef.current);
+    /** The guest just joined or signed in: their cart, with anything the team changed, becomes the member's. */
+    const bringGuestCart = async (guestId: string) => {
+      const guestUrl = `/api/val/cart?${guestWho(guestId)}`;
+      let from = loadAgreed(guestWho(guestId));
+      let sent = plain(linesRef.current);
+      // First make sure the server has this tab's last changes, combined with any made by the team.
+      for (let i = 0; (from ? !same(from.lines, sent) : sent.length > 0) && i < 4; i++) {
+        const r = await fetch(guestUrl, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: sent, base: from?.v ?? 0 }) });
+        if (r.status === 404) break; // already joined, or expired: join says which
+        if (r.ok) {
+          from = { who: guestWho(guestId), v: (await r.json()).v, lines: sent };
+          break;
+        }
+        if (r.status !== 409) throw new Error();
+        const d: { v: number; lines: Line[] } = await r.json();
+        sent = combine(from?.lines ?? [], sent, d.lines);
+        from = { who: guestWho(guestId), v: d.v, lines: d.lines };
+      }
+      if (stop) return;
+      const r = await fetch("/api/val/guests/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ guest: guestId }) });
+      if (stop) return;
+      if (r.ok) {
+        const d: { v: number; lines: Line[] } = await r.json();
+        show(combine(sent, linesRef.current, d.lines));
+        agree(d.v, d.lines);
+      } else if (r.status !== 404) throw new Error(); // try again on the next tick
+      clearGuest();
+    };
+
     // One request at a time, so an answer that's already out of date can't undo a newer change.
     const tick = async () => {
       if (busy) {
@@ -200,6 +246,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       busy = true;
       window.clearTimeout(timer);
       try {
+        const joining = member ? currentGuest() : null;
+        if (joining) await bringGuestCart(joining.id);
         if (agreed.current && unsent()) await push(agreed.current);
         if (!stop) await pull(agreed.current);
       } catch {}
@@ -215,16 +263,20 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const flush = () => {
       if (agreed.current && unsent()) put(linesRef.current, agreed.current.v).catch(() => {});
     };
+    // back from another app (a phone call with the team, say): catch up now
+    const onVisible = () => document.visibilityState === "visible" && void tick();
     window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisible);
     tick();
 
     return () => {
       stop = true;
       nudge.current = null;
       window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisible);
       window.clearTimeout(timer);
     };
-  }, [member, ready, loaded, who]);
+  }, [member, memberId, ready, loaded, who, recheck]);
 
   // send the site's own changes shortly after they're made (a cart that just came from the agent isn't a change)
   useEffect(() => {

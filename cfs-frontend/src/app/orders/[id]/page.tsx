@@ -15,6 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const image = { url: "/img/og/val.png", width: 1200, height: 630, alt: "Val" };
   return {
     title: "Order tracking · Val",
+    referrer: "no-referrer", // the link can carry the order's key
     description,
     metadataBase: new URL(`${proto}://${host.split(",")[0]}`),
     openGraph: { title, description, siteName: "Val", type: "website", images: [image] },
@@ -27,10 +28,9 @@ export default async function OrderPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tip?: string; window?: string; to?: string }>;
+  searchParams: Promise<{ k?: string }>; // k: the key in a texted link
 }) {
   const { id } = await params;
-  const { tip, window: slot, to } = await searchParams;
-  const n = Number(tip);
-  return <Tracking id={id} initialTip={Number.isFinite(n) && n >= 0 && tip ? n : undefined} slot={slot?.slice(0, 40)} to={to?.slice(0, 20)} />;
+  const { k } = await searchParams;
+  return <Tracking id={id} k={typeof k === "string" ? k.slice(0, 40) : ""} />;
 }

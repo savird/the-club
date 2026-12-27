@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Headset, Lock, MessageCircle, Minus, Monitor, PhoneCall, PhoneMissed, Plus, Search, Trash2, X } from "lucide-react";
-import { ADDRESSES, DELIVERY_SLOTS, PRODUCTS, TAX_RATE, byId, money, unitPrice } from "@/lib/data";
-import { ProductArt } from "@/components/ProductArt";
+import { Headset, Lock, MessageCircle, Monitor, PhoneCall, PhoneMissed, Search } from "lucide-react";
+import { DELIVERY_SLOTS, SERVICE_FEE_PCT, limitProblem, money, unitPrice } from "@/lib/data";
+import { orderTotals } from "@/lib/pricing";
+import { CartEditor } from "./CartEditor";
 import { SOURCE_LABEL, ago, cartTotal, eventText, fullName, itemCount, needsFollowUp, useAdmin, type Member } from "./data";
 import { Avatar, CallRow, Empty, OrderPill, PageHeader, Panel } from "./ui";
 
@@ -75,16 +76,10 @@ export function Clients() {
 
 function ClientDetail({ m }: { m: Member }) {
   const { data, now, changeCart, callBack } = useAdmin();
-  const [busy, setBusy] = useState<string | null>(null);
   const [calling, setCalling] = useState(false);
   const calls = (data?.calls ?? []).filter((c) => c.member === m.id);
   const orders = (data?.orders ?? []).filter((o) => o.member === m.id);
   const events = [...m.cart.events].reverse().filter((e) => e.kind !== "sync" || e.source !== "web").slice(0, 10);
-  const change = async (op: "add" | "set" | "remove", id: string, qty = 1) => {
-    setBusy(id);
-    await changeCart(m.id, op, id, qty);
-    setBusy(null);
-  };
 
   return (
     <section aria-label={`${fullName(m)}’s details`} className="min-w-0">
@@ -120,43 +115,7 @@ function ClientDetail({ m }: { m: Member }) {
               </p>
             }
           >
-            {m.cart.lines.length === 0 ? (
-              <Empty>Nothing in the cart. Add something below and it appears on their screen right away.</Empty>
-            ) : (
-              <ul>
-                {m.cart.lines.map((l) => {
-                  const p = byId(l.id);
-                  if (!p) return null;
-                  return (
-                    <li key={l.id} className={`flex items-center gap-4 border-b border-[var(--color-hairline)] py-3.5 transition-opacity ${busy === l.id ? "opacity-55" : ""}`}>
-                      <span className="size-14 shrink-0 overflow-hidden bg-[var(--color-plate)]">
-                        <ProductArt category={p.category} brand={p.brand} image={p.image} className="size-full" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="line-clamp-2 text-[15px] leading-snug font-medium">{p.name}</p>
-                        <p className="tnum mt-0.5 text-[13px] text-[var(--color-muted)]">
-                          {p.brand} · {money(unitPrice(p, l.qty))} each
-                        </p>
-                      </div>
-                      <div className="flex items-center border border-[var(--color-hairline-strong)]">
-                        <button className="icon-btn p-2" aria-label={`One fewer ${p.name}`} onClick={() => change("set", l.id, l.qty - 1)} disabled={!!busy}>
-                          <Minus size={14} aria-hidden />
-                        </button>
-                        <span className="tnum w-7 text-center text-[14px]" aria-live="polite">{l.qty}</span>
-                        <button className="icon-btn p-2" aria-label={`One more ${p.name}`} onClick={() => change("add", l.id, 1)} disabled={!!busy}>
-                          <Plus size={14} aria-hidden />
-                        </button>
-                      </div>
-                      <span className="tnum hidden w-20 text-right text-[14px] sm:block">{money(unitPrice(p, l.qty) * l.qty)}</span>
-                      <button className="icon-btn p-2 text-[var(--color-muted)]" aria-label={`Remove ${p.name}`} onClick={() => change("remove", l.id, 0)} disabled={!!busy}>
-                        <Trash2 size={15} strokeWidth={1.6} aria-hidden />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <AddProduct onAdd={(id) => change("add", id, 1)} />
+            <CartEditor lines={m.cart.lines} price={unitPrice} onChange={(op, id, qty) => changeCart(m.id, op, id, qty)} />
             {m.cart.lines.length > 0 && <CheckoutFor m={m} />}
           </Panel>
 
@@ -180,7 +139,7 @@ function ClientDetail({ m }: { m: Member }) {
                         {o.id} <span className="tnum font-normal text-[var(--color-muted)]">· {money(o.total)}</span>
                       </p>
                       <p className="text-[13px] text-[var(--color-muted)]">
-                        {o.day} {o.slot} · {o.address_label || "Home"} · {o.driver ? o.driver.name : "no driver yet"}
+                        {o.day} {o.slot} · {o.address_label || "No label"} · {o.driver ? o.driver.name : "no driver yet"}
                       </p>
                     </div>
                     <OrderPill s={o.status} />
@@ -220,10 +179,7 @@ function ClientDetail({ m }: { m: Member }) {
                 [
                   ["Email", m.email],
                   ["Mobile", m.phone],
-                  ["Delivery", m.address],
-                  ["Pays with", m.bank],
-                  ["Likes", m.likes.join(" · ") || "None noted"],
-                  ["Avoids", m.dislikes.join(" · ") || "None noted"],
+                  ["Delivery", m.addresses[0]?.line ?? "None saved"],
                 ] as const
               ).map(([k, v]) => (
                 <div key={k} className="grid grid-cols-[92px_1fr] gap-3 border-b border-[var(--color-hairline)] py-3">
@@ -245,85 +201,9 @@ function ClientDetail({ m }: { m: Member }) {
               </ul>
             )}
           </Panel>
-
-          <Panel title="Past orders" className="md:col-span-2 2xl:col-span-1">
-            <ul>
-              {m.pastOrders.slice(0, 4).map((o) => (
-                <li key={o.id} className="border-b border-[var(--color-hairline)] py-3 text-[14px]">
-                  <div className="flex justify-between gap-3">
-                    <span className="font-medium">{o.id}</span>
-                    <span className="tnum text-[var(--color-muted)]">
-                      {o.date} · {money(o.total)}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 truncate text-[13px] text-[var(--color-muted)]">{o.items.join(", ")}</p>
-                </li>
-              ))}
-            </ul>
-          </Panel>
         </div>
       </div>
     </section>
-  );
-}
-
-function AddProduct({ onAdd }: { onAdd: (id: string) => void }) {
-  const [q, setQ] = useState("");
-  const input = useRef<HTMLInputElement>(null);
-  const hits = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    if (!t) return [];
-    return PRODUCTS.filter((p) => `${p.name} ${p.brand} ${p.category} ${p.format}`.toLowerCase().includes(t)).slice(0, 6);
-  }, [q]);
-  return (
-    <div className="mt-4">
-      <label htmlFor="add-product" className="sr-only">Add a product to this cart</label>
-      <div className="relative">
-        <Plus size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--color-muted)]" aria-hidden />
-        <input
-          id="add-product"
-          ref={input}
-          className="field pl-9"
-          placeholder="Add a product: search flower, gummies, a brand…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          autoComplete="off"
-        />
-        {q && (
-          <button className="icon-btn absolute top-1/2 right-2 -translate-y-1/2 p-1.5 text-[var(--color-muted)]" aria-label="Clear search" onClick={() => setQ("")}>
-            <X size={14} aria-hidden />
-          </button>
-        )}
-      </div>
-      {q.trim() && (
-        <ul className="border border-t-0 border-[var(--color-hairline-strong)] bg-[var(--color-raised)]">
-          {hits.length === 0 && <li className="px-3 py-3 text-[14px] text-[var(--color-muted)]">No product matches “{q}”.</li>}
-          {hits.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 border-b border-[var(--color-hairline)] px-3 py-2.5 last:border-b-0">
-              <span className="size-10 shrink-0 overflow-hidden bg-[var(--color-plate)]">
-                <ProductArt category={p.category} brand={p.brand} image={p.image} className="size-full" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px]">{p.name}</span>
-                <span className="tnum block text-[12px] text-[var(--color-muted)]">
-                  {p.brand} · {p.category} · {money(p.member_price)}
-                </span>
-              </span>
-              <button
-                className="btn btn-sm btn-outline h-8 px-3"
-                onClick={() => {
-                  onAdd(p.id);
-                  setQ("");
-                  input.current?.focus();
-                }}
-              >
-                Add
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 
@@ -332,19 +212,21 @@ function CheckoutFor({ m }: { m: Member }) {
   const { checkout } = useAdmin();
   const [day, setDay] = useState<"Today" | "Tomorrow">("Today");
   const [slot, setSlot] = useState(DELIVERY_SLOTS.Today.at(-1) ?? "");
-  const [address, setAddress] = useState(ADDRESSES.find((a) => a.id === "home")?.id ?? ADDRESSES[0]?.id ?? "home");
+  const [address, setAddress] = useState(m.addresses[0]?.id ?? "new");
+  const [typed, setTyped] = useState(""); // an address given on the phone
+  const [promo, setPromo] = useState("");
   const [notify, setNotify] = useState(true);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
-  const subtotal = cartTotal(m.cart.lines);
-  const tax = Math.round(subtotal * TAX_RATE * 100) / 100;
+  const t = orderTotals(m.cart.lines, { tip: { amount: 0 } });
+  const problem = limitProblem(m.cart.lines, t.items);
+  const line = address === "new" ? typed.trim() : (m.addresses.find((a) => a.id === address)?.line ?? "");
 
   const place = async () => {
-    const where = ADDRESSES.find((a) => a.id === address);
-    if (!confirm(`Place this order for ${m.first}? ${money(subtotal + tax)} to ${m.bank}, delivered ${day.toLowerCase()} ${slot} to ${where?.label ?? "home"}.`)) return;
+    if (!confirm(`Place this order for ${m.first}? Delivered ${day.toLowerCase()} ${slot} to ${line}.`)) return;
     setBusy(true);
     setResult(null);
-    const r = await checkout(m.id, { day, slot, address, notify });
+    const r = await checkout(m.id, { day, slot, address: address === "new" ? "" : address, address_line: address === "new" ? line : "", promo: promo.trim(), notify });
     setBusy(false);
     if ("error" in r) return setResult({ ok: false, text: r.error });
     setResult({
@@ -359,7 +241,7 @@ function CheckoutFor({ m }: { m: Member }) {
     <div className="mt-8 border border-[var(--color-hairline-strong)] p-5">
       <h3 className="text-[15px] font-medium">Check out for {m.first}</h3>
       <p className="mt-1 text-[13px] text-[var(--color-muted)]">
-        Charged to {m.bank}. Arizona&rsquo;s purchase limit is checked before it&rsquo;s placed.
+        The same rules as the website: a promo code while bank payment isn&rsquo;t available, Arizona&rsquo;s limit and Val&rsquo;s order limit.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <label className="text-[12px] text-[var(--color-muted)]">
@@ -389,28 +271,42 @@ function CheckoutFor({ m }: { m: Member }) {
         <label className="text-[12px] text-[var(--color-muted)]">
           Deliver to
           <select className="field mt-1 h-10 py-0 text-[14px] text-[var(--color-ink)]" value={address} onChange={(e) => setAddress(e.target.value)}>
-            {ADDRESSES.map((a) => (
+            {m.addresses.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.label}
               </option>
             ))}
+            <option value="new">Another address…</option>
           </select>
         </label>
       </div>
-      <p className="mt-2 truncate text-[12.5px] text-[var(--color-muted)]">{ADDRESSES.find((a) => a.id === address)?.line}</p>
+      {address === "new" ? (
+        <label className="mt-3 block text-[12px] text-[var(--color-muted)]">
+          Address
+          <input className="field mt-1 h-10 text-[14px]" placeholder="Street, city, state and ZIP" maxLength={200} value={typed} onChange={(e) => setTyped(e.target.value)} />
+        </label>
+      ) : (
+        <p className="mt-2 truncate text-[12.5px] text-[var(--color-muted)]">{line}</p>
+      )}
+      <label className="mt-3 block text-[12px] text-[var(--color-muted)]">
+        Promo code
+        <input className="field mt-1 h-10 text-[14px] uppercase" autoComplete="off" spellCheck={false} maxLength={40} value={promo} onChange={(e) => setPromo(e.target.value)} />
+      </label>
       <dl className="tnum mt-4 space-y-1 text-[14px]">
-        <div className="flex justify-between"><dt className="text-[var(--color-muted)]">Subtotal</dt><dd>{money(subtotal)}</dd></div>
-        <div className="flex justify-between"><dt className="text-[var(--color-muted)]">Tax</dt><dd>{money(tax)}</dd></div>
+        {([["Items, after discounts", t.items], [`Service fee (${SERVICE_FEE_PCT}%)`, t.fee], ["Tax", t.tax]] as const).map(([k, v]) => (
+          <div key={k} className="flex justify-between"><dt className="text-[var(--color-muted)]">{k}</dt><dd>{money(v)}</dd></div>
+        ))}
         <div className="flex justify-between"><dt className="text-[var(--color-muted)]">Delivery</dt><dd>Free</dd></div>
-        <div className="flex justify-between border-t border-[var(--color-hairline)] pt-2 font-medium"><dt>Total</dt><dd>{money(subtotal + tax)}</dd></div>
+        <div className="flex justify-between border-t border-[var(--color-hairline)] pt-2 font-medium"><dt>Total before the promo code</dt><dd>{money(t.total)}</dd></div>
       </dl>
+      {problem && <p role="status" className="mt-3 text-[13px] text-[var(--color-clay)]">{problem}</p>}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[var(--color-muted)]">
           <input type="checkbox" className="accent-[var(--color-ink)]" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
           Text {m.first} the order
         </label>
-        <button className="btn btn-primary h-10 px-5" disabled={busy} onClick={place}>
-          <Lock size={14} aria-hidden /> {busy ? "Placing…" : `Place order · ${money(subtotal + tax)}`}
+        <button className="btn btn-primary h-10 px-5" disabled={busy || !!problem || line.length < 5} onClick={place}>
+          <Lock size={14} aria-hidden /> {busy ? "Placing…" : "Place order"}
         </button>
       </div>
       {result && (

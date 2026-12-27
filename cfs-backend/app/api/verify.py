@@ -3,7 +3,6 @@ import asyncio
 import logging
 from typing import Literal
 
-from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -11,8 +10,6 @@ from app.agent import barcode, verify
 from app.agent.turn import client
 
 log = logging.getLogger("val")
-
-router = APIRouter()
 
 
 class VerifyRequest(BaseModel):
@@ -23,9 +20,8 @@ class VerifyRequest(BaseModel):
     dob: str = Field(default="", max_length=10)  # YYYY-MM-DD the member entered (ID only)
 
 
-@router.post("/verify")
 async def verify_document(req: VerifyRequest):
-    """Read an ID or medical card photo and check it against what the member entered. Nothing is stored."""
+    """Read an ID or medical card photo (api/account.py asks, for someone who is joining) and check it against what the member entered. Nothing is stored."""
     if client is None:
         return JSONResponse({"message": "No API key."}, status_code=503)
     back_sent = req.kind == "id" and bool(req.back)

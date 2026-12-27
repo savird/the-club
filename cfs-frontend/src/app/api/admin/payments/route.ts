@@ -1,11 +1,9 @@
 // eZePay payments for the team console: every payment, today's totals, orders awaiting payment and the postback log.
-import { denied, isAdmin } from "@/lib/admin/auth";
-import { agentProxy } from "@/lib/agent/upstream";
+import { adminProxy } from "@/lib/admin/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  if (!isAdmin(req)) return denied();
-  return agentProxy("/admin/payments");
+  return adminProxy(req, "/admin/payments");
 }
