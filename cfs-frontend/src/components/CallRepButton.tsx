@@ -124,7 +124,7 @@ function GuestCallDialog({ onClose }: { onClose: () => void }) {
             <p className="mt-2 text-[14px] text-[var(--color-muted)]">We’ll call you, then ring someone from the team. How should we reach you?</p>
 
             <Link href={`/signin?next=${encodeURIComponent(path)}`} onClick={onClose} className="btn btn-primary mt-6 h-auto min-h-[46px] w-full px-4 py-3 text-center leading-snug whitespace-normal" data-call-signin>
-              Sign in and we’ll call your number on file
+              Sign in
             </Link>
 
             <div className="my-5 flex items-center gap-3 text-[12px] text-[var(--color-faint)]">
