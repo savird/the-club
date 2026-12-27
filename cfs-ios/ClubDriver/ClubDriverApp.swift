@@ -61,6 +61,7 @@ struct SignInView: View {
     @Environment(Session.self) private var session
     @State private var email = ""
     @State private var password = ""
+    @State private var showPassword = false
     @State private var busy = false
     @State private var error: String?
     @FocusState private var focus: Field?
@@ -84,10 +85,31 @@ struct SignInView: View {
                             .onSubmit { focus = .password }
                     }
                     field("Password") {
-                        SecureField("", text: $password)
+                        HStack(spacing: 12) {
+                            Group {
+                                if showPassword {
+                                    TextField("", text: $password)
+                                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                } else {
+                                    SecureField("", text: $password)
+                                }
+                            }
                             .textContentType(.password)
                             .focused($focus, equals: .password).submitLabel(.go)
                             .onSubmit { Task { await submit() } }
+                            Button {
+                                let typing = focus == .password
+                                showPassword.toggle()
+                                if typing { Task { focus = .password } } // swapping the field drops the keyboard
+                            } label: {
+                                Image(systemName: showPassword ? "eye.slash" : "eye")
+                                    .font(.system(size: 17)).foregroundStyle(Palette.muted)
+                                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.vertical, -12)
+                            .accessibilityLabel(showPassword ? "Hide password" : "Show password")
+                        }
                     }
                     if let error {
                         Text(error).font(.system(size: 13)).foregroundStyle(Palette.clay)
