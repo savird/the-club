@@ -38,6 +38,7 @@ struct ChatView: View {
     @State private var error: String?
     @State private var tried = (text: "", key: "")
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scene
     private static let quick = ["I’m on my way.", "I’m outside.", "I can’t find the address.", "Please have your ID ready."]
     private var who: String { Format.firstName(order.customer) }
     private var typed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -63,7 +64,7 @@ struct ChatView: View {
             }
         }
         .background(Palette.canvas)
-        .task { await follow() }
+        .task(id: scene == .background) { if scene != .background { await follow() } }
     }
 
     private var messages: some View {
@@ -125,15 +126,30 @@ struct ChatView: View {
         .padding(.vertical, 12)
     }
 
-    /// Reads new messages while this is on screen. Not behind Maps: reading them marks them as seen.
+    /// Connected while this is on screen, and not behind Maps: being connected marks messages as seen.
+    /// If the connection drops it reads once the ordinary way, then connects again after 1 second, 2, 4, up to 30.
     private func follow() async {
-        while !Task.isCancelled {
-            if UIApplication.shared.applicationState == .active, !sending, let fresh = try? await dash.readChat(order.id), !sending {
-                if let old = chat, fresh.messages.count > old.messages.count, fresh.messages.last?.mine == false { Haptics.tap() }
-                chat = fresh
+        var wait = 1.0
+        while !Task.isCancelled, chat?.open != false {
+            do {
+                for try await fresh in dash.liveChat(order.id) {
+                    show(fresh)
+                    wait = 1
+                }
+            } catch {
+                if let fresh = try? await dash.readChat(order.id) { show(fresh) }
             }
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(wait))
+            wait = min(wait * 2, 30)
         }
+    }
+
+    /// Messages are only ever added, so of two answers that crossed on the way, the longer one is newer.
+    private func show(_ fresh: Chat) {
+        guard !Task.isCancelled else { return }
+        let had = chat?.messages.count ?? 0
+        if chat != nil, fresh.messages.count > had, fresh.messages.last?.mine == false { Haptics.tap() }
+        chat = fresh.messages.count >= had ? fresh : Chat(messages: chat?.messages ?? [], open: fresh.open)
     }
 
     private func send(_ said: String) async {
@@ -142,7 +158,7 @@ struct ChatView: View {
         defer { sending = false }
         if tried.text != said { tried = (said, UUID().uuidString) }
         do {
-            chat = try await dash.say(order.id, said, key: tried.key)
+            show(try await dash.say(order.id, said, key: tried.key))
             if said == typed { text = "" }
             tried = ("", "")
             error = nil

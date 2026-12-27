@@ -20,6 +20,8 @@ protocol DriverAPI {
     func sendLocation(driver: String, lat: Double, lng: Double, accuracy: Double) async throws
     func endShift(driver: String) async
     func chat(driver: String, order: String) async throws -> Chat
+    /// The conversation each time it changes, over a WebSocket, until it ends or the connection drops.
+    func liveChat(driver: String, order: String) -> AsyncThrowingStream<Chat, Error>
     /// `key` is this message's own mark, so sending it again after a lost connection sends it once.
     func say(driver: String, order: String, text: String, key: String) async throws -> Chat
 }
@@ -78,6 +80,33 @@ final class LiveAPI: DriverAPI {
 
     func chat(driver: String, order: String) async throws -> Chat {
         try decode(Chat.self, try await send("api/driver/\(path(driver))/orders/\(path(order))/messages"))
+    }
+
+    func liveChat(driver: String, order: String) -> AsyncThrowingStream<Chat, Error> {
+        let page = base.appending(path: "api/live/driver/\(path(driver))/orders/\(path(order))")
+        var parts = URLComponents(url: page, resolvingAgainstBaseURL: false)!
+        parts.scheme = base.scheme == "http" ? "ws" : "wss"
+        var req = URLRequest(url: parts.url!)
+        req.httpShouldHandleCookies = false // set here: the sign-in cookie was stored for https, not wss
+        HTTPCookie.requestHeaderFields(with: HTTPCookieStorage.shared.cookies(for: base) ?? []).forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        let task = session.webSocketTask(with: req)
+        return AsyncThrowingStream { out in
+            let reading = Task {
+                do {
+                    while true {
+                        guard case .string(let s) = try await task.receive() else { continue }
+                        out.yield(try JSONDecoder().decode(Chat.self, from: Data(s.utf8)))
+                    }
+                } catch {
+                    out.finish(throwing: error)
+                }
+            }
+            out.onTermination = { _ in
+                reading.cancel()
+                task.cancel(with: .goingAway, reason: nil)
+            }
+            task.resume()
+        }
     }
 
     func say(driver: String, order: String, text: String, key: String) async throws -> Chat {

@@ -73,6 +73,12 @@ final class MockAPI: DriverAPI {
     func chat(driver: String, order: String) async throws -> Chat {
         Chat(messages: said[order] ?? [ChatMessage(id: "m0", from: "member", name: "Scott", text: "The gate code is 4412.", at: Date().timeIntervalSince1970 - 90)], open: true)
     }
+    func liveChat(driver: String, order: String) -> AsyncThrowingStream<Chat, Error> {
+        AsyncThrowingStream { out in
+            let t = Task { while !Task.isCancelled { if let c = try? await self.chat(driver: driver, order: order) { out.yield(c) }; try? await Task.sleep(for: .seconds(3)) } }
+            out.onTermination = { _ in t.cancel() }
+        }
+    }
     func say(driver: String, order: String, text: String, key: String) async throws -> Chat {
         let now = try await chat(driver: driver, order: order).messages
         said[order] = now + [ChatMessage(id: key, from: "driver", name: "Marco", text: text, at: Date().timeIntervalSince1970)]

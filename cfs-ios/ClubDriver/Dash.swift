@@ -164,6 +164,7 @@ final class Dash {
     }
 
     func readChat(_ id: String) async throws -> Chat { try await session.api.chat(driver: driver.id, order: id) }
+    func liveChat(_ id: String) -> AsyncThrowingStream<Chat, Error> { session.api.liveChat(driver: driver.id, order: id) }
     func say(_ id: String, _ text: String, key: String) async throws -> Chat { try await session.api.say(driver: driver.id, order: id, text: text, key: key) }
 
     // MARK: - Location
