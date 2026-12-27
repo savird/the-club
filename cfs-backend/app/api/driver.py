@@ -180,16 +180,16 @@ def read_messages(did: str, oid: str):
 @router.post("/{did}/orders/{oid}/messages")
 async def send_message(did: str, oid: str, req: Message):
     """The driver writes to the member. It shows on their order page, and Val texts it to them if they aren't looking."""
-    o = _theirs(did, oid)
+    o = await asyncio.to_thread(_theirs, did, oid)
     if not o:
         return NOT_YOURS
     try:
-        m, new = messages.send(o, "driver", o["driver"]["name"].split()[0], req.text, req.key)
+        m, new = await asyncio.to_thread(messages.send, o, "driver", o["driver"]["name"].split()[0], req.text, req.key)
     except messages.Refused as e:
         return JSONResponse({"message": str(e)}, status_code=409)
-    if new and not messages.watching(oid, "member"):
+    if new and not await asyncio.to_thread(messages.watching, oid, "member"):
         await sms_bridge.pass_on(o, m["name"], m["text"])
-    return {"messages": messages.read(oid, "driver"), "open": True}
+    return {"messages": await asyncio.to_thread(messages.read, oid, "driver"), "open": True}
 
 
 class IdCheck(BaseModel):

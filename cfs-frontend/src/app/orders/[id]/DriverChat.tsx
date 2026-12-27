@@ -6,13 +6,16 @@ import { MessageCircle, Send } from "lucide-react";
 type Message = { id: string; from: "driver" | "member"; name: string; text: string; at: number };
 type Chat = { messages: Message[]; open: boolean };
 
-const POLL_MS = 3000;
+/** The server's codes for "there's nothing more to come here" (cfs-backend/app/api/live.py). */
+const ENDED = [4404, 4410];
+/** Messages are only ever added, so of two answers that crossed on the way, the longer one is newer. */
+const newer = (was: Chat | null, now: Chat) => (was && was.messages.length > now.messages.length ? { ...now, messages: was.messages } : now);
 const time = (at: number) => new Date(at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 /**
- * Messages with the driver, from when one has the order until it's delivered. Reading it also tells Val the
- * member is looking, so new messages aren't texted to them as well; that's why it only asks while the page
- * is on screen and the conversation is open.
+ * Messages with the driver, from when one has the order until it's delivered. They arrive over a WebSocket.
+ * Being connected also tells Val the member is looking, so new messages aren't texted to them as well; that's
+ * why it's only connected while the page is on screen.
  */
 export function DriverChat({ id, k, driver, live }: { id: string; k: string; driver: string; live: boolean }) {
   const [chat, setChat] = useState<Chat | null>(null);
@@ -27,21 +30,51 @@ export function DriverChat({ id, k, driver, live }: { id: string; k: string; dri
 
   const load = useCallback(async () => {
     const r = await fetch(url, { cache: "no-store" }).catch(() => null);
-    if (r?.ok) setChat(await r.json());
+    if (!r?.ok) return;
+    const d = (await r.json()) as Chat;
+    setChat((c) => newer(c, d));
   }, [url]);
 
-  // once on arrival, then every few seconds while it's open and on screen
+  // connected while it's on screen; if the connection drops, again after 1 second, 2, 4, up to 30
   useEffect(() => {
-    void load();
-    if (!live) return;
-    const tick = () => document.visibilityState === "visible" && void load();
-    const iv = window.setInterval(tick, POLL_MS);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      window.clearInterval(iv);
-      document.removeEventListener("visibilitychange", tick);
+    if (!live) return void load(); // finished: only something to read
+    let socket: WebSocket | null = null;
+    let timer = 0, tries = 0, ended = false;
+    const connect = () => {
+      window.clearTimeout(timer);
+      if (socket || ended || document.visibilityState !== "visible") return;
+      const s = new WebSocket(`${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/api/live/orders/${encodeURIComponent(id)}?k=${encodeURIComponent(k)}`);
+      socket = s;
+      s.onmessage = (e) => {
+        tries = 0;
+        const d = JSON.parse(e.data as string) as Chat;
+        setChat((c) => newer(c, d));
+      };
+      s.onclose = (e) => {
+        if (socket !== s) return; // closed here, on purpose
+        socket = null;
+        if (ENDED.includes(e.code)) return void (ended = true);
+        if (e.code === 1000 && !tries) return connect(); // the server's time limit, not a fault
+        void load(); // where WebSockets are blocked, this still brings messages in
+        timer = window.setTimeout(connect, Math.min(1000 * 2 ** tries++, 30_000));
+      };
     };
-  }, [load, live]);
+    const leave = () => {
+      window.clearTimeout(timer);
+      const s = socket;
+      socket = null;
+      s?.close();
+    };
+    const look = () => (document.visibilityState === "visible" ? connect() : leave());
+    connect();
+    document.addEventListener("visibilitychange", look);
+    window.addEventListener("online", connect);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      window.removeEventListener("online", connect);
+      leave();
+    };
+  }, [id, k, live, load]);
 
   const count = chat?.messages.length ?? 0;
   const open = shown || count > 0;
@@ -64,7 +97,7 @@ export function DriverChat({ id, k, driver, live }: { id: string; k: string; dri
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: said, key: attempt.current.key }) }).catch(() => null);
     const d = (await r?.json().catch(() => null)) as (Chat & { message?: string }) | null;
     if (r?.ok && d?.messages) {
-      setChat(d);
+      setChat((c) => newer(c, d));
       setText("");
       attempt.current = { text: "", key: "" };
     } else setError(d?.message ?? "That didn’t send. Check your connection and try again.");

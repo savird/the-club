@@ -22,6 +22,9 @@ const run = async (size, viewport, did) => {
   const ctx = await b.newContext({ viewport });
   await signInAs(ctx, U, who);
   const p = await ctx.newPage();
+  const sockets = [], polls = [];
+  p.on("websocket", (w) => w.url().includes("/api/live/") && sockets.push(w));
+  p.on("request", (r) => r.method() === "GET" && r.url().includes("/messages") && polls.push(r.url()));
   p.setDefaultTimeout(9000);
   p.on("pageerror", (e) => ok(false, `${size}: page error: ${e.message}`));
   const sees = (l) => l.waitFor().then(() => true, () => false);
@@ -37,23 +40,33 @@ const run = async (size, viewport, did) => {
   say(await sees(p.getByText("Gate code is 4412")), "the member's message shows");
   const mine = (await call(`/driver/${did}/board`)).active.find((x) => x.id === o.id);
   say(mine.unread === 1 && mine.last_message === "Gate code is 4412", "the driver's app is told");
+  const began = Date.now();
   await call(`${path}/messages`, "POST", { text: "Thanks, 5 minutes away." });
-  say(await sees(p.getByText("Thanks, 5 minutes away.")), "the driver's answer appears by itself");
+  const came = await sees(p.getByText("Thanks, 5 minutes away.")), took = Date.now() - began;
+  say(came && took < 1500, `the driver's answer appears at once (${took} ms, sending included)`);
+  say(sockets.length > 0 && polls.length === 0, `over a WebSocket, without asking again and again (${sockets.length} connection, ${polls.length} requests)`);
   say((await texts()).length === 0, "nothing is texted while the member is looking");
   await p.waitForTimeout(500);
   say(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "fits the screen");
   if (OUT) await p.screenshot({ path: `${OUT}/chat-${size}.png`, fullPage: true });
   await p.goto("about:blank");
-  await p.waitForTimeout(13000);
+  await p.waitForTimeout(1500);
   await call(`${path}/messages`, "POST", { text: "I'm outside." });
   const t = (await texts()).at(-1)?.text ?? "";
   say(/I'm outside\./.test(t) && t.includes(`/orders/${o.id}?k=`) && t.includes("#messages"), `texted once they've left: ${t.replace(/k=[^#]+/, "k=…")}`);
   const phone = await (await b.newContext({ viewport })).newPage(); // the texted link, not signed in
+  let joined = 0; // its first connection fails: it has to connect again by itself
+  await phone.routeWebSocket(/\/api\/live\//, (w) => (joined++ ? w.connectToServer() : w.close({ code: 1011 })));
   await phone.goto(`${U}/orders/${o.id}?nogate&${t.match(/k=[^#]+/)?.[0]}#messages`);
   await phone.getByText("I'm outside.").waitFor({ timeout: 15000 });
   await phone.waitForTimeout(600);
   say(await phone.getByLabel(`Message ${first}`).evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + 20, r.y + r.height / 2)); }), "the texted link opens on the chat, with the reply box in reach");
   if (OUT) await phone.screenshot({ path: `${OUT}/chat-link-${size}.png` });
+  for (let i = 0; i < 40 && joined < 2; i++) await phone.waitForTimeout(100);
+  await phone.waitForTimeout(500);
+  const again = Date.now();
+  await call(`${path}/messages`, "POST", { text: "By the blue door." });
+  say(await sees(phone.getByText("By the blue door.")) && Date.now() - again < 1500, `connects again after a dropped connection (${joined} connections)`);
   for (const action of ["at_store", "picked_up", "arrived"]) await call(path, "POST", { action });
   await call(path, "POST", { action: "delivered", id_check: { valid_id: true, name_match: true, age_21: true, dob: "1990-01-01" } });
   say(await sees(phone.getByText("messages are closed")) && !(await phone.getByRole("button", { name: "Send", exact: true }).count()), "closed once it's delivered, and still readable");

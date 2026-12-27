@@ -8,6 +8,8 @@ loadEnvConfig(path.resolve(__dirname, ".."), process.env.NODE_ENV !== "productio
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // Live messages (WebSockets) go straight to the backend. On Vercel, vercel.json does this before the shop is asked.
+  rewrites: async () => process.env.VERCEL ? [] : [{ source: "/api/live/:path*", destination: `${(process.env.NORA_AGENT_URL ?? "http://127.0.0.1:8100").replace(/\/+$/, "")}/api/live/:path*` }],
 };
 
 export default nextConfig;
