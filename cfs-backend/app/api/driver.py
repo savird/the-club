@@ -2,7 +2,7 @@
 
 Works on the same orders as the admin's Deliveries board, so every step shows there, on the member's
 tracking page and in Onfleet (assignments), and Val texts the member as the status moves.
-The shop only calls these for a signed-in team member (the admin cookie), like the admin API.
+Every call needs a driver signed in with a texted code (core/driver_auth.py).
 Drivers never see a member's phone number or full surname.
 """
 import asyncio
@@ -10,17 +10,18 @@ import math
 import time
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agent import shop
 from app.api.admin import drivers
 from app.channels import delivery, onfleet
-from app.core import config, trip_report
-from app.store import kv, orders
+from app.core import config, driver_auth, trip_report
+from app.store import admins, orders
 
-router = APIRouter(prefix="/driver")
+signin = APIRouter(prefix="/driver/login")
+router = APIRouter(prefix="/driver", dependencies=[Depends(driver_auth.signed_in)])
 
 PREMISES = config.load("compliance.json")["premises"]
 PREMISES_AT = [-112.024, 33.4373]  # [lng, lat] of Val (the Onfleet hub)
@@ -30,16 +31,40 @@ BASE_PAY = 5.50
 PER_MILE = 0.65
 
 
-TRIES, TRIES_S = 10, 60 * 15  # guesses at the driver app's sign-in, from one place
+# ---------- signing in ----------
 
 
-@router.post("/login/try")
-def login_try(request: Request):
-    """The shop asks before it checks a driver app sign-in, so the password can't be guessed over and over."""
-    who = request.headers.get("x-club-visitor") or "unknown"
-    if kv.incr(f"club:driver-login:{who}:{int(time.time() // TRIES_S)}", TRIES_S) > TRIES:
-        return JSONResponse({"message": "Too many tries."}, status_code=429)
+class CodeRequest(BaseModel):
+    phone: str = Field(min_length=7, max_length=30)
+
+
+@signin.post("/code")
+async def login_code(req: CodeRequest, request: Request):
+    if not admins.phone10(req.phone):
+        return JSONResponse({"message": "Enter a 10-digit US mobile number."}, status_code=400)
+    return {"ok": True, "request": await driver_auth.send_code(req.phone, request.headers.get("x-club-visitor", ""))}
+
+
+class CodeCheck(CodeRequest):
+    request: str = Field(max_length=60)  # what /login/code answered
+    code: str = Field(min_length=1, max_length=12)
+
+
+@signin.post("/verify")
+def login_verify(req: CodeCheck):
+    token = driver_auth.sign_in(req.phone, req.request, req.code)
+    if not token:
+        return JSONResponse({"message": "That code didn't work. Check it, or send a new one."}, status_code=401)
+    return {"token": token}
+
+
+@signin.post("/out")
+def login_out(x_driver_session: str = Header(default="")):
+    driver_auth.sign_out(x_driver_session)
     return {"ok": True}
+
+
+# ---------- driving ----------
 
 
 def _miles(a: list[float], b: list[float]) -> float:

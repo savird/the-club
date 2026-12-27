@@ -69,3 +69,4 @@ for module in (account, chat, data, cart, guests, calls, orders, sms, admin, onf
     app.include_router(module.router)
 app.include_router(guests.team)
 app.include_router(calls.team)
+app.include_router(driver.signin)

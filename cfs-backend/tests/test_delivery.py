@@ -12,11 +12,13 @@ import unittest
 for k in ("KV_REST_API_URL", "KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "ONFLEET_API_KEY", "NORA_AGENT_SECRET"):
     os.environ[k] = ""
 os.environ["NORA_SMS_DRY_RUN"] = "1"
+os.environ["VAL_DRIVER_PHONES"] = "+1 602 555 0160"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.agent import shop  # noqa: E402
 from app.channels import onfleet, sms_bridge  # noqa: E402
+from app.core import driver_auth  # noqa: E402
 from app.main import app  # noqa: E402
 from app.store import cart_store, kv, orders  # noqa: E402
 from tests import people  # noqa: E402
@@ -39,8 +41,12 @@ def place(member="scott", paid=True) -> str:
     return oid
 
 
+def signed_in():
+    return {"x-driver-session": driver_auth.start("6025550160")}
+
+
 def step(did, oid, action, want=200, **kw):
-    r = c.post(f"/driver/{did}/orders/{oid}", json={"action": action, **kw})
+    r = c.post(f"/driver/{did}/orders/{oid}", headers=signed_in(), json={"action": action, **kw})
     assert r.status_code == want, (action, r.status_code, r.text)
     return r.json()
 
@@ -58,7 +64,7 @@ def test_full_delivery():
     before = len(texts())
     oid = place()
     assert track(oid)["status"] == "confirmed" and track(oid)["driver"] is None
-    offer = next(o for o in c.get("/driver/d1/board").json()["offers"] if o["id"] == oid)
+    offer = next(o for o in c.get("/driver/d1/board", headers=signed_in()).json()["offers"] if o["id"] == oid)
     assert offer["customer_full"] == "Scott Tester" and offer["units"] == 2  # the bag and recipient to check
 
     step("d1", oid, "picked_up", 409)  # not this driver's yet
@@ -146,7 +152,7 @@ def test_multi_stop():
     b = place("idris")
     for oid in (a, b):
         c.patch(f"/admin/orders/{oid}", json={"driver": "d3"}).raise_for_status()
-    active = lambda: [o["id"] for o in c.get("/driver/d3/board").json()["active"]]  # noqa: E731
+    active = lambda: [o["id"] for o in c.get("/driver/d3/board", headers=signed_in()).json()["active"]]  # noqa: E731
     assert active() == [a, b]
     step("d3", a, "at_store")
     step("d3", a, "picked_up")
