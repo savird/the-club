@@ -9,7 +9,7 @@ import { useCall } from "@/components/useCall";
 import { ensureGuest } from "@/lib/guest";
 import { sentenceSplitter, speechChunks, useVoice, type Spoken } from "./voice";
 import { liveSupported, useLiveVoice } from "./live";
-import { PERSONA, bundleFor, byId, money } from "@/lib/data";
+import { PERSONA, bundleFor, byId, facts, money } from "@/lib/data";
 import type { ValEvent, Pick } from "@/lib/agent/events";
 import { ValAvatar } from "@/components/brand";
 import { ProductArt } from "@/components/ProductArt";
@@ -52,7 +52,7 @@ function PickCard({ id, reason }: { id: string; reason: string }) {
           {p.name}
         </Link>
         <p className="text-[12px] text-[var(--color-muted)]">
-          {p.brand} · {p.strain_type} · {p.potency.split(" · ")[0]} · {p.format}
+          {facts(p.brand, p.strain_type, p.potency.split(" · ")[0], p.format)}
         </p>
         <p className="mt-1 text-[13px] leading-snug text-[var(--color-ivory)]/85">{reason}</p>
         {!p.in_stock && <p className="mt-1 text-[12px] font-medium text-[var(--color-clay)]">Out of stock</p>}

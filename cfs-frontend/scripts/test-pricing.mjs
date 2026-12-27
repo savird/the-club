@@ -5,7 +5,9 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 const data = (f) => JSON.parse(readFileSync(new URL(`../../cfs-backend/data/${f}.json`, import.meta.url)));
 const settings = data("settings"), catalog = data("catalog"), bundles = data("bundles");
-const byId = (id) => catalog.find((p) => p.id === id);
+const byId = (id) => examplePrices[id] ?? catalog.find((p) => p.id === id);
+// PRICING.md's examples are worked at these prices; the live menu's own prices move.
+let examplePrices = { "edb-003": { retail_price: 30, member_price: 21 }, "flw-001": { retail_price: 38, member_price: 26.6 } };
 const unitPrice = (p, q) => { const b = bundles.find((x) => x.brand === p.brand && x.category === p.category && x.format === p.format); return b && q >= b.min_qty ? b.price_each : p.member_price; };
 const js = ts.transpileModule(readFileSync(new URL("../src/lib/pricing.ts", import.meta.url), "utf8").replace(/^import .*$/m, ""), { compilerOptions: { module: "ESNext", target: "ES2022" } }).outputText.replaceAll("export function", "function");
 const { orderTotals } = new Function("BOX", "SERVICE_FEE_PCT", "SUBSCRIBE", "TAX_RATE", "byId", "unitPrice", `${js}; return { orderTotals };`)(settings.box, settings.service_fee_pct, settings.subscribe, settings.tax_rate, byId, unitPrice);
@@ -24,6 +26,7 @@ for (const [lines, subscribed, free, want] of examples) {
   const got = [t.items, t.fee, t.tip, t.tax, t.total];
   if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log("FAIL  example", want, "got", got); }
 }
+examplePrices = {}; // from here on, the real menu
 const rnd = (n) => Math.floor(Math.random() * n);
 const carts = Array.from({ length: 5000 }, () => {
   const lines = [...new Set(Array.from({ length: 1 + rnd(6) }, () => catalog[rnd(catalog.length)].id))].map((id) => ({ id, qty: 1 + rnd(8) }));

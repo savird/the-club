@@ -8,7 +8,7 @@ import { ShopProvider } from "@/components/shop/ShopState";
 import { CartDrawer } from "@/components/shop/CartDrawer";
 import { ConciergeDock } from "@/components/ConciergeDock";
 import { DataProvider } from "@/lib/DataProvider";
-import { loadData } from "@/lib/data-server";
+import { browserData, loadData } from "@/lib/data-server";
 import "./globals.css";
 
 // Self-hosted variable fonts (Google Fonts, OFL) so they never depend on a network fetch.
@@ -48,7 +48,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <Suspense fallback={null}>
           <NavProgress />
         </Suspense>
-        <DataProvider data={data}>
+        <DataProvider data={browserData(data)}>
           <SessionProvider>
             <ShopProvider>
               {children}

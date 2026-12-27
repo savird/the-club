@@ -30,7 +30,7 @@ const text = async (from, msg) => {
 };
 const { catalog } = await fetch(`${A}/data`).then((r) => r.json());
 const name = (id) => catalog.find((p) => p.id === id).name;
-const [Y, Z] = ["flw-001", "vap-001"];
+const [Y, Z] = ["flw-001", "vap-003"];
 const cart = (id) => fetch(`${A}/cart?guest=${id}`).then((r) => r.json()).then((d) => d.lines.map((l) => `${l.id}x${l.qty}`).sort().join());
 
 const SIZES = { phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 1000 } } };

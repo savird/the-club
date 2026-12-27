@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { findProduct } from "@/lib/data";
+import { facts, findProduct, labProfile } from "@/lib/data";
 import { loadData } from "@/lib/data-server";
 import { ProductDetail } from "./ProductDetail";
 
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const proto = (h.get("x-forwarded-proto") ?? "http").split(",")[0];
   const base = `${proto}://${host.split(",")[0]}`;
   const title = `${p.name} · $${p.member_price.toFixed(2)} for members`;
-  const description = `${p.brand} · ${p.format} · ${p.potency}. Delivered by Val. Restrictions apply.`;
+  const description = `${facts(p.brand, p.format, p.potency)}. Delivered by Val. Restrictions apply.`;
   return {
     title: `${p.name} · Val`,
     description,
@@ -31,6 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await loadData();
-  if (!findProduct(id)) notFound();
-  return <ProductDetail id={id} />;
+  const p = findProduct(id);
+  if (!p) notFound();
+  return <ProductDetail id={id} description={p.description} lab={labProfile(id)} />;
 }

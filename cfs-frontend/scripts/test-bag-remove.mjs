@@ -20,8 +20,8 @@ if (sms.active && !sms.dry_run) { console.log("This backend can send real texts.
 
 const data = await fetch(`${A}/data`).then((r) => r.json());
 const price = (id) => data.catalog.find((p) => p.id === id);
-const [X, Y, Z] = ["edb-003", "flw-001", "vap-001"];
-const [W, V] = ["pre-005", "top-002"]; // small enough to order together under the $50 limit
+const [X, Y, Z] = ["edb-003", "flw-001", "vap-003"];
+const [W, V] = ["edb-004", "top-002"]; // small enough to order together under the $50 limit
 const usd = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 /** Items total for a cart under the box size with no brand bundle. */
 const memberTotal = (...ids) => usd(ids.reduce((s, id) => s + price(id).member_price, 0));

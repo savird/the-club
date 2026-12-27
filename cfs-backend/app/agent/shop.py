@@ -5,13 +5,14 @@ from typing import TypedDict
 
 from app.core.config import load
 
-CATALOG: list[dict] = load("catalog.json")
+_ALL: list[dict] = load("catalog.json")
+CATALOG = [p for p in _ALL if not p.get("retired")]  # what the shop sells today
 BUNDLES: list[dict] = load("bundles.json")
 LIMITS: dict = load("limits.json")
 SETTINGS: dict = load("settings.json")
 PROMOS: dict = load("promos.json")
 BOX: dict = SETTINGS["box"]  # any BOX["size"] items take BOX["pct"]% off the member subtotal
-BY_ID = {p["id"]: p for p in CATALOG}
+BY_ID = {p["id"]: p for p in _ALL}  # retired products too: old orders still name them
 AZ = timezone(timedelta(hours=-7))
 
 
@@ -57,7 +58,7 @@ def search_catalog(query=None, category=None, effects=None, strain_type=None, br
         return all((
             not category or p["category"].lower() == category.lower(),
             not strain_type or p["strain_type"].lower() == strain_type.lower(),
-            not brand or p["brand"].lower() == brand.lower(),
+            not brand or brand.strip().lower() in p["brand"].lower(),
             not format or format.lower() in p["format"].lower(),
             max_price is None or p["member_price"] <= max_price,
             not in_stock_only or p["in_stock"],
@@ -66,7 +67,7 @@ def search_catalog(query=None, category=None, effects=None, strain_type=None, br
         ))
 
     hits = [p for p in CATALOG if match(p)]
-    hits.sort(key=lambda p: (not p["house_brand"], -p.get("rating", 0)))  # house brands first
+    hits.sort(key=lambda p: (not p["in_stock"], not p["house_brand"], -p.get("rating", 0)))  # in stock, then house brands
     return [product_view(p) for p in hits]
 
 

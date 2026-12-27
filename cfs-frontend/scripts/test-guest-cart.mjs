@@ -19,7 +19,7 @@ if (sms.active && !sms.dry_run) { console.log("This backend can send real texts.
 
 const { catalog } = await fetch(`${A}/data`).then((r) => r.json());
 const name = (id) => catalog.find((p) => p.id === id).name;
-const [X, Y, Z] = ["edb-003", "flw-001", "vap-001"];
+const [X, Y, Z] = ["edb-003", "flw-001", "vap-003"];
 const bystander = await customer(A, { first: "Scott" }); // a member who isn't part of any of this
 const member = () => fetch(`${A}/cart`, { headers: bystander.headers }).then((r) => r.json()).then((d) => JSON.stringify(d.lines));
 const SIZES = { phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 1000 } } };
