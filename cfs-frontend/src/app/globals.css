@@ -487,10 +487,10 @@ html { transition: background-color 240ms; scroll-behavior: smooth; }
   }
 }
 
-/* The member shop hero sits on the tan backdrop of Val's box photo (#bea586), in both themes,
-   so its text, buttons and links take the light theme's ink */
+/* The shop hero is a light warm tan in both themes, so its text, buttons and links take the light
+   theme's ink */
 .val-hero {
-  background: #bea586;
+  background: #dccbb2;
   --color-ivory: #111111;
   --color-canvas: #faf9f6;
   --color-muted: rgb(17 17 17 / 0.74);
