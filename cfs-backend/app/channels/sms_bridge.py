@@ -590,6 +590,25 @@ async def notify_order(o: dict, status: str) -> dict:
     return {"sent": True, "to": m["phone"], "text": text, "dry_run": DRY_RUN}
 
 
+async def pass_on(o: dict, driver: str, said: str) -> bool:
+    """Text the member what their driver wrote, with the link to answer. Replies by text still go to Val."""
+    m = accounts.get(o.get("member"))
+    if not m or len(_digits(m.get("phone", ""))) != 10:
+        return False
+    link = f" Reply to {driver} here: {_track_link(o)}#messages" if _link_base() else f" Reply to {driver} on your order page."
+    handle = f"+1{_digits(m['phone'])}"
+    try:
+        await asyncio.to_thread(_send, handle, f'{driver}, your Val driver for order {o["id"]}: "{said}"{link}')
+    except Exception as ex:
+        log.warning("couldn't pass on a driver's message about %s: %s", o["id"], ex)
+        return False
+    thread = _load_thread(handle)
+    thread["sent_first"] = (f'you passed on a message from {driver}, the driver bringing order {o["id"]}: "{said}". '
+                            "A text to you doesn't reach the driver; the order page you linked does")
+    _save_thread(handle, thread)
+    return True
+
+
 async def admin_checkout(mid: str, day: str, window: str, address: str = "", address_line: str = "", promo: str = "", notify: bool = True) -> dict:
     """The Val team checks out a member's cart for them (admin). The same rules as the website: a promo code
     while no bank is connected, the limits, the service fee and tax. The cart empties and the order lands on

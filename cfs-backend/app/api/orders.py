@@ -10,7 +10,7 @@ from app.agent.turn import CartLine
 from app.api import driver
 from app.channels import ordering, sms_bridge
 from app.core import admin_auth, member_auth, trip_report
-from app.store import admins, orders
+from app.store import admins, messages, orders
 
 router = APIRouter()
 
@@ -108,6 +108,29 @@ def orders_rate(oid: str, req: Rating, k: str = "", me: dict | None = Depends(me
         return JSONResponse({"message": "This delivery is already rated."}, status_code=409)
     o = orders.set_rating(oid, {"stars": req.stars, "comment": req.comment.strip(), "driver": (o.get("driver") or {}).get("id")}) or o
     return {"rating": {k: o["rating"].get(k) for k in ("stars", "comment")}}
+
+
+@router.get("/orders/{oid}/messages")
+def orders_messages(oid: str, k: str = "", me: dict | None = Depends(member_auth.maybe), x_admin_session: str = Header(default="")):
+    """The conversation with the driver, on the order page. The team can read it but not write in it."""
+    mine = _seen(oid, me, k)
+    o = mine or _seen(oid, me, k, x_admin_session)
+    if not o:
+        return NOT_YOURS
+    return {"messages": messages.read(oid, "member" if mine else None), "open": bool(mine) and messages.is_open(o)}
+
+
+@router.post("/orders/{oid}/messages")
+def orders_message(oid: str, req: driver.Message, k: str = "", me: dict | None = Depends(member_auth.maybe)):
+    """The member writes to their driver, who sees it in the driver app."""
+    o = _seen(oid, me, k)
+    if not o:
+        return NOT_YOURS
+    try:
+        messages.send(o, "member", (o.get("customer") or {}).get("first") or "Member", req.text, req.key)
+    except messages.Refused as e:
+        return JSONResponse({"message": str(e)}, status_code=409)
+    return {"messages": messages.read(oid, "member"), "open": True}
 
 
 class OrderNotify(BaseModel):
