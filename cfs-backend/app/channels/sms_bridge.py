@@ -282,6 +282,52 @@ class _Connected:
         return False
 
 
+_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
+_BARE = re.compile(r"([1-5]|one|two|three|four|five)[\s.!]*", re.I)
+_STARS = re.compile(r"([1-5]|one|two|three|four|five)\s*(?:/\s*5|out of (?:5|five)|of 5|-?\s*stars?)(?![\w/])[\s.,!:;-]*(.*)", re.I | re.S)
+_THANKS = re.compile(r"(thanks?( you)?( so much)?|thx|ty|ok(ay)?|great|awesome|perfect|got it)[\s.!]*", re.I)
+_EMOJI = re.compile(r"((?:[⭐🌟★]\ufe0f?\s*){1,5})")
+
+
+def _stars(text: str, asked_last: bool) -> tuple[int, str] | None:
+    """The rating in a text, as (stars, comment). A number alone counts only until the chat moves on
+    from the question: later in a chat, "2" can mean the second pick or two of something."""
+    text = text.strip()
+    if m := _EMOJI.fullmatch(text):
+        return len(re.findall("[⭐🌟★]", m[1])), ""
+    m = _STARS.fullmatch(text) or (_BARE.fullmatch(text) if asked_last else None)
+    if not m:
+        return None
+    n = m[1].lower()
+    return _WORDS.get(n) or int(n), (m[2] or "").strip()[:500] if m.re is _STARS else ""
+
+
+def _rate_by_text(handle: str, text: str) -> str | None:
+    """They answered "how did your driver do?": save it on the order, as the website does, and return Val's
+    thanks. None: this text isn't a rating, so Val answers it."""
+    thread, me = _load_thread(handle), accounts.by_phone(handle)
+    ask = thread.get("rate")
+    if not ask or not me:
+        return None
+    got = _stars(text, ask["asked_last"])
+    o = orders.get(ask["order"])
+    if not got or not o or o.get("member") != me["id"] or o["status"] != "delivered":
+        if ask["asked_last"] and not _THANKS.fullmatch(text.strip()):
+            ask["asked_last"] = False  # the chat moves on, so a number alone isn't a rating any more
+            _save_thread(handle, thread)
+        return None
+    driver = o.get("driver") or {}
+    if o.get("rating"):
+        said = f"You already rated this delivery {o['rating']['stars']} out of 5. Thank you!"
+    else:
+        o = orders.set_rating(o["id"], {"stars": got[0], "comment": got[1], "driver": driver.get("id")}) or o
+        said = f"Thank you! I saved {o['rating']['stars']} out of 5 for {driver['name'].split()[0] if driver.get('name') else 'your driver'}."
+    thread.pop("rate")
+    thread["sent_first"] = f'they rated the delivery of order {o["id"]}, and you texted: "{said}"'
+    _save_thread(handle, thread)
+    return said
+
+
 async def _reply(handle: str, text: str) -> None:
     from app.agent.turn import ChatRequest  # imported here: turn imports tools, which import this package
     from app.channels import ordering
@@ -363,6 +409,8 @@ async def _handle(handle: str, texts: list[str]) -> None:
     shopping = []
     for t in texts:
         answer = await admin_text.route(handle, t)
+        if answer is None and not shopping and (thanks := _rate_by_text(handle, t)):
+            answer = [thanks]
         if answer is None:
             shopping.append(t)
             continue
@@ -508,7 +556,9 @@ def _order_text(o: dict, status: str, first: str) -> str | None:
         who = f"{d['name']} is bringing it{car}" if d.get("name") else "Your driver is on the way"
         return f"Hi {first}, your order {oid} is out for delivery to {where}. {who} and will check your ID at the door.{link}"
     if status == "delivered":
-        return f"Your order {oid} was delivered. Enjoy, {first}! Text me anytime to reorder."
+        who = d["name"].split()[0] if d.get("name") else "your driver"
+        web = f" Or rate on the site: {_track_link(o)}" if _link_base() else ""
+        return f"Your order {oid} was delivered. Enjoy, {first}! How did {who} do? Reply with a number from 1 to 5 stars (5 is best).{web}"
     if status == "canceled":
         if orders.payable(o):  # paid (or no payment on record): don't claim they weren't charged
             return f"Hi {first}, your order {oid} was canceled. Text me with any questions about your payment, or to place it again."
@@ -534,6 +584,8 @@ async def notify_order(o: dict, status: str) -> dict:
     # so a reply like "where is it?" makes sense to Val
     thread = _load_thread(handle)
     thread["sent_first"] = f'a delivery update for order {o["id"]}: "{text}"'
+    if status == "delivered":
+        thread["rate"] = {"order": o["id"], "asked_last": True}
     _save_thread(handle, thread)
     return {"sent": True, "to": m["phone"], "text": text, "dry_run": DRY_RUN}
 
