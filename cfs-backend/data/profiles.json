@@ -1,222 +1,7274 @@
 {
-  "_note": "Cannabinoid and terpene values, copied exactly as printed on each product's Sol Flower menu page (`source`) on the day in `read_on`. named_terpenes: named in the product's catalog description, with no amounts given. Never estimate a value: a product without an entry had no values on its menu page.",
-  "products": {
-    "flw-001": {
-      "cannabinoids": [
-        ["Total active cannabinoids", "29.61%"],
-        ["THC", "24.66%"],
-        ["THCA", "27.90%"],
-        ["CBGA", "1.34%"],
-        ["D9-THC", "0.20%"],
-        ["CBG", "0.17%"]
-      ],
-      "terpenes": [
-        ["Beta Caryophyllene", "1.22%"],
-        ["Humulene", "0.39%"],
-        ["Limonene", "0.35%"],
-        ["Alpha Bisabolol", "0.23%"],
-        ["Beta Myrcene", "0.23%"],
-        ["Bisabolol", "0.23%"],
-        ["Guaiol", "0.21%"],
-        ["Linalool", "0.19%"],
-        ["Caryophyllene Oxide", "0.1%"],
-        ["Beta Pinene", "0.07%"],
-        ["Terpineol", "0.06%"],
-        ["Alpha Pinene", "0.03%"],
-        ["Borneol", "0.01%"],
-        ["Camphene", "0.01%"],
-        ["Fenchol", "0.01%"],
-        ["Terpinolene", "0.01%"]
-      ],
-      "total_terpenes": "3.18%",
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/la-baker-limited-harvest-flower",
-      "read_on": "2026-12-26"
-    },
-    "flw-003": {
-      "cannabinoids": [
-        ["THC", "26.38%"]
-      ],
-      "terpenes": [
-        ["Beta Myrcene", "1%"],
-        ["Beta Caryophyllene", "0.69%"],
-        ["Linalool", "0.29%"]
-      ],
-      "total_terpenes": "2.65%",
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/glitter-bomb-limited-harvest-flower",
-      "read_on": "2026-12-26"
-    },
-    "flw-004": {
-      "cannabinoids": [
-        ["Total active cannabinoids", "27.61%"],
-        ["THC", "23.63%"],
-        ["THCA", "26.43%"],
-        ["CBGA", "0.72%"],
-        ["D9-THC", "0.46%"]
-      ],
-      "terpenes": [
-        ["Beta Caryophyllene", "0.78%"],
-        ["Bisabolol", "0.38%"],
-        ["Humulene", "0.37%"],
-        ["Beta Myrcene", "0.3%"],
-        ["Limonene", "0.27%"],
-        ["Guaiol", "0.16%"],
-        ["Trans-Nerolidol", "0.15%"],
-        ["Linalool", "0.09%"],
-        ["Caryophyllene Oxide", "0.07%"],
-        ["Beta Pinene", "0.05%"],
-        ["Terpineol", "0.04%"],
-        ["Alpha Pinene", "0.02%"],
-        ["Terpinolene", "0.02%"],
-        ["Borneol", "0.01%"],
-        ["Camphene", "0.01%"]
-      ],
-      "total_terpenes": "2.75%",
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/sherbo-limited-harvest-flower",
-      "read_on": "2026-12-26"
-    },
-    "flw-005": {
-      "cannabinoids": [
-        ["THC", "23%"],
-        ["THCA", "25.73%"],
-        ["CBGA", "0.75%"],
-        ["D9-THC", "0.44%"]
-      ],
-      "terpenes": [
-        ["Limonene", "0.45%"],
-        ["Beta Myrcene", "0.44%"],
-        ["Humulene", "0.33%"],
-        ["Linalool", "0.21%"],
-        ["Beta Pinene", "0.09%"],
-        ["Trans-Nerolidol", "0.06%"],
-        ["Alpha Pinene", "0.04%"],
-        ["Camphene", "0.01%"],
-        ["Geraniol", "0.01%"],
-        ["Terpinolene", "0.01%"]
-      ],
-      "total_terpenes": "2.04%",
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/dulce-bx-limited-harvest-flower",
-      "read_on": "2026-12-26"
-    },
-    "pre-001": {
-      "cannabinoids": [
-        ["THC", "31.48%"]
-      ],
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/chemmy-jones-most-wanted-preroll-14-pack",
-      "read_on": "2026-12-26"
-    },
-    "pre-004": {
-      "named_terpenes": [
-        "Limonene",
-        "Caryophyllene",
-        "Linalool"
-      ]
-    },
-    "vap-001": {
-      "cannabinoids": [
-        ["THC", "86.93%"]
-      ],
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/pineapple-haze-distillate-cartridge-11726",
-      "read_on": "2026-12-26"
-    },
-    "vap-003": {
-      "cannabinoids": [
-        ["THC", "86.3%"],
-        ["CBD", "0.17%"]
-      ],
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/hibiscus-haze-distillate-all-in-one",
-      "read_on": "2026-12-26"
-    },
-    "edb-001": {
-      "cannabinoids": [
-        ["THC", "90.86 mg"],
-        ["CBD", "98.87 mg"],
-        ["CBN", "96.79mg"],
-        ["D9-THC", "90.86mg"],
-        ["CBG", "1.23mg"],
-        ["CBC", "0.94mg"]
-      ],
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/passion-punch-deep-sleep-live-rosin-gummies",
-      "read_on": "2026-12-26"
-    },
-    "edb-002": {
-      "cannabinoids": [
-        ["THC", "99.37 mg"],
-        ["D9-THC", "99.37mg"],
-        ["CBG", "3.69mg"],
-        ["CBN", "0.92mg"],
-        ["CBC", "0.87mg"]
-      ],
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/blue-raspberry-live-rosin-gummies",
-      "read_on": "2026-12-26"
-    },
-    "edb-003": {
-      "cannabinoids": [
-        ["THC", "96.92 mg"],
-        ["D9-THC", "96.92mg"],
-        ["CBG", "1.79mg"],
-        ["CBC", "1.15mg"]
-      ],
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/pink-lemonade-live-rosin-gummies",
-      "read_on": "2026-12-26"
-    },
-    "edb-004": {
-      "cannabinoids": [
-        ["THC", "93.93 mg"],
-        ["CBD", "264.19 mg"],
-        ["CBC", "94.22mg"],
-        ["D9-THC", "93.93mg"],
-        ["CBG", "2.30mg"]
-      ],
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/acai-berry-3-1-1-live-rosin-gummies",
-      "read_on": "2026-12-26"
-    },
-    "edb-005": {
-      "cannabinoids": [
-        ["THC", "103.58 mg"],
-        ["D9-THC", "103.58mg"],
-        ["CBG", "3.32mg"],
-        ["CBC", "1.06mg"]
-      ],
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/sour-green-apple-live-rosin-gummies",
-      "read_on": "2026-12-26"
-    },
-    "cnc-001": {
-      "named_terpenes": [
-        "Limonene",
-        "Guaiol",
-        "Myrcene"
-      ]
-    },
-    "top-001": {
-      "cannabinoids": [
-        ["THC", "102.18 mg"],
-        ["CBD", "111.06 mg"]
-      ],
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/1-1-relief-lotion",
-      "read_on": "2026-12-26"
-    },
-    "top-002": {
-      "cannabinoids": [
-        ["THC", "19.96 mg"]
-      ],
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/thc-transdermal-patch",
-      "read_on": "2026-12-26"
-    },
-    "top-003": {
-      "cannabinoids": [
-        ["THC", "8.51 mg"],
-        ["CBD", "9.05 mg"]
-      ],
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/1-1-transdermal-patch",
-      "read_on": "2026-12-26"
-    },
-    "top-004": {
-      "cannabinoids": [
-        ["THC", "93.48 mg"],
-        ["CBD", "94.74 mg"]
-      ],
-      "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/1-1-relief-balm",
-      "read_on": "2026-12-26"
-    }
+ "_note": "Cannabinoid and terpene values, copied exactly as printed on each product's Sol Flower menu page (`source`) on the day in `read_on`. named_terpenes: named in the product's catalog description, with no amounts given. Never estimate a value: a product without an entry had no values on its menu page.",
+ "products": {
+  "vap-009": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.19%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/gelatti-liquid-diamonds-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-011": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/southwest-sangria-liquid-diamonds-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-012": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.19%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/bubba-bomb-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-013": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.28%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/purple-gas-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-020": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.2%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/tropic-sunburst-liquid-diamonds-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "pre-019": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "43.86%"
+    ],
+    [
+     "THCA",
+     "41.09%"
+    ],
+    [
+     "THC-D9",
+     "1.64%"
+    ],
+    [
+     "CBGA",
+     "0.7%"
+    ],
+    [
+     "CBD",
+     "0.3%"
+    ],
+    [
+     "CBDA",
+     "0.13%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/spicy-dugout-glass-tip-infused-preroll",
+   "read_on": "2026-12-27"
+  },
+  "top-001": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "106.92 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/1-1-relief-lotion",
+   "read_on": "2026-12-27"
+  },
+  "top-004": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "82.76 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/1-1-relief-balm",
+   "read_on": "2026-12-27"
+  },
+  "edb-006": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "110.9 mg"
+    ],
+    [
+     "CBC",
+     "108.79 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pomegranate-nectar-1-1-1-thc-cbd-cbc-happy-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-007": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "208.9 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blackberry-acai-2-1-cbd-thc-sleepy-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-008": {
+   "cannabinoids": [
+    [
+     "CBN",
+     "263.94 mg"
+    ],
+    [
+     "CBD",
+     "3.44 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/elderberry-plum-2-5-thc-cbn-dreamy-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-009": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "110.66 mg"
+    ],
+    [
+     "CBC",
+     "54.71 mg"
+    ],
+    [
+     "CBDV",
+     "54.14 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/huckleberry-punch-2-2-1-1-thc-cbg-cbc-cbdv-unwind-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-010": {
+   "cannabinoids": [
+    [
+     "CBC",
+     "111.85 mg"
+    ],
+    [
+     "CBD",
+     "111.2 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/mango-madness-1-1-1-thc-cbd-cbc-happy-syrup",
+   "read_on": "2026-12-27"
+  },
+  "edb-011": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "227.08 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/unflavored-indica-2-1-cbd-thc-sleepy-syrup",
+   "read_on": "2026-12-27"
+  },
+  "edb-012": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "110.92 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/prickly-pear-lemonade-1-1-thc-cbg-stoney-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-015": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "7.85 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/raspberry-smash-1-1-thc-cbg-stoney-syrup",
+   "read_on": "2026-12-27"
+  },
+  "pre-021": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.79%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/indica-preroll-10-pack",
+   "read_on": "2026-12-27"
+  },
+  "pre-022": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.39%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/hybrid-preroll-10-pack",
+   "read_on": "2026-12-27"
+  },
+  "pre-023": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.3%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sativa-infused-preroll-5-pack",
+   "read_on": "2026-12-27"
+  },
+  "pre-024": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.79%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/indica-preroll-3-pack",
+   "read_on": "2026-12-27"
+  },
+  "pre-025": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.25%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/hybrid-infused-preroll-5-pack",
+   "read_on": "2026-12-27"
+  },
+  "pre-026": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.39%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/hybrid-preroll-3-pack",
+   "read_on": "2026-12-27"
+  },
+  "edb-016": {
+   "cannabinoids": [
+    [
+     "CBN",
+     "11.42 mg"
+    ],
+    [
+     "CBG",
+     "8.24 mg"
+    ],
+    [
+     "CBC",
+     "2.61 mg"
+    ],
+    [
+     "CBD",
+     "0.9 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pomegranate-1-1-thc-cbn-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-017": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "114.37 mg"
+    ],
+    [
+     "CBG",
+     "3.89 mg"
+    ],
+    [
+     "CBC",
+     "1.35 mg"
+    ],
+    [
+     "CBN",
+     "0.78 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/elderberry-1-1-cbd-thc-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-018": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.2 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blackberry-raspberry-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-019": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.47 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/golden-berry-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-020": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.1 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberry-watermelon-gummies",
+   "read_on": "2026-12-27"
+  },
+  "vap-022": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.17%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/mango-kush-designer-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-023": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.15%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/kush-mints-v2-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "cnc-006": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.16%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-velvet-cake-live-badder",
+   "read_on": "2026-12-27"
+  },
+  "vap-025": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.1%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/chocolate-pie-v2-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-027": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.1%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/bubba-star-dog-v2-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-028": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.13%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/redneck-zaza-v2-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-029": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.12%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/papaya-melonz-v2-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "cnc-007": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.16%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/ghost-gelato-live-resin-sauce",
+   "read_on": "2026-12-27"
+  },
+  "flw-024": {
+   "total_terpenes": "3.39%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/gascotti-flower-jar",
+   "read_on": "2026-12-27"
+  },
+  "cnc-008": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.12%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Limonene",
+     "1.59%"
+    ],
+    [
+     "Beta Myrcene",
+     "1.05%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "0.74%"
+    ],
+    [
+     "Linalool",
+     "0.37%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.2%"
+    ]
+   ],
+   "total_terpenes": "4.69%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/gastro-pop-4-live-rosin-jam-93316",
+   "read_on": "2026-12-27"
+  },
+  "cnc-009": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.14%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Limonene",
+     "2.74%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "2.22%"
+    ],
+    [
+     "Humulene",
+     "0.67%"
+    ],
+    [
+     "Linalool",
+     "0.63%"
+    ],
+    [
+     "Beta Pinene",
+     "0.34%"
+    ]
+   ],
+   "total_terpenes": "8.38%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cheetah-piss-live-rosin-cold-cure-batter",
+   "read_on": "2026-12-27"
+  },
+  "cnc-010": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.14%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Limonene",
+     "2.74%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "2.22%"
+    ],
+    [
+     "Humulene",
+     "0.67%"
+    ],
+    [
+     "Linalool",
+     "0.63%"
+    ],
+    [
+     "Beta Pinene",
+     "0.34%"
+    ]
+   ],
+   "total_terpenes": "8.38%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cheetah-piss-live-rosin-cold-cure-batter",
+   "read_on": "2026-12-27"
+  },
+  "cnc-011": {
+   "terpenes": [
+    [
+     "Beta Myrcene",
+     "1.93%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "1.48%"
+    ],
+    [
+     "Limonene",
+     "1.11%"
+    ],
+    [
+     "Humulene",
+     "0.4%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.19%"
+    ]
+   ],
+   "total_terpenes": "5.96%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/melted-strawberries-live-rosin-cold-cure-batter",
+   "read_on": "2026-12-27"
+  },
+  "cnc-012": {
+   "terpenes": [
+    [
+     "Beta Myrcene",
+     "1.93%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "1.48%"
+    ],
+    [
+     "Limonene",
+     "1.11%"
+    ],
+    [
+     "Humulene",
+     "0.4%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.19%"
+    ]
+   ],
+   "total_terpenes": "5.96%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/melted-strawberries-live-rosin-cold-cure-batter",
+   "read_on": "2026-12-27"
+  },
+  "vap-030": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/papaya-melonz-live-rosin-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "cnc-013": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.13%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "1.32%"
+    ],
+    [
+     "Humulene",
+     "1.17%"
+    ],
+    [
+     "Limonene",
+     "1.1%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.69%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.64%"
+    ]
+   ],
+   "total_terpenes": "6.23%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/redneck-zaza-live-rosin-cold-cure-batter",
+   "read_on": "2026-12-27"
+  },
+  "vap-033": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.17%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pienana-live-rosin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "edb-021": {
+   "cannabinoids": [
+    [
+     "THC-D9",
+     "99.68 mg"
+    ],
+    [
+     "CBG",
+     "1.74 mg"
+    ],
+    [
+     "CBC",
+     "1.33 mg"
+    ],
+    [
+     "CBD",
+     "0.46 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/watermelon-live-rosin-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-003": {
+   "cannabinoids": [
+    [
+     "THC-D9",
+     "96.92 mg"
+    ],
+    [
+     "CBG",
+     "1.79 mg"
+    ],
+    [
+     "CBC",
+     "1.15 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pink-lemonade-live-rosin-gummies",
+   "read_on": "2026-12-27"
+  },
+  "flw-001": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "29.61%"
+    ],
+    [
+     "THCA",
+     "27.9%"
+    ],
+    [
+     "CBGA",
+     "1.34%"
+    ],
+    [
+     "THC-D9",
+     "0.2%"
+    ],
+    [
+     "CBG",
+     "0.17%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "1.22%"
+    ],
+    [
+     "Humulene",
+     "0.39%"
+    ],
+    [
+     "Limonene",
+     "0.35%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.23%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.23%"
+    ],
+    [
+     "Bisabolol",
+     "0.23%"
+    ],
+    [
+     "Guaiol",
+     "0.21%"
+    ],
+    [
+     "Linalool",
+     "0.19%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.1%"
+    ],
+    [
+     "Beta Pinene",
+     "0.07%"
+    ],
+    [
+     "Terpineol",
+     "0.06%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.03%"
+    ],
+    [
+     "Borneol",
+     "0.01%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Fenchol",
+     "0.01%"
+    ],
+    [
+     "Terpinolene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "3.18%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/la-baker-limited-harvest-flower",
+   "read_on": "2026-12-27"
+  },
+  "edb-022": {
+   "cannabinoids": [
+    [
+     "THC-D9",
+     "92.5 mg"
+    ],
+    [
+     "CBG",
+     "54.36 mg"
+    ],
+    [
+     "CBC",
+     "47.61 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pineapple-mango-2-1-1-live-rosin-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-023": {
+   "cannabinoids": [
+    [
+     "THC-D9",
+     "113.89 mg"
+    ],
+    [
+     "CBD",
+     "113.04 mg"
+    ],
+    [
+     "CBG",
+     "6.12 mg"
+    ],
+    [
+     "CBC",
+     "0.67 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberry-guava-1-1-live-rosin-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-004": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "264.19 mg"
+    ],
+    [
+     "CBC",
+     "94.22 mg"
+    ],
+    [
+     "THC-D9",
+     "93.93 mg"
+    ],
+    [
+     "CBG",
+     "2.3 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/acai-berry-3-1-1-live-rosin-gummies",
+   "read_on": "2026-12-27"
+  },
+  "flw-036": {
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.65%"
+    ],
+    [
+     "Terpinolene",
+     "0.54%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.24%"
+    ]
+   ],
+   "total_terpenes": "2.7%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/mac-n-chz-limited-harvest-flower",
+   "read_on": "2026-12-27"
+  },
+  "edb-002": {
+   "cannabinoids": [
+    [
+     "THC-D9",
+     "99.37 mg"
+    ],
+    [
+     "CBG",
+     "3.69 mg"
+    ],
+    [
+     "CBN",
+     "0.92 mg"
+    ],
+    [
+     "CBC",
+     "0.87 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-raspberry-live-rosin-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-024": {
+   "cannabinoids": [
+    [
+     "CBN",
+     "215.37 mg"
+    ],
+    [
+     "CBD",
+     "57.04 mg"
+    ],
+    [
+     "THC-D9",
+     "53.17 mg"
+    ],
+    [
+     "CBG",
+     "1.01 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/dark-cherry-4-1-1-live-rosin-gummies",
+   "read_on": "2026-12-27"
+  },
+  "flw-004": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "27.61%"
+    ],
+    [
+     "THCA",
+     "26.43%"
+    ],
+    [
+     "CBGA",
+     "0.72%"
+    ],
+    [
+     "THC-D9",
+     "0.46%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.78%"
+    ],
+    [
+     "Bisabolol",
+     "0.38%"
+    ],
+    [
+     "Humulene",
+     "0.37%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.3%"
+    ],
+    [
+     "Limonene",
+     "0.27%"
+    ],
+    [
+     "Guaiol",
+     "0.16%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.15%"
+    ],
+    [
+     "Linalool",
+     "0.09%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.07%"
+    ],
+    [
+     "Beta Pinene",
+     "0.05%"
+    ],
+    [
+     "Terpineol",
+     "0.04%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.02%"
+    ],
+    [
+     "Terpinolene",
+     "0.02%"
+    ],
+    [
+     "Borneol",
+     "0.01%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "2.75%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sherbo-limited-harvest-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-037": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "29.39%"
+    ],
+    [
+     "THCA",
+     "28.22%"
+    ],
+    [
+     "THC-D9",
+     "0.6%"
+    ],
+    [
+     "CBGA",
+     "0.46%"
+    ],
+    [
+     "CBG",
+     "0.11%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.74%"
+    ],
+    [
+     "Limonene",
+     "0.57%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.5%"
+    ],
+    [
+     "Humulene",
+     "0.36%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.18%"
+    ],
+    [
+     "Bisabolol",
+     "0.18%"
+    ],
+    [
+     "Beta Pinene",
+     "0.13%"
+    ],
+    [
+     "Geraniol",
+     "0.13%"
+    ],
+    [
+     "Terpineol",
+     "0.13%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.13%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.05%"
+    ],
+    [
+     "Borneol",
+     "0.02%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.02%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Linalool",
+     "0.01%"
+    ],
+    [
+     "Terpinolene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "3.14%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sans-souci-limited-harvest-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-005": {
+   "cannabinoids": [
+    [
+     "THCA",
+     "25.73%"
+    ],
+    [
+     "CBGA",
+     "0.75%"
+    ],
+    [
+     "THC-D9",
+     "0.44%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Limonene",
+     "0.45%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.44%"
+    ],
+    [
+     "Humulene",
+     "0.33%"
+    ],
+    [
+     "Linalool",
+     "0.21%"
+    ],
+    [
+     "Beta Pinene",
+     "0.09%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.06%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.04%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Geraniol",
+     "0.01%"
+    ],
+    [
+     "Terpinolene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "2.04%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/dulce-bx-limited-harvest-flower",
+   "read_on": "2026-12-27"
+  },
+  "vap-036": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.1%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pink-zugar-live-rosin-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "cnc-014": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.13%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/smelly-cat-live-rosin-cold-cure-batter",
+   "read_on": "2026-12-27"
+  },
+  "cnc-015": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.14%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Limonene",
+     "1.98%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "1.12%"
+    ],
+    [
+     "Humulene",
+     "0.48%"
+    ],
+    [
+     "Linalool",
+     "0.43%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.37%"
+    ]
+   ],
+   "total_terpenes": "5.97%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/dulce-bx-live-rosin-cold-cure-batter",
+   "read_on": "2026-12-27"
+  },
+  "cnc-016": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.14%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Limonene",
+     "2.05%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "1.47%"
+    ],
+    [
+     "Linalool",
+     "1.11%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.48%"
+    ],
+    [
+     "Humulene",
+     "0.45%"
+    ]
+   ],
+   "total_terpenes": "7.5%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cap-junky-live-rosin-cold-cure-batter-79513",
+   "read_on": "2026-12-27"
+  },
+  "flw-038": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "28.1%"
+    ],
+    [
+     "THCA",
+     "27.3%"
+    ],
+    [
+     "CBGA",
+     "0.51%"
+    ],
+    [
+     "THC-D9",
+     "0.3%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.56%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.54%"
+    ],
+    [
+     "Limonene",
+     "0.3%"
+    ],
+    [
+     "Humulene",
+     "0.25%"
+    ],
+    [
+     "Linalool",
+     "0.23%"
+    ],
+    [
+     "Guaiol",
+     "0.17%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.14%"
+    ],
+    [
+     "Beta Pinene",
+     "0.08%"
+    ],
+    [
+     "Terpineol",
+     "0.05%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.03%"
+    ],
+    [
+     "Geraniol",
+     "0.03%"
+    ],
+    [
+     "Borneol",
+     "0.01%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Fenchol",
+     "0.01%"
+    ],
+    [
+     "Ocimene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "2.48%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/chembros-limited-harvest-flower",
+   "read_on": "2026-12-27"
+  },
+  "cnc-017": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.14%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Limonene",
+     "1.35%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "1.33%"
+    ],
+    [
+     "Beta Myrcene",
+     "1.04%"
+    ],
+    [
+     "Humulene",
+     "0.45%"
+    ],
+    [
+     "Linalool",
+     "0.35%"
+    ]
+   ],
+   "total_terpenes": "5.63%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pineapple-cap-live-rosin-cold-cure-batter-55632",
+   "read_on": "2026-12-27"
+  },
+  "cnc-018": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.2%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "1.59%"
+    ],
+    [
+     "Limonene",
+     "1.26%"
+    ],
+    [
+     "Linalool",
+     "0.72%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.63%"
+    ],
+    [
+     "Humulene",
+     "0.35%"
+    ]
+   ],
+   "total_terpenes": "5.33%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/superboof-live-rosin-cold-cure-batter-68706",
+   "read_on": "2026-12-27"
+  },
+  "edb-026": {
+   "cannabinoids": [
+    [
+     "THCV",
+     "119.87 mg"
+    ],
+    [
+     "CBC",
+     "100.23 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blood-orange-1-1-1-cbc-thcv-thc-rosin-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-027": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "551.37 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/rocket-berry-5-1-cbd-thc-rosin-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-028": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "115.58 mg"
+    ],
+    [
+     "CBN",
+     "99.85 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/acai-berry-1-1-cbn-cbd-thc-rosin-gummies",
+   "read_on": "2026-12-27"
+  },
+  "cnc-019": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.14%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/gas-face-cc-live-rosin-batter",
+   "read_on": "2026-12-27"
+  },
+  "cnc-020": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.14%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/super-boof-live-resin-batter",
+   "read_on": "2026-12-27"
+  },
+  "cnc-021": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.12%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/rainbow-rz-live-resin-batter",
+   "read_on": "2026-12-27"
+  },
+  "cnc-022": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.13%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/zour-peaches-cured-badder",
+   "read_on": "2026-12-27"
+  },
+  "cnc-023": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.12%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/turbo-nectar-cured-badder",
+   "read_on": "2026-12-27"
+  },
+  "cnc-024": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.12%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/funky-papaya-cured-crumble",
+   "read_on": "2026-12-27"
+  },
+  "cnc-025": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.13%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/zero-gravity-cured-badder",
+   "read_on": "2026-12-27"
+  },
+  "cnc-026": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.12%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cadillac-mac-cured-shatter",
+   "read_on": "2026-12-27"
+  },
+  "cnc-027": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.11%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/platinum-titan-cured-budder",
+   "read_on": "2026-12-27"
+  },
+  "edb-036": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "105.38 mg"
+    ],
+    [
+     "CBN",
+     "102.69 mg"
+    ],
+    [
+     "CBG",
+     "3.28 mg"
+    ],
+    [
+     "CBC",
+     "1.76 mg"
+    ],
+    [
+     "THCV",
+     "1.12 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/passionfruit-1-1-1-thc-cbd-cbn-live-rosin-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-037": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.44 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/guava-live-rosin-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-039": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "113.47 mg"
+    ],
+    [
+     "CBG",
+     "104.51 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/kiwi-strawberry-1-1-1-thc-cbd-cbg-live-rosin-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-040": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "108.2 mg"
+    ],
+    [
+     "CBC",
+     "102.32 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/grapefruit-1-1-1-thc-cbd-cbc-live-rosin-gummies",
+   "read_on": "2026-12-27"
+  },
+  "flw-051": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.07%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/jetpack-flower",
+   "read_on": "2026-12-27"
+  },
+  "vap-040": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.11%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/motorboat-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-043": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.22%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/the-sweet-spot-live-resin-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-044": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.14%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/lemon-cherry-bomb-live-resin-distillate-all-in-one-minirip",
+   "read_on": "2026-12-27"
+  },
+  "flw-055": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.04%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/d-lish-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-056": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.06%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/f-a-f-o-flower",
+   "read_on": "2026-12-27"
+  },
+  "vap-047": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/f-a-f-o-live-hash-rosin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-048": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.3%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/member-berry-live-resin-distillate-all-in-one-minirip",
+   "read_on": "2026-12-27"
+  },
+  "vap-049": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.22%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/headbanger-live-resin-distillate-all-in-one-minirip",
+   "read_on": "2026-12-27"
+  },
+  "vap-050": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.33%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/black-maple-live-resin-distillate-all-in-one-minirip",
+   "read_on": "2026-12-27"
+  },
+  "pre-035": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.08%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/motorboat-motorboat-live-rosin-infused-preroll",
+   "read_on": "2026-12-27"
+  },
+  "pre-037": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.1%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/n2o-diesel-n2o-diesel-live-rosin-infused-preroll",
+   "read_on": "2026-12-27"
+  },
+  "pre-039": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.11%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/the-sweet-spot-the-sweet-spot-live-rosin-infused-preroll",
+   "read_on": "2026-12-27"
+  },
+  "cnc-030": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.7%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/boioioioioing-live-hash-rosin-badder",
+   "read_on": "2026-12-27"
+  },
+  "flw-059": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.05%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/tropic-gold-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-060": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.06%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/florida-jack-flower",
+   "read_on": "2026-12-27"
+  },
+  "edb-041": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "296.06 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blueberry-lemonade-3-1-cbg-thc-pearls",
+   "read_on": "2026-12-27"
+  },
+  "edb-042": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "115.2 mg"
+    ],
+    [
+     "CBN",
+     "111.25 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blackberry-lemonade-1-1-1-cbn-cbd-thc-pearls",
+   "read_on": "2026-12-27"
+  },
+  "edb-043": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.73%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sour-grape-mega-pearl",
+   "read_on": "2026-12-27"
+  },
+  "edb-044": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.5%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/passion-orange-guava-mega-pearl",
+   "read_on": "2026-12-27"
+  },
+  "edb-045": {
+   "cannabinoids": [
+    [
+     "CBC",
+     "108.92 mg"
+    ],
+    [
+     "CBD",
+     "3.96 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberry-lemonade-1-1-cbc-thc-mega-pearl",
+   "read_on": "2026-12-27"
+  },
+  "edb-047": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.34 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/electric-honeydew-rosin-pearls",
+   "read_on": "2026-12-27"
+  },
+  "edb-048": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "110.01 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/dark-chocolate-peanut-butter-1-1-cbd-thc-pips",
+   "read_on": "2026-12-27"
+  },
+  "edb-049": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "117.76%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/dark-chocolate-vanilla-bean-sea-salt-1-1-1-cbd-cbn-thc-chocolate-bar",
+   "read_on": "2026-12-27"
+  },
+  "edb-050": {
+   "cannabinoids": [
+    [
+     "CBN",
+     "58.56 mg"
+    ],
+    [
+     "CBD",
+     "3.05 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/wildberry-2-1-thc-cbn-pearls",
+   "read_on": "2026-12-27"
+  },
+  "edb-051": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "9 mg"
+    ],
+    [
+     "CBD",
+     "3.41 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/tropical-rush-pixlz",
+   "read_on": "2026-12-27"
+  },
+  "edb-054": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/dark-chocolate-mini-bar",
+   "read_on": "2026-12-27"
+  },
+  "edb-055": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "322.36 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/milk-chocolate-caramel-3-1-cbg-thc-pips",
+   "read_on": "2026-12-27"
+  },
+  "edb-057": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "115.71 mg"
+    ],
+    [
+     "CBN",
+     "114.7 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/dark-chocolate-1-1-1-cbd-cbn-thc-pips",
+   "read_on": "2026-12-27"
+  },
+  "edb-060": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "59.08 mg"
+    ],
+    [
+     "CBC",
+     "56.74 mg"
+    ],
+    [
+     "CBD",
+     "3.32 mg"
+    ],
+    [
+     "CBN",
+     "0.38 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/tangelo-2-1-1-thc-cbc-cbg-pearls",
+   "read_on": "2026-12-27"
+  },
+  "edb-062": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "105.33 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-razzleberry-1-1-cbg-thc-mega-pearl",
+   "read_on": "2026-12-27"
+  },
+  "edb-063": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "111.95 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/peach-prosecco-1-1-cbd-thc-pearls",
+   "read_on": "2026-12-27"
+  },
+  "edb-064": {
+   "cannabinoids": [
+    [
+     "THCV",
+     "97.91 mg"
+    ],
+    [
+     "CBC",
+     "94.74 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/lychee-limeade-1-1-1-cbc-thc-v-thc-pearls",
+   "read_on": "2026-12-27"
+  },
+  "edb-065": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.81 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/berry-blast-pixlz",
+   "read_on": "2026-12-27"
+  },
+  "edb-066": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "9.53 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/prickly-pear-lime-1-1-thc-cbd-seltzer",
+   "read_on": "2026-12-27"
+  },
+  "edb-068": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "9.17 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/peach-mango-1-1-thc-cbd-seltzer",
+   "read_on": "2026-12-27"
+  },
+  "edb-069": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "9.69 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/orange-grapefruit-1-1-thc-cbd-seltzer",
+   "read_on": "2026-12-27"
+  },
+  "edb-070": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "9.21 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/raspberry-lemon-1-1-thc-cbd-seltzer",
+   "read_on": "2026-12-27"
+  },
+  "pre-040": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.06%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blueberry-razz-hot-rod-infused-preroll",
+   "read_on": "2026-12-27"
+  },
+  "pre-041": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.03%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/slaughter-berry-hot-rod-infused-preroll",
+   "read_on": "2026-12-27"
+  },
+  "vap-053": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.17%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/amnesia-haze-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-054": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.15%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blueberry-kush-diamond-sauce-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-056": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.26%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/apples-and-bananas-liquid-diamonds-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-057": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.22%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/peaches-diamond-sauce-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-058": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.24%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/watermelon-zkz-liquid-diamonds-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-059": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.25%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/maui-wowie-diamond-sauce-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-063": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.23%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/grapefruit-romulan-diamond-sauce-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-065": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.15%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sour-diesel-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-066": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.16%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/wedding-glto-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-071": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.14%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/indigo-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-076": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/exotica-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-003": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.17%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/hibiscus-haze-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-080": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/exotica-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-081": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.19%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/chronic-thunder-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-082": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/horchata-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-083": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/grasshopper-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-085": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.2%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/root-beer-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-086": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/grasshopper-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-087": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.19%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/riptide-liquid-diamonds-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-089": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.16%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/electric-elixir-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-090": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.16%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/electric-elixir-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-091": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.19%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-skitz-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-093": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.19%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cherry-limeade-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-094": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/hibiscus-haze-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-095": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/horchata-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-096": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.2%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/patriot-punch-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-097": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.22%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/red-licorice-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-098": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/orange-cream-liquid-diamonds-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-099": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.21%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/monsoon-mango-liquid-diamonds-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-100": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.22%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/red-licorice-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "edb-079": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "22.68 mg"
+    ],
+    [
+     "CBN",
+     "10.34 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blueberry-lemon-snooze-sparkling-h2o-100mg",
+   "read_on": "2026-12-27"
+  },
+  "vap-103": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.93%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/creme-brulaze-live-resin-all-in-one-1138",
+   "read_on": "2026-12-27"
+  },
+  "vap-104": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.93%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/creme-brulaze-live-resin-all-in-one-1138",
+   "read_on": "2026-12-27"
+  },
+  "vap-105": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.89%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/fumez-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-106": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.89%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/fumez-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-107": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.98%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/verzace-live-resin-all-in-one-53466",
+   "read_on": "2026-12-27"
+  },
+  "vap-108": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.98%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/verzace-live-resin-all-in-one-53466",
+   "read_on": "2026-12-27"
+  },
+  "vap-109": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "2.34%"
+    ],
+    [
+     "CBN",
+     "0.36%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/melon-madness-ultra-liquid-diamond-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "flw-062": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "34.95%"
+    ],
+    [
+     "THCA",
+     "33.14%"
+    ],
+    [
+     "CBGA",
+     "1.29%"
+    ],
+    [
+     "THC-D9",
+     "0.42%"
+    ],
+    [
+     "CBG",
+     "0.1%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.85%"
+    ],
+    [
+     "Limonene",
+     "0.39%"
+    ],
+    [
+     "Linalool",
+     "0.32%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.25%"
+    ],
+    [
+     "Humulene",
+     "0.19%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.08%"
+    ],
+    [
+     "Bisabolol",
+     "0.08%"
+    ],
+    [
+     "Beta Pinene",
+     "0.07%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.04%"
+    ],
+    [
+     "Terpineol",
+     "0.03%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.03%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "2.28%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/kush-mountains-flower",
+   "read_on": "2026-12-27"
+  },
+  "vap-110": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.86%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberry-poison-live-resin-all-in-one-96132",
+   "read_on": "2026-12-27"
+  },
+  "vap-111": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.99%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/banana-sherb-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-112": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.99%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/banana-sherb-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-113": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.99%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sweet-vendetta-live-resin-all-in-one-24925",
+   "read_on": "2026-12-27"
+  },
+  "vap-114": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.88%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/durban-poison-live-resin-all-in-one-80021",
+   "read_on": "2026-12-27"
+  },
+  "vap-115": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.89%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/tropical-island-live-resin-all-in-one-45647",
+   "read_on": "2026-12-27"
+  },
+  "vap-116": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.93%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/prickly-pear-live-resin-all-in-one-79412",
+   "read_on": "2026-12-27"
+  },
+  "vap-117": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.45%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/black-jack-live-resin-all-in-one-61904",
+   "read_on": "2026-12-27"
+  },
+  "vap-118": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.94%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/prism-live-resin-all-in-one-31016",
+   "read_on": "2026-12-27"
+  },
+  "vap-119": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.51%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/swirly-temple-twisted-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-120": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "30.1%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/chill-out-vibes-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-121": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "1.51%"
+    ],
+    [
+     "CBD",
+     "1.4%"
+    ],
+    [
+     "CBN",
+     "0.19%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/faderade-twisted-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-122": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.22%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/frut-punch-twisted-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-123": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.43%"
+    ],
+    [
+     "CBG",
+     "0.43%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/stoopid-gas-loud-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-124": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.37%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/northern-lights-loud-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-125": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.52%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberry-guava-twisted-ko-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-126": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.58%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/orange-cream-twisted-ko-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-127": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "4.3%"
+    ],
+    [
+     "CBN",
+     "0.41%"
+    ],
+    [
+     "CBD",
+     "0.16%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-dream-fire-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-128": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/granddaddy-purple-fire-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-129": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "1.38%"
+    ],
+    [
+     "CBN",
+     "0.38%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/peach-halos-twisted-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-130": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.38%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/acapulco-gold-loud-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-131": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "3.68%"
+    ],
+    [
+     "CBN",
+     "0.39%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/lemon-loopz-twisted-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "pre-076": {
+   "cannabinoids": [
+    [
+     "THCA",
+     "50.24%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/chocolope-infused-preroll-5-pack",
+   "read_on": "2026-12-27"
+  },
+  "vap-133": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.1%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/permanent-marker-fire-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "pre-079": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.12%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/lemon-loopz-infused-preroll-2-pack",
+   "read_on": "2026-12-27"
+  },
+  "vap-134": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.6%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blu-voodoo-fire-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-135": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.43%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-zushi-loud-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-136": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.93%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sour-diesel-loud-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-138": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.84%"
+    ],
+    [
+     "CBN",
+     "0.12%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/permanent-marker-fire-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-140": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.73%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blueberry-space-cake-fire-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-142": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.34%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pink-dream-fire-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-143": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "1.51%"
+    ],
+    [
+     "CBD",
+     "1.4%"
+    ],
+    [
+     "CBN",
+     "0.19%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/faderade-twisted-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-144": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.51%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/swirly-temple-twisted-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-145": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.16%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/lemon-loopz-twisted-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-146": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.84%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/galactic-grape-twisted-ko-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-148": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "3.05%"
+    ],
+    [
+     "CBN",
+     "0.41%"
+    ],
+    [
+     "CBD",
+     "0.15%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/ko-kush-fire-jefe-xl-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "cnc-031": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.08%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/valley-og-shatter",
+   "read_on": "2026-12-27"
+  },
+  "cnc-034": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.14%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/grandpas-stash-cured-resin-budder",
+   "read_on": "2026-12-27"
+  },
+  "cnc-035": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.12%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/headband-cookies-shatter",
+   "read_on": "2026-12-27"
+  },
+  "cnc-036": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.11%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/triple-stack-cured-resin-budder",
+   "read_on": "2026-12-27"
+  },
+  "cnc-038": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.09%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/lcgxqts-cured-resin-budder",
+   "read_on": "2026-12-27"
+  },
+  "cnc-040": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.14%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/vegas-bomb-cured-crumble",
+   "read_on": "2026-12-27"
+  },
+  "cnc-042": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.12%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/honey-banana-live-resin-badder",
+   "read_on": "2026-12-27"
+  },
+  "top-003": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "9.05 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/1-1-transdermal-patch",
+   "read_on": "2026-12-27"
+  },
+  "top-006": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "117.1 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/1-1-sports-gel-74332",
+   "read_on": "2026-12-27"
+  },
+  "top-007": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "117.1 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/1-1-sports-gel-74332",
+   "read_on": "2026-12-27"
+  },
+  "edb-080": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "3.96 mg"
+    ],
+    [
+     "CBN",
+     "1.38 mg"
+    ],
+    [
+     "CBC",
+     "0.97 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/raspberry-orange-rso-big-gummy",
+   "read_on": "2026-12-27"
+  },
+  "edb-082": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "3.53 mg"
+    ],
+    [
+     "CBN",
+     "2.85 mg"
+    ],
+    [
+     "CBD",
+     "0.36 mg"
+    ],
+    [
+     "CBC",
+     "0.15 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pink-lemonade-rso-big-gummy",
+   "read_on": "2026-12-27"
+  },
+  "edb-083": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "98.12 mg"
+    ],
+    [
+     "CBG",
+     "1.74 mg"
+    ],
+    [
+     "CBC",
+     "0.96 mg"
+    ],
+    [
+     "CBN",
+     "0.49 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberries-and-cream-big-1-1-thc-cbd-gummy",
+   "read_on": "2026-12-27"
+  },
+  "edb-085": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "3.69 mg"
+    ],
+    [
+     "CBN",
+     "3.03 mg"
+    ],
+    [
+     "CBC",
+     "0.59 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pink-lemonade-rso-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-086": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "2.64 mg"
+    ],
+    [
+     "CBC",
+     "1.05 mg"
+    ],
+    [
+     "CBD",
+     "0.82 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/the-creams-indica-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-087": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "108.6 mg"
+    ],
+    [
+     "CBG",
+     "2.46 mg"
+    ],
+    [
+     "CBN",
+     "0.6 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberries-and-cream-1-1-thc-cbd-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-088": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.95 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/tropical-sugar-free-indica-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-090": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.4 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/rocket-pop-triple-infused-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-091": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "101.99 mg"
+    ],
+    [
+     "CBN",
+     "101.8 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/golden-pear-1-1-1-thc-cbn-cbd-gummies",
+   "read_on": "2026-12-27"
+  },
+  "pre-086": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.84%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/grape-infused-moon-rock-blunt",
+   "read_on": "2026-12-27"
+  },
+  "pre-087": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.78%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/galactic-gas-live-resin-infused-moon-rock-blunt",
+   "read_on": "2026-12-27"
+  },
+  "pre-088": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.57%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-dream-live-resin-infused-moon-rock-blunt",
+   "read_on": "2026-12-27"
+  },
+  "pre-089": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.75%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/grape-infused-mini-blunts",
+   "read_on": "2026-12-27"
+  },
+  "pre-090": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.61%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cherry-gelato-infused-mini-blunts",
+   "read_on": "2026-12-27"
+  },
+  "pre-091": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.8%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/watermelon-infused-mini-blunts",
+   "read_on": "2026-12-27"
+  },
+  "pre-092": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.73%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sky-og-infused-moon-rock-blunt",
+   "read_on": "2026-12-27"
+  },
+  "pre-093": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.81%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/waui-infused-moon-rock-blunt",
+   "read_on": "2026-12-27"
+  },
+  "pre-094": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.75%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/peach-mango-infused-mini-blunts",
+   "read_on": "2026-12-27"
+  },
+  "pre-095": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.74%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberry-infused-mini-blunts",
+   "read_on": "2026-12-27"
+  },
+  "vap-149": {
+   "total_terpenes": "90.16 mg",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/poison-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-150": {
+   "total_terpenes": "59.12 mg",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/lemon-poppers-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-151": {
+   "total_terpenes": "66.85 mg",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/madelato-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-152": {
+   "total_terpenes": "56.04 mg",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/jesus-shuttlesworth-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-154": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "1.56 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/limewire-og-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-155": {
+   "total_terpenes": "67.72 mg",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/zelatti-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "edb-102": {
+   "cannabinoids": [
+    [
+     "CBN",
+     "56.54 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/berry-2-1-thc-cbn-sleepy-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-103": {
+   "cannabinoids": [
+    [
+     "CBN",
+     "48.86 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sleep-2-1-thc-cbn-kicks-candy-chews",
+   "read_on": "2026-12-27"
+  },
+  "edb-104": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "102.43 mg"
+    ],
+    [
+     "CBG",
+     "98.9 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/bliss-1-1-1-thc-cbd-cbg-kicks-candy-chews",
+   "read_on": "2026-12-27"
+  },
+  "vap-157": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.27%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/the-solution-live-resin-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-158": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "3.83%"
+    ],
+    [
+     "CBN",
+     "0.61%"
+    ],
+    [
+     "CBD",
+     "0.36%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/white-widow-hyphen-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-159": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.56%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/amnesia-haze-legacy-series-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-160": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.16%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberry-cough-flavor-series-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "edb-110": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.4 mg"
+    ],
+    [
+     "CBN",
+     "0.05%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/2-1-thc-cbn-dreamberry-indica-elixir",
+   "read_on": "2026-12-27"
+  },
+  "edb-111": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.19 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/hurricane-elixir",
+   "read_on": "2026-12-27"
+  },
+  "edb-112": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.78 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sunset-punch-elixir",
+   "read_on": "2026-12-27"
+  },
+  "vap-161": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.76%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/33-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-162": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.82%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/hurricane-szn-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-163": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.04%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/new-york-diesel-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-164": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.09%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/orange-sunshine-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "edb-114": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.46 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/watermelon-sour-gummies-1pk",
+   "read_on": "2026-12-27"
+  },
+  "edb-115": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.15 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/watermelon-sweet-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-116": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.02 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/green-apple-1-1-thc-cbg-sour-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-117": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.41 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/watermelon-sour-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-118": {
+   "cannabinoids": [
+    [
+     "CBN",
+     "106.75 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/mixed-berry-1-1-thc-cbn-sour-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-119": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "109.52 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/tropical-1-1-thc-cbd-sweet-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-120": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "102.16 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/tropical-1-1-thc-cbd-sour-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-121": {
+   "cannabinoids": [
+    [
+     "CBN",
+     "106.24 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/mixed-berry-1-1-thc-cbn-sweet-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-123": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.03 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-raspberry-indica-sour-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-124": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.62 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/green-apple-1-1-thc-cbg-sweet-gummies",
+   "read_on": "2026-12-27"
+  },
+  "flw-071": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.04%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/grape-milkshake-flower",
+   "read_on": "2026-12-27"
+  },
+  "pre-117": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.13%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberry-mango-infused-preroll-5-pack",
+   "read_on": "2026-12-27"
+  },
+  "pre-119": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.09%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/biscotti-infused-preroll-5-pack",
+   "read_on": "2026-12-27"
+  },
+  "pre-122": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.1%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/magic-melon-infused-blunt",
+   "read_on": "2026-12-27"
+  },
+  "pre-123": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.1%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/orange-sunset-infused-preroll-5-pack",
+   "read_on": "2026-12-27"
+  },
+  "vap-165": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.35%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/orange-sunset-distillate-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-166": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.42%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/gelato-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-167": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.42%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/gelato-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-168": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.24%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cereal-milk-liquid-diamonds-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-169": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.28%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pineapple-express-distillate-all-in-one-88698",
+   "read_on": "2026-12-27"
+  },
+  "vap-170": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.27%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/birthday-cake-distillate-pod",
+   "read_on": "2026-12-27"
+  },
+  "pre-124": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.1%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cereal-milk-infused-preroll-5-pack",
+   "read_on": "2026-12-27"
+  },
+  "vap-171": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.26%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/northern-lights-liquid-diamonds-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-172": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.24%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-dream-distillate-pod",
+   "read_on": "2026-12-27"
+  },
+  "pre-125": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.08%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pink-acai-infused-blunt",
+   "read_on": "2026-12-27"
+  },
+  "pre-126": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.1%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sky-og-infused-mini-blunt-5-pack",
+   "read_on": "2026-12-27"
+  },
+  "pre-128": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.09%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/king-louis-xiii-infused-preroll-5-pack",
+   "read_on": "2026-12-27"
+  },
+  "vap-173": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.37%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/orange-sunset-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-174": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.37%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/orange-sunset-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-175": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.26%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/biscotti-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-176": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.26%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/biscotti-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-177": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.21%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/purple-haze-liquid-diamonds-pod",
+   "read_on": "2026-12-27"
+  },
+  "pre-131": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.1%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/orange-sunset-infused-blunt",
+   "read_on": "2026-12-27"
+  },
+  "vap-178": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.3%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-burst-distillate-all-in-one-29349",
+   "read_on": "2026-12-27"
+  },
+  "vap-180": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.35%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/king-louis-xiii-distillate-pod",
+   "read_on": "2026-12-27"
+  },
+  "pre-132": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.07%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/king-louis-xiii-infused-mini-blunt-5-pack",
+   "read_on": "2026-12-27"
+  },
+  "vap-181": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.25%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/magic-melon-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-182": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.25%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/magic-melon-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-183": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.35%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/purple-punch-distillate-all-in-one-49717",
+   "read_on": "2026-12-27"
+  },
+  "vap-184": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.35%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/purple-punch-distillate-all-in-one-49717",
+   "read_on": "2026-12-27"
+  },
+  "pre-134": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.26%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/purple-punch-infused-preroll-5-pack",
+   "read_on": "2026-12-27"
+  },
+  "pre-137": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.11%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/king-louis-xiii-infused-blunt",
+   "read_on": "2026-12-27"
+  },
+  "vap-185": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.36%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/biscotti-distillate-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-186": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.22%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-burst-distillate-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-187": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.35%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/purple-punch-distillate-pod",
+   "read_on": "2026-12-27"
+  },
+  "pre-138": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.13%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawnana-infused-preroll",
+   "read_on": "2026-12-27"
+  },
+  "pre-140": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.11%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/gelato-infused-blunt",
+   "read_on": "2026-12-27"
+  },
+  "vap-188": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.23%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/tahoe-og-liquid-diamonds-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "pre-142": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.08%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sky-og-infused-preroll",
+   "read_on": "2026-12-27"
+  },
+  "vap-189": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.32%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-dream-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-190": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.32%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-dream-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-191": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.25%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/apple-fritter-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-192": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.25%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/apple-fritter-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-193": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.27%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/birthday-cake-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "pre-143": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.09%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/watermelon-z-infused-preroll",
+   "read_on": "2026-12-27"
+  },
+  "pre-144": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.12%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/gelato-infused-preroll",
+   "read_on": "2026-12-27"
+  },
+  "vap-194": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.25%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/hawaiian-snow-liquid-diamonds-pod",
+   "read_on": "2026-12-27"
+  },
+  "pre-147": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.08%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawnana-infused-preroll-5-pack",
+   "read_on": "2026-12-27"
+  },
+  "vap-195": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.21%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/granddaddy-purple-distillate-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-196": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.36%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pineapple-express-distillate-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-197": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.24%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/lemon-cherry-gelato-liquid-diamonds-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-198": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.23%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/purple-z-liquid-diamonds-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-199": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.31%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/purple-z-liquid-diamonds-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-200": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.23%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/tahoe-og-liquid-diamonds-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-201": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.32%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pink-rt-liquid-diamonds-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-202": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.34%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberry-sc-liquid-diamonds-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-203": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.39%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/granddaddy-purp-distillate-all-in-one-16701",
+   "read_on": "2026-12-27"
+  },
+  "vap-204": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.4%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/hardcore-og-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-205": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.28%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/og-kush-distillate-all-in-one-79817",
+   "read_on": "2026-12-27"
+  },
+  "vap-206": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.28%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/og-kush-distillate-all-in-one-79817",
+   "read_on": "2026-12-27"
+  },
+  "vap-207": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.25%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/dsd-distillate-pod",
+   "read_on": "2026-12-27"
+  },
+  "pre-149": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.11%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/magic-melon-infused-mini-blunt-5-pack",
+   "read_on": "2026-12-27"
+  },
+  "vap-208": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.34%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pineapple-rt-distillate-all-in-one-5697",
+   "read_on": "2026-12-27"
+  },
+  "vap-209": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.3%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-z-liquid-diamonds-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-210": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.26%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/king-louis-xiii-distillate-all-in-one-46929",
+   "read_on": "2026-12-27"
+  },
+  "vap-211": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.57%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/ape-in-charge-distillate-two-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-212": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.27%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/canyon-larry-og-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-213": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.79%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/moonlight-dancin-distillate-two-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-214": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.78%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/formula-cherry-diesel-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-215": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.8%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/og-markerz-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-216": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.25%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pie-shop-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-217": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.57%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/east-coast-sour-diesel-liquid-diamonds-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-218": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.55%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/jungle-punch-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-219": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.7%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/green-crack-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "pre-155": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.15%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/wedding-cake-infused-preroll-3-pack",
+   "read_on": "2026-12-27"
+  },
+  "vap-223": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.58%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/ace-of-spades-liquid-diamonds-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "pre-156": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.41%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/atf-infused-preroll-3-pack",
+   "read_on": "2026-12-27"
+  },
+  "vap-224": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.16%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/atf-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-225": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.69%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/donny-burger-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-226": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.78%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sherblato-liquid-diamonds-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-227": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.78%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sherblato-liquid-diamonds-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-228": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.64%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/alien-technology-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-229": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.63%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cactus-chiller-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-230": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.56%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blackberry-kush-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-231": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.76%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/wet-dream-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-232": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.55%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pineapple-express-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-233": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.64%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sour-diesel-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-234": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.67%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/alien-technology-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-235": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.63%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pineapple-express-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "pre-160": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.41%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cactus-chiller-infused-preroll",
+   "read_on": "2026-12-27"
+  },
+  "pre-163": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.3%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pineapple-express-infused-preroll-27303",
+   "read_on": "2026-12-27"
+  },
+  "pre-164": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.43%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/forbidden-fruit-infused-preroll",
+   "read_on": "2026-12-27"
+  },
+  "pre-165": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.15%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/wedding-cake-infused-preroll",
+   "read_on": "2026-12-27"
+  },
+  "vap-237": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.57%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/gdp-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-238": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.51%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cherry-frost-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-239": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.56%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/atf-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-240": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.62%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-dream-distillate-cartridge",
+   "read_on": "2026-12-27"
+  },
+  "vap-241": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.62%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/donny-burger-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-242": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.61%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/wedding-cake-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-243": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.63%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/og-kush-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-244": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.42%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/forbidden-fruit-t2-distillate-all-in-one",
+   "read_on": "2026-12-27"
+  },
+  "vap-245": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.52%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/durban-potion-liquid-diamonds-all-in-one-10123",
+   "read_on": "2026-12-27"
+  },
+  "vap-247": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.75%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/jack-and-apple-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-248": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "251%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/unicorn-party-botanical-blend-all-in-one-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-249": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.45%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blue-razz-lemonade-botanical-blend-all-in-one-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-250": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.77%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/gelonade-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-251": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.51%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/watermelon-sugar-high-botanical-blends-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-252": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.51%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cherry-vanilla-botanical-blend-all-in-one-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-253": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.72%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/tru-og-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-254": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.74%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/scotti-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-255": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.75%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sfv-og-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-256": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.7%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/silver-lemon-haze-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-257": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.71%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/terp-daddy-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-258": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.71%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/zlushie-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-259": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.74%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/post-lemon-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-260": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.12%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/berry-dreamy-botanical-blends-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-261": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.49%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sour-apple-botanical-blends-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-262": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.22%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/the-animal-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-263": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.47%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/lemonade-stand-botanical-blend-all-in-one-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-264": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.72%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/the-granddaddy-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-265": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.7%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sherbet-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-266": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.16%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/jet-fuel-live-rosin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-267": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pineapplez-live-rosin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-268": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.19%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/the-granddaddy-live-rosin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-269": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.19%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/trop-cookies-live-rosin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-270": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "1.69%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/orange-jack-live-resin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-271": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.2%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cherry-limez-live-rosin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-272": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.17%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/face-off-og-live-rosin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-273": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.19%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/post-limon-live-rosin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-274": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.19%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/purple-zurcle-live-rosin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-275": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/papaya-paradise-live-rosin-pod",
+   "read_on": "2026-12-27"
+  },
+  "vap-276": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.53%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/magic-melon-botanical-blends-pod",
+   "read_on": "2026-12-27"
+  },
+  "edb-128": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "2.65 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blueberry-nightcap-2oz-shot",
+   "read_on": "2026-12-27"
+  },
+  "edb-131": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.28 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/magic-mango-2oz-shot",
+   "read_on": "2026-12-27"
+  },
+  "flw-072": {
+   "cannabinoids": [
+    [
+     "THCA",
+     "25.73%"
+    ],
+    [
+     "CBGA",
+     "0.75%"
+    ],
+    [
+     "THC-D9",
+     "0.44%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Limonene",
+     "0.45%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.44%"
+    ],
+    [
+     "Humulene",
+     "0.33%"
+    ],
+    [
+     "Linalool",
+     "0.21%"
+    ],
+    [
+     "Beta Pinene",
+     "0.09%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.06%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.04%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Geraniol",
+     "0.01%"
+    ],
+    [
+     "Terpinolene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "2.04%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/dulce-bx-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-073": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "25.96%"
+    ],
+    [
+     "THCA",
+     "24.57%"
+    ],
+    [
+     "THC-D9",
+     "0.86%"
+    ],
+    [
+     "CBGA",
+     "0.53%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Limonene",
+     "0.77%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "0.65%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.28%"
+    ],
+    [
+     "Humulene",
+     "0.23%"
+    ],
+    [
+     "Guaiol",
+     "0.22%"
+    ],
+    [
+     "Beta Pinene",
+     "0.19%"
+    ],
+    [
+     "Linalool",
+     "0.13%"
+    ],
+    [
+     "Ocimene",
+     "0.13%"
+    ],
+    [
+     "Terpineol",
+     "0.08%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.06%"
+    ],
+    [
+     "Camphene",
+     "0.02%"
+    ],
+    [
+     "Borneol",
+     "0.01%"
+    ],
+    [
+     "Fenchol",
+     "0.01%"
+    ],
+    [
+     "Terpinolene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "2.89%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/slurricane-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-074": {
+   "terpenes": [
+    [
+     "Beta Myrcene",
+     "1%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "0.69%"
+    ],
+    [
+     "Linalool",
+     "0.29%"
+    ]
+   ],
+   "total_terpenes": "2.65%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/glitter-bomb-most-wanted-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-075": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "29.63%"
+    ],
+    [
+     "THCA",
+     "27.67%"
+    ],
+    [
+     "CBGA",
+     "1.06%"
+    ],
+    [
+     "THC-D9",
+     "0.79%"
+    ],
+    [
+     "CBG",
+     "0.11%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.76%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.53%"
+    ],
+    [
+     "Linalool",
+     "0.43%"
+    ],
+    [
+     "Limonene",
+     "0.31%"
+    ],
+    [
+     "Humulene",
+     "0.28%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.23%"
+    ],
+    [
+     "Bisabolol",
+     "0.23%"
+    ],
+    [
+     "Guaiol",
+     "0.22%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.17%"
+    ],
+    [
+     "Ocimene",
+     "0.17%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.13%"
+    ],
+    [
+     "Terpineol",
+     "0.07%"
+    ],
+    [
+     "Beta Pinene",
+     "0.06%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.02%"
+    ],
+    [
+     "Borneol",
+     "0.01%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Geraniol",
+     "0.01%"
+    ],
+    [
+     "Terpinolene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "3.49%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cali-orange-x-gorilla-biscuit-most-wanted-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-076": {
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.72%"
+    ],
+    [
+     "Humulene",
+     "0.32%"
+    ],
+    [
+     "Limonene",
+     "0.29%"
+    ]
+   ],
+   "total_terpenes": "2.14%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/scented-marker-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-077": {
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.56%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.54%"
+    ],
+    [
+     "Limonene",
+     "0.3%"
+    ]
+   ],
+   "total_terpenes": "2.48%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/chembros-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-078": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "31.74%"
+    ],
+    [
+     "THCA",
+     "28.61%"
+    ],
+    [
+     "CBGA",
+     "1.49%"
+    ],
+    [
+     "THC-D9",
+     "1.49%"
+    ],
+    [
+     "CBG",
+     "0.15%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.65%"
+    ],
+    [
+     "Terpinolene",
+     "0.54%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.24%"
+    ],
+    [
+     "Humulene",
+     "0.22%"
+    ],
+    [
+     "Limonene",
+     "0.2%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.14%"
+    ],
+    [
+     "Bisabolol",
+     "0.14%"
+    ],
+    [
+     "Linalool",
+     "0.12%"
+    ],
+    [
+     "Ocimene",
+     "0.11%"
+    ],
+    [
+     "Beta Pinene",
+     "0.1%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.08%"
+    ],
+    [
+     "Terpineol",
+     "0.07%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.05%"
+    ],
+    [
+     "Fenchol",
+     "0.04%"
+    ],
+    [
+     "Alpha Phellandrene",
+     "0.02%"
+    ],
+    [
+     "Three Carene",
+     "0.02%"
+    ],
+    [
+     "Borneol",
+     "0.01%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.01%"
+    ],
+    [
+     "Eucalyptol",
+     "0.01%"
+    ],
+    [
+     "Sabinene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "2.7%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/mac-n-chz-most-wanted-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-079": {
+   "terpenes": [
+    [
+     "Beta Myrcene",
+     "0.9%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "0.61%"
+    ],
+    [
+     "Limonene",
+     "0.32%"
+    ]
+   ],
+   "total_terpenes": "2.77%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/chembros-most-wanted-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-080": {
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.51%"
+    ],
+    [
+     "Limonene",
+     "0.36%"
+    ],
+    [
+     "Linalool",
+     "0.26%"
+    ]
+   ],
+   "total_terpenes": "2.15%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/moonbow-sunset-flower-90571",
+   "read_on": "2026-12-27"
+  },
+  "cnc-043": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.14%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/permanent-gas-cured-badder",
+   "read_on": "2026-12-27"
+  },
+  "flw-081": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "25.62%"
+    ],
+    [
+     "THCA",
+     "24.66%"
+    ],
+    [
+     "CBGA",
+     "0.67%"
+    ],
+    [
+     "THC-D9",
+     "0.29%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "1.51%"
+    ],
+    [
+     "Humulene",
+     "0.48%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.22%"
+    ],
+    [
+     "Limonene",
+     "0.22%"
+    ],
+    [
+     "Linalool",
+     "0.21%"
+    ],
+    [
+     "Bisabolol",
+     "0.17%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.08%"
+    ],
+    [
+     "Beta Pinene",
+     "0.04%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.02%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.02%"
+    ],
+    [
+     "Terpineol",
+     "0.02%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "3.08%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/chocolate-pie-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-082": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "31.07%"
+    ],
+    [
+     "THCA",
+     "29.62%"
+    ],
+    [
+     "CBGA",
+     "1.17%"
+    ],
+    [
+     "THC-D9",
+     "0.29%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.55%"
+    ],
+    [
+     "Limonene",
+     "0.49%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.36%"
+    ],
+    [
+     "Humulene",
+     "0.25%"
+    ],
+    [
+     "Linalool",
+     "0.25%"
+    ],
+    [
+     "Beta Pinene",
+     "0.11%"
+    ],
+    [
+     "Terpineol",
+     "0.09%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.06%"
+    ],
+    [
+     "Bisabolol",
+     "0.06%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.05%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.03%"
+    ],
+    [
+     "Borneol",
+     "0.01%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.01%"
+    ],
+    [
+     "Fenchol",
+     "0.01%"
+    ],
+    [
+     "Geraniol",
+     "0.01%"
+    ],
+    [
+     "Ocimene",
+     "0.01%"
+    ],
+    [
+     "Terpinolene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "2.41%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cadillac-rainbows-most-wanted-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-083": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "30.11%"
+    ],
+    [
+     "THCA",
+     "27.79%"
+    ],
+    [
+     "THC-D9",
+     "1.79%"
+    ],
+    [
+     "CBGA",
+     "0.53%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "1.75%"
+    ],
+    [
+     "Humulene",
+     "0.85%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.72%"
+    ],
+    [
+     "Limonene",
+     "0.28%"
+    ],
+    [
+     "Linalool",
+     "0.14%"
+    ],
+    [
+     "Bisabolol",
+     "0.1%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.09%"
+    ],
+    [
+     "Beta Pinene",
+     "0.04%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.04%"
+    ],
+    [
+     "Terpineol",
+     "0.04%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.02%"
+    ],
+    [
+     "Borneol",
+     "0.01%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Terpinolene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "4.15%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/chemmy-jones-most-wanted-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-084": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "25.7%"
+    ],
+    [
+     "THCA",
+     "21%"
+    ],
+    [
+     "THC-D9",
+     "3.56%"
+    ],
+    [
+     "CBGA",
+     "0.87%"
+    ],
+    [
+     "THCV",
+     "0.15%"
+    ],
+    [
+     "CBG",
+     "0.12%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Terpinolene",
+     "0.75%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "0.58%"
+    ],
+    [
+     "Ocimene",
+     "0.29%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.25%"
+    ],
+    [
+     "Humulene",
+     "0.23%"
+    ],
+    [
+     "Limonene",
+     "0.2%"
+    ],
+    [
+     "Beta Pinene",
+     "0.13%"
+    ],
+    [
+     "Terpineol",
+     "0.09%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.07%"
+    ],
+    [
+     "Alpha Phellandrene",
+     "0.04%"
+    ],
+    [
+     "Three Carene",
+     "0.03%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.03%"
+    ],
+    [
+     "Borneol",
+     "0.01%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Eucalyptol",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "2.87%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/lemon-orz-11-flower-78191",
+   "read_on": "2026-12-27"
+  },
+  "flw-085": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "26.61%"
+    ],
+    [
+     "THCA",
+     "25.54%"
+    ],
+    [
+     "CBGA",
+     "0.81%"
+    ],
+    [
+     "THC-D9",
+     "0.14%"
+    ],
+    [
+     "CBG",
+     "0.11%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.65%"
+    ],
+    [
+     "Limonene",
+     "0.43%"
+    ],
+    [
+     "Linalool",
+     "0.36%"
+    ],
+    [
+     "Humulene",
+     "0.32%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.2%"
+    ],
+    [
+     "Bisabolol",
+     "0.2%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.12%"
+    ],
+    [
+     "Beta Pinene",
+     "0.1%"
+    ],
+    [
+     "Terpineol",
+     "0.08%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.05%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.04%"
+    ],
+    [
+     "Borneol",
+     "0.01%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Terpinolene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "2.53%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/black-amber-flower-54254",
+   "read_on": "2026-12-27"
+  },
+  "flw-086": {
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "1.22%"
+    ],
+    [
+     "Limonene",
+     "0.51%"
+    ],
+    [
+     "Humulene",
+     "0.5%"
+    ]
+   ],
+   "total_terpenes": "4.02%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/snoop-dogg-og-most-wanted-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-087": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "28.46%"
+    ],
+    [
+     "THCA",
+     "27.59%"
+    ],
+    [
+     "CBGA",
+     "0.47%"
+    ],
+    [
+     "THC-D9",
+     "0.39%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Myrcene",
+     "0.64%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.56%"
+    ],
+    [
+     "Bisabolol",
+     "0.56%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "0.53%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.31%"
+    ],
+    [
+     "Limonene",
+     "0.3%"
+    ],
+    [
+     "Linalool",
+     "0.26%"
+    ],
+    [
+     "Humulene",
+     "0.23%"
+    ],
+    [
+     "Guaiol",
+     "0.14%"
+    ],
+    [
+     "Beta Pinene",
+     "0.07%"
+    ],
+    [
+     "Terpineol",
+     "0.05%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.03%"
+    ],
+    [
+     "Terpinolene",
+     "0.03%"
+    ],
+    [
+     "Borneol",
+     "0.01%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Fenchol",
+     "0.01%"
+    ],
+    [
+     "Ocimene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "3.29%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blood-money-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-088": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "31.47%"
+    ],
+    [
+     "THCA",
+     "29.56%"
+    ],
+    [
+     "CBGA",
+     "1.51%"
+    ],
+    [
+     "THC-D9",
+     "0.3%"
+    ],
+    [
+     "CBG",
+     "0.1%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Myrcene",
+     "0.44%"
+    ],
+    [
+     "Limonene",
+     "0.43%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "0.26%"
+    ],
+    [
+     "Linalool",
+     "0.15%"
+    ],
+    [
+     "Humulene",
+     "0.07%"
+    ],
+    [
+     "Beta Pinene",
+     "0.06%"
+    ],
+    [
+     "Bisabolol",
+     "0.05%"
+    ],
+    [
+     "Terpineol",
+     "0.04%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.03%"
+    ],
+    [
+     "Borneol",
+     "0.01%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Terpinolene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "1.6%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/gastro-pop-4-most-wanted-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-089": {
+   "terpenes": [
+    [
+     "Beta Myrcene",
+     "0.9%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "0.62%"
+    ],
+    [
+     "Limonene",
+     "0.27%"
+    ]
+   ],
+   "total_terpenes": "2.78%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/gummiez-flower",
+   "read_on": "2026-12-27"
+  },
+  "cnc-044": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.15%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/category-5-cured-badder",
+   "read_on": "2026-12-27"
+  },
+  "cnc-045": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.14%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Limonene",
+     "2.27%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "2.01%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.71%"
+    ],
+    [
+     "Humulene",
+     "0.71%"
+    ],
+    [
+     "Linalool",
+     "0.39%"
+    ]
+   ],
+   "total_terpenes": "7.79%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/bubba-star-dog-cured-badder",
+   "read_on": "2026-12-27"
+  },
+  "flw-090": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "27.99%"
+    ],
+    [
+     "THCA",
+     "27.21%"
+    ],
+    [
+     "CBGA",
+     "0.58%"
+    ],
+    [
+     "THC-D9",
+     "0.2%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.55%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.42%"
+    ],
+    [
+     "Limonene",
+     "0.42%"
+    ],
+    [
+     "Humulene",
+     "0.24%"
+    ],
+    [
+     "Beta Pinene",
+     "0.08%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.07%"
+    ],
+    [
+     "Bisabolol",
+     "0.07%"
+    ],
+    [
+     "Linalool",
+     "0.07%"
+    ],
+    [
+     "Terpineol",
+     "0.06%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.05%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.04%"
+    ],
+    [
+     "Borneol",
+     "0.01%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.01%"
+    ],
+    [
+     "Ocimene",
+     "0.01%"
+    ],
+    [
+     "Terpinolene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "2.1%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/don-mega-flower",
+   "read_on": "2026-12-27"
+  },
+  "cnc-046": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.11%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/mac-n-chz-x-oc-skunk-1-cured-sugar-55606",
+   "read_on": "2026-12-27"
+  },
+  "pre-172": {
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.56%"
+    ],
+    [
+     "Linalool",
+     "0.49%"
+    ],
+    [
+     "Limonene",
+     "0.42%"
+    ]
+   ],
+   "total_terpenes": "2.74%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cap-junky-preroll",
+   "read_on": "2026-12-27"
+  },
+  "pre-173": {
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.62%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.33%"
+    ],
+    [
+     "Limonene",
+     "0.3%"
+    ]
+   ],
+   "total_terpenes": "1.87%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/permanent-gas-preroll-28-party-pack",
+   "read_on": "2026-12-27"
+  },
+  "flw-091": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "30.35%"
+    ],
+    [
+     "THCA",
+     "29.18%"
+    ],
+    [
+     "CBGA",
+     "0.82%"
+    ],
+    [
+     "THC-D9",
+     "0.35%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.61%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.54%"
+    ],
+    [
+     "Limonene",
+     "0.41%"
+    ],
+    [
+     "Linalool",
+     "0.39%"
+    ],
+    [
+     "Humulene",
+     "0.21%"
+    ],
+    [
+     "Beta Pinene",
+     "0.09%"
+    ],
+    [
+     "Terpineol",
+     "0.08%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.08%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.04%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.03%"
+    ],
+    [
+     "Bisabolol",
+     "0.03%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.03%"
+    ],
+    [
+     "Borneol",
+     "0.01%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Fenchol",
+     "0.01%"
+    ],
+    [
+     "Ocimene",
+     "0.01%"
+    ],
+    [
+     "Terpinolene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "2.62%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/gaschata-5-most-wanted-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-092": {
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.53%"
+    ],
+    [
+     "Limonene",
+     "0.5%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.25%"
+    ]
+   ],
+   "total_terpenes": "2.07%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/peanut-butter-breath-6-flower",
+   "read_on": "2026-12-27"
+  },
+  "cnc-047": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.15%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Limonene",
+     "1.8%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "0.85%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.4%"
+    ],
+    [
+     "Linalool",
+     "0.39%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.35%"
+    ]
+   ],
+   "total_terpenes": "5.29%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/galactic-wh-cured-badder",
+   "read_on": "2026-12-27"
+  },
+  "flw-093": {
+   "terpenes": [
+    [
+     "Beta Myrcene",
+     "1%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "0.69%"
+    ],
+    [
+     "Linalool",
+     "0.29%"
+    ]
+   ],
+   "total_terpenes": "2.65%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/glitter-bomb-flower-28216",
+   "read_on": "2026-12-27"
+  },
+  "cnc-048": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.18%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/slurricane-shatter-75584",
+   "read_on": "2026-12-27"
+  },
+  "cnc-049": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.13%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cndy-bezels-3-cured-sugar",
+   "read_on": "2026-12-27"
+  },
+  "pre-175": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.05%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/black-amber-preroll-2-pack-77884",
+   "read_on": "2026-12-27"
+  },
+  "flw-094": {
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.55%"
+    ],
+    [
+     "Limonene",
+     "0.49%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.36%"
+    ]
+   ],
+   "total_terpenes": "2.41%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cadillac-rainbows-flower-57520",
+   "read_on": "2026-12-27"
+  },
+  "cnc-050": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.16%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/redneck-zaza-cured-sugar",
+   "read_on": "2026-12-27"
+  },
+  "cnc-051": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.16%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/redneck-zaza-cured-sugar",
+   "read_on": "2026-12-27"
+  },
+  "pre-176": {
+   "terpenes": [
+    [
+     "Beta Myrcene",
+     "1.07%"
+    ],
+    [
+     "Limonene",
+     "0.38%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "0.24%"
+    ]
+   ],
+   "total_terpenes": "2.53%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/axilla-preroll-57592",
+   "read_on": "2026-12-27"
+  },
+  "flw-095": {
+   "cannabinoids": [
+    [
+     "THCA",
+     "24.17%"
+    ],
+    [
+     "CBGA",
+     "1.28%"
+    ],
+    [
+     "THC-D9",
+     "0.2%"
+    ],
+    [
+     "CBG",
+     "0.16%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Limonene",
+     "0.35%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.25%"
+    ],
+    [
+     "Humulene",
+     "0.23%"
+    ],
+    [
+     "Linalool",
+     "0.11%"
+    ],
+    [
+     "Beta Pinene",
+     "0.07%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.07%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.05%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Terpinolene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "1.44%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/platinum-rambo-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-096": {
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.88%"
+    ],
+    [
+     "Limonene",
+     "0.51%"
+    ],
+    [
+     "Humulene",
+     "0.4%"
+    ]
+   ],
+   "total_terpenes": "2.85%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cheetah-piss-flower-31623",
+   "read_on": "2026-12-27"
+  },
+  "flw-097": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "23.37%"
+    ],
+    [
+     "THCA",
+     "22.35%"
+    ],
+    [
+     "THC-D9",
+     "0.58%"
+    ],
+    [
+     "CBGA",
+     "0.44%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.68%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.24%"
+    ],
+    [
+     "Humulene",
+     "0.24%"
+    ],
+    [
+     "Limonene",
+     "0.15%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.14%"
+    ],
+    [
+     "Bisabolol",
+     "0.14%"
+    ],
+    [
+     "Linalool",
+     "0.07%"
+    ],
+    [
+     "Beta Pinene",
+     "0.03%"
+    ],
+    [
+     "Terpineol",
+     "0.03%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.02%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.01%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.01%"
+    ],
+    [
+     "Geraniol",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "1.7%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sugar-lips-flower",
+   "read_on": "2026-12-27"
+  },
+  "cnc-052": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.15%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/the-fizz-shatter-7102",
+   "read_on": "2026-12-27"
+  },
+  "cnc-053": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.11%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/superboof-shatter-83491",
+   "read_on": "2026-12-27"
+  },
+  "cnc-054": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.11%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/superboof-shatter-83491",
+   "read_on": "2026-12-27"
+  },
+  "cnc-055": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.14%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/garlic-galaxy-cured-sugar",
+   "read_on": "2026-12-27"
+  },
+  "flw-098": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "29.39%"
+    ],
+    [
+     "THCA",
+     "28.22%"
+    ],
+    [
+     "THC-D9",
+     "0.6%"
+    ],
+    [
+     "CBGA",
+     "0.46%"
+    ],
+    [
+     "CBG",
+     "0.11%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.74%"
+    ],
+    [
+     "Limonene",
+     "0.57%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.5%"
+    ],
+    [
+     "Humulene",
+     "0.36%"
+    ],
+    [
+     "Alpha Bisabolol",
+     "0.18%"
+    ],
+    [
+     "Bisabolol",
+     "0.18%"
+    ],
+    [
+     "Beta Pinene",
+     "0.13%"
+    ],
+    [
+     "Geraniol",
+     "0.13%"
+    ],
+    [
+     "Terpineol",
+     "0.13%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.13%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.05%"
+    ],
+    [
+     "Borneol",
+     "0.02%"
+    ],
+    [
+     "Caryophyllene Oxide",
+     "0.02%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ],
+    [
+     "Linalool",
+     "0.01%"
+    ],
+    [
+     "Terpinolene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "3.14%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sans-souci-most-wanted-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-099": {
+   "terpenes": [
+    [
+     "Beta Myrcene",
+     "1.02%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "0.82%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.42%"
+    ]
+   ],
+   "total_terpenes": "3.36%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/icc-man-flower",
+   "read_on": "2026-12-27"
+  },
+  "flw-100": {
+   "cannabinoids": [
+    [
+     "THCA",
+     "28.86%"
+    ],
+    [
+     "CBGA",
+     "1.38%"
+    ],
+    [
+     "THC-D9",
+     "0.16%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.6%"
+    ],
+    [
+     "Limonene",
+     "0.46%"
+    ],
+    [
+     "Linalool",
+     "0.35%"
+    ],
+    [
+     "Humulene",
+     "0.17%"
+    ],
+    [
+     "Beta Pinene",
+     "0.08%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.07%"
+    ],
+    [
+     "Trans Nerolidol",
+     "0.07%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.04%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "2.12%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/cap-junky-most-wanted-flower",
+   "read_on": "2026-12-27"
+  },
+  "cnc-056": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.16%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Limonene",
+     "1.61%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "1.07%"
+    ],
+    [
+     "Linalool",
+     "0.81%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.37%"
+    ],
+    [
+     "Humulene",
+     "0.26%"
+    ]
+   ],
+   "total_terpenes": "5.05%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/black-bbgm-cured-sugar-77201",
+   "read_on": "2026-12-27"
+  },
+  "flw-101": {
+   "cannabinoids": [
+    [
+     "\"TAC\" - Total Active Cannabinoids",
+     "29.7%"
+    ],
+    [
+     "THCA",
+     "28.31%"
+    ],
+    [
+     "CBGA",
+     "1.1%"
+    ],
+    [
+     "THC-D9",
+     "0.17%"
+    ],
+    [
+     "CBG",
+     "0.12%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Valencene",
+     "0.3%"
+    ],
+    [
+     "Limonene",
+     "0.16%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.06%"
+    ],
+    [
+     "Beta Pinene",
+     "0.05%"
+    ],
+    [
+     "Isopulegol",
+     "0.04%"
+    ],
+    [
+     "Geraniol",
+     "0.03%"
+    ],
+    [
+     "Guaiol",
+     "0.03%"
+    ],
+    [
+     "Alpha Pinene",
+     "0.02%"
+    ],
+    [
+     "Camphene",
+     "0.01%"
+    ]
+   ],
+   "total_terpenes": "1.97%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/chocolate-pie-most-wanted-flower",
+   "read_on": "2026-12-27"
+  },
+  "cnc-057": {
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "1.99%"
+    ],
+    [
+     "Limonene",
+     "0.78%"
+    ],
+    [
+     "Bisabolol",
+     "0.56%"
+    ],
+    [
+     "Humulene",
+     "0.55%"
+    ],
+    [
+     "Beta Myrcene",
+     "0.29%"
+    ]
+   ],
+   "total_terpenes": "5.72%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sherbo-shatter-88740",
+   "read_on": "2026-12-27"
+  },
+  "cnc-058": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.14%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/black-maple-22-x-pienana-cured-sugar",
+   "read_on": "2026-12-27"
+  },
+  "flw-102": {
+   "terpenes": [
+    [
+     "Beta Caryophyllene",
+     "0.94%"
+    ],
+    [
+     "Limonene",
+     "0.51%"
+    ],
+    [
+     "Linalool",
+     "0.37%"
+    ]
+   ],
+   "total_terpenes": "3.2%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/peanut-butter-gelato-most-wanted-flower",
+   "read_on": "2026-12-27"
+  },
+  "cnc-059": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.15%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/mushroom-tart-cured-sugar",
+   "read_on": "2026-12-27"
+  },
+  "flw-103": {
+   "terpenes": [
+    [
+     "Linalool",
+     "0.72%"
+    ],
+    [
+     "Limonene",
+     "0.62%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "0.45%"
+    ]
+   ],
+   "total_terpenes": "3.11%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blackberry-cough-most-wanted-flower",
+   "read_on": "2026-12-27"
+  },
+  "edb-132": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "116.73 mg"
+    ],
+    [
+     "CBG",
+     "116.23 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/quick-calm-1-10-10-thc-cbd-cbg-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-133": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.46 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/watermelon-indica-gummies-21212",
+   "read_on": "2026-12-27"
+  },
+  "edb-134": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.71 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/mango-sativa-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-135": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "116.63 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberry-lemonade-1-1-thc-cbd-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-136": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "233.7 mg"
+    ],
+    [
+     "CBN",
+     "56.09 mg"
+    ],
+    [
+     "CBG",
+     "55.86 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/stay-asleep-4-2-1-1-cbd-thc-cbg-cbn-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-137": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "117.84 mg"
+    ],
+    [
+     "THCV",
+     "107.65 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/quick-lift-1-1-1-thcv-thc-cbg-quick-lift-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-138": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.85 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/peach-bellini-quick-sativa-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-139": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.87 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/limoncello-quick-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-140": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "116.37 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/passionfruit-pineapple-1-1-1-thc-cbg-cbd-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-141": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "110.57 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberry-margarita-1-1-thc-cbd-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-142": {
+   "cannabinoids": [
+    [
+     "CBN",
+     "52.76 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/elderberry-2-1-thc-cbn-indica-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-143": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "116.96 mg"
+    ],
+    [
+     "CBN",
+     "116.02 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/boysenberry-1-1-1-thc-cbd-cbn-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-145": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "99.07 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/pomegranate-1-1-thc-cbd-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-146": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "105.13 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/raspberry-lime-gummy",
+   "read_on": "2026-12-27"
+  },
+  "edb-147": {
+   "cannabinoids": [
+    [
+     "CBC",
+     "99.59 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/grapefruit-1-1-1-thc-cbg-cbc-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-148": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "3.59 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sour-cherry-indica-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-149": {
+   "cannabinoids": [
+    [
+     "CBG",
+     "116.5 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/passion-fruit-orange-guava-sativa-gummy",
+   "read_on": "2026-12-27"
+  },
+  "edb-150": {
+   "cannabinoids": [
+    [
+     "CBC",
+     "108.05 mg"
+    ],
+    [
+     "CBD",
+     "4.05 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/blood-orange-1-1-thc-cbc-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-151": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "194.32 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberry-20-1-cbd-thc-gummies",
+   "read_on": "2026-12-27"
+  },
+  "edb-152": {
+   "cannabinoids": [
+    [
+     "CBD",
+     "0.36 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/strawberry-lemonade-sativa-gummy",
+   "read_on": "2026-12-27"
+  },
+  "edb-155": {
+   "cannabinoids": [
+    [
+     "CBN",
+     "106.96 mg"
+    ],
+    [
+     "CBD",
+     "3.85 mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-university/product/sour-blueberry-indica-gummy",
+   "read_on": "2026-12-27"
+  },
+  "flw-003": {
+   "cannabinoids": [
+    [
+     "THC",
+     "26.38%"
+    ]
+   ],
+   "terpenes": [
+    [
+     "Beta Myrcene",
+     "1%"
+    ],
+    [
+     "Beta Caryophyllene",
+     "0.69%"
+    ],
+    [
+     "Linalool",
+     "0.29%"
+    ]
+   ],
+   "total_terpenes": "2.65%",
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/glitter-bomb-limited-harvest-flower",
+   "read_on": "2026-12-26"
+  },
+  "pre-001": {
+   "cannabinoids": [
+    [
+     "THC",
+     "31.48%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/chemmy-jones-most-wanted-preroll-14-pack",
+   "read_on": "2026-12-26"
+  },
+  "pre-004": {
+   "named_terpenes": [
+    "Limonene",
+    "Caryophyllene",
+    "Linalool"
+   ]
+  },
+  "vap-001": {
+   "cannabinoids": [
+    [
+     "THC",
+     "86.93%"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/pineapple-haze-distillate-cartridge-11726",
+   "read_on": "2026-12-26"
+  },
+  "edb-001": {
+   "cannabinoids": [
+    [
+     "THC",
+     "90.86 mg"
+    ],
+    [
+     "CBD",
+     "98.87 mg"
+    ],
+    [
+     "CBN",
+     "96.79mg"
+    ],
+    [
+     "D9-THC",
+     "90.86mg"
+    ],
+    [
+     "CBG",
+     "1.23mg"
+    ],
+    [
+     "CBC",
+     "0.94mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/passion-punch-deep-sleep-live-rosin-gummies",
+   "read_on": "2026-12-26"
+  },
+  "edb-005": {
+   "cannabinoids": [
+    [
+     "THC",
+     "103.58 mg"
+    ],
+    [
+     "D9-THC",
+     "103.58mg"
+    ],
+    [
+     "CBG",
+     "3.32mg"
+    ],
+    [
+     "CBC",
+     "1.06mg"
+    ]
+   ],
+   "source": "https://www.livewithsol.com/stores/sol-flower-dispensary-shea/product/sour-green-apple-live-rosin-gummies",
+   "read_on": "2026-12-26"
+  },
+  "cnc-001": {
+   "named_terpenes": [
+    "Limonene",
+    "Guaiol",
+    "Myrcene"
+   ]
   }
+ }
 }

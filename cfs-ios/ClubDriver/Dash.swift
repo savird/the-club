@@ -24,6 +24,8 @@ final class Dash {
     private var sending = false
     private var wantsOnline = false
     private var mine: Order? // the active order at the last refresh
+    var chat: Order? // the order whose messages are open
+    private var unread: [String: Int] = [:] // per order, at the last refresh
     private var settled: Set<String> = [] // orders this driver finished or gave back in the app
     private var near = "" // the stop the "you're here" alert was sent for
 
@@ -104,6 +106,7 @@ final class Dash {
             board = fresh
             (failures, disconnected) = (0, false)
             noticeChanges(first: first)
+            noticeMessages(first: first)
             // A delivery in progress means the driver is on shift, even after the app was reinstalled.
             if active != nil, !online { begin() }
         } catch let e as APIError where e.signedOut {
@@ -138,6 +141,30 @@ final class Dash {
             Alerts.send("given-\(new.id)", "New order from the team", "\(new.id) for \(new.customer). Head to Val.")
         }
     }
+
+    /// A member wrote about one of this driver's orders.
+    private func noticeMessages(first: Bool) {
+        for o in board?.active ?? [] {
+            let n = o.unread ?? 0
+            defer { unread[o.id] = n }
+            guard n > (unread[o.id] ?? 0), chat?.id != o.id || UIApplication.shared.applicationState != .active else { continue }
+            let who = Format.firstName(o.customer)
+            if !first { Haptics.warning() }
+            show("\(who): \(o.last_message ?? "New message")")
+            Alerts.send("chat-\(o.id)", "Message from \(who)", o.last_message ?? "Open Val Driver to read it.")
+        }
+        // the order is finished, or isn't this driver's any more
+        if let c = chat, !(board?.active.contains { $0.id == c.id } ?? false) { chat = nil }
+    }
+
+    func openChat(_ o: Order) {
+        Haptics.tap()
+        Alerts.clear("chat-\(o.id)")
+        chat = o
+    }
+
+    func readChat(_ id: String) async throws -> Chat { try await session.api.chat(driver: driver.id, order: id) }
+    func say(_ id: String, _ text: String, key: String) async throws -> Chat { try await session.api.say(driver: driver.id, order: id, text: text, key: key) }
 
     // MARK: - Location
 

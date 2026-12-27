@@ -69,6 +69,16 @@ final class MockAPI: DriverAPI {
     }
     func endShift(driver: String) async { print("mock offline \(driver)") }
 
+    private var said: [String: [ChatMessage]] = [:]
+    func chat(driver: String, order: String) async throws -> Chat {
+        Chat(messages: said[order] ?? [ChatMessage(id: "m0", from: "member", name: "Scott", text: "The gate code is 4412.", at: Date().timeIntervalSince1970 - 90)], open: true)
+    }
+    func say(driver: String, order: String, text: String, key: String) async throws -> Chat {
+        let now = try await chat(driver: driver, order: order).messages
+        said[order] = now + [ChatMessage(id: key, from: "driver", name: "Marco", text: text, at: Date().timeIntervalSince1970)]
+        return try await chat(driver: driver, order: order)
+    }
+
     func act(driver: String, order id: String, body: [String: Any]) async throws -> Order {
         try await Task.sleep(for: .milliseconds(250))
         return try apply(driver, id, body, at: Date().timeIntervalSince1970)

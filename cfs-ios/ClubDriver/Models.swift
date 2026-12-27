@@ -70,6 +70,8 @@ struct Order: Codable, Identifiable, Hashable {
     let pay: Pay
     var problem: Problem?
     var finished_at: Double?
+    var unread: Int? // the member's messages this driver hasn't read (missing from servers without messages)
+    var last_message: String?
 
     enum Stage { case toStore, atStore, toCustomer, atDoor }
 
@@ -111,6 +113,21 @@ struct DayPay: Codable, Hashable, Identifiable {
         guard let d = try? Date(day, strategy: .iso8601.year().month().day()) else { return day }
         return d.formatted(Date.FormatStyle(timeZone: .gmt).weekday(.abbreviated))
     }
+}
+
+/// One message between the driver and the member, and the whole conversation about an order.
+struct ChatMessage: Codable, Hashable, Identifiable {
+    let id: String
+    let from: String // "driver" or "member"
+    let name: String
+    let text: String
+    let at: Double
+    var mine: Bool { from == "driver" }
+}
+
+struct Chat: Codable, Hashable {
+    var messages: [ChatMessage]
+    var open: Bool // closed once the order is delivered or returned
 }
 
 struct OrderReply: Codable {

@@ -225,6 +225,7 @@ function OrderCard({ o, notify }: { o: Order; notify: boolean }) {
           </span>
         </p>
       )}
+      {o.onfleet?.error && <p className="mt-2 text-[12px] text-[var(--color-clay)]">Onfleet: {o.onfleet.error}</p>}
       {error && (
         <p role="alert" className="mt-2 text-[12px] text-[var(--color-clay)]">
           {error}

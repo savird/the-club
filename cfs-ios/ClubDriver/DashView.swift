@@ -48,6 +48,7 @@ struct DashView: View {
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: dash.location.access) { dash.locationAnswered() }
         .fullScreenCover(isPresented: $dash.askingLocation) { LocationIntro { dash.askLocation() } }
+        .sheet(item: $dash.chat) { ChatView(order: $0, dash: dash) }
         .sheet(item: $dash.shift) { ShiftView(shift: $0).presentationDetents([.medium]) }
         .alert("Order changed", isPresented: Binding(get: { dash.gone != nil }, set: { if !$0 { dash.gone = nil } })) {
             Button("OK") { dash.gone = nil }

@@ -19,6 +19,9 @@ protocol DriverAPI {
     func act(driver: String, order: String, body: [String: Any]) async throws -> Order
     func sendLocation(driver: String, lat: Double, lng: Double, accuracy: Double) async throws
     func endShift(driver: String) async
+    func chat(driver: String, order: String) async throws -> Chat
+    /// `key` is this message's own mark, so sending it again after a lost connection sends it once.
+    func say(driver: String, order: String, text: String, key: String) async throws -> Chat
 }
 
 final class LiveAPI: DriverAPI {
@@ -71,6 +74,14 @@ final class LiveAPI: DriverAPI {
     /// Offline: the server forgets where this driver was.
     func endShift(driver: String) async {
         _ = try? await send("api/driver/\(path(driver))/offline", body: [:])
+    }
+
+    func chat(driver: String, order: String) async throws -> Chat {
+        try decode(Chat.self, try await send("api/driver/\(path(driver))/orders/\(path(order))/messages"))
+    }
+
+    func say(driver: String, order: String, text: String, key: String) async throws -> Chat {
+        try decode(Chat.self, try await send("api/driver/\(path(driver))/orders/\(path(order))/messages", body: ["text": text, "key": key]))
     }
 
     // MARK: -

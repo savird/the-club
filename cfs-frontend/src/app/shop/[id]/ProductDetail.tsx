@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, IdCard, MapPin, MessageCircle, Repeat, Truck } from "lucide-react";
 import { BoxMeter } from "@/components/cart";
-import { PERSONA, PRODUCTS, SERVICE_FEE_PCT, SUBSCRIBE, byId, everyLabel, money, plateAlt, plateImage, subscribePrice, type Product } from "@/lib/data";
+import { PERSONA, PRODUCTS, SERVICE_FEE_PCT, SUBSCRIBE, byId, everyLabel, facts, money, plateAlt, plateImage, subscribePrice, type LabProfile as Lab, type Product } from "@/lib/data";
 import { arrives, isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
 import { DeliveryNote } from "@/components/DeliveryNote";
 import { LabProfile } from "@/components/shop/LabProfile";
@@ -26,6 +26,7 @@ const ONSET: Record<Product["category"], string> = {
   Concentrates: "Very high potency. Recommended for experienced members only.",
   Tinctures: "Held under the tongue, usually felt in 15 to 45 minutes. Start with the smallest marked dose.",
   Topicals: "Applied to the skin. Not eaten or inhaled.",
+  Accessories: "",
 };
 
 const REVIEWERS = [
@@ -59,14 +60,17 @@ function Gallery({ p }: { p: Product }) {
   );
   const views = [
     { label: "Front", node: p.image ? photo(plateImage(p.image)) : <ProductArt category={p.category} brand={p.brand} className="size-full" /> },
-    { label: "Detail", node: p.image ? photo(plateAlt(p)) : <ProductArt category={p.category} brand={p.brand} view="close" className="size-full" /> },
+    // menu photos come as one picture: no second view to show
+    ...(p.image && plateAlt(p) === plateImage(p.image) ? [] : [
+      { label: "Detail", node: p.image ? photo(plateAlt(p)) : <ProductArt category={p.category} brand={p.brand} view="close" className="size-full" /> },
+    ]),
     {
       label: "At a glance",
       node: (
         <div className="grid size-full place-items-center bg-[var(--color-cream)] p-[12%] text-center">
           <div>
             <p className="smallcaps text-[var(--color-muted)]">{p.strain_type}</p>
-            <p className="display mt-[8%] text-[clamp(22px,4vw,64px)] leading-tight">{p.potency.split(" · ")[0]}</p>
+            <p className="display mt-[8%] text-[clamp(22px,4vw,64px)] leading-tight">{p.potency.split(" · ")[0] || p.brand}</p>
             <p className="mt-[6%] text-[clamp(11px,1vw,14px)] text-[var(--color-muted)]">{p.format}</p>
           </div>
         </div>
@@ -247,7 +251,7 @@ function BuyOptions({
   );
 }
 
-export function ProductDetail({ id }: { id: string }) {
+export function ProductDetail({ id, description, lab }: { id: string; description: string; lab?: Lab }) {
   const me = useMember();
   const p = byId(id);
   const router = useRouter();
@@ -265,12 +269,12 @@ export function ProductDetail({ id }: { id: string }) {
     .map((r) => r.x);
 
   const bullets = [
-    `${p.potency}. ${p.format}.`,
-    p.description,
-    `Listed effects: ${p.effects.join(", ")}.${p.flavor.length ? ` Flavor notes: ${p.flavor.join(", ")}.` : ""}`,
+    p.potency ? `${p.potency}. ${p.format}.` : `${p.format}.`,
+    description,
+    p.effects.length > 0 && `Listed effects: ${p.effects.join(", ")}.${p.flavor.length ? ` Flavor notes: ${p.flavor.join(", ")}.` : ""}`,
     ONSET[p.category],
     p.house_brand ? "A Val house brand, at member pricing on every order." : `Carried by Val from ${p.brand}, at member pricing on every order.`,
-  ];
+  ].filter((b): b is string => !!b);
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 pt-6 pb-32 sm:px-8 lg:px-12">
@@ -292,12 +296,12 @@ export function ProductDetail({ id }: { id: string }) {
           <h1 className="display animate-[fade-up_800ms_var(--ease-out)_both] text-[40px] leading-[1.04] sm:text-[52px]">{p.name}</h1>
           <p className="mt-4 text-[14px] text-[var(--color-muted)]">
             <Link href={`/shop?q=${encodeURIComponent(p.brand)}`} className="text-[var(--color-ivory)] underline decoration-[var(--color-hairline-strong)] underline-offset-4 hover:decoration-current">{p.brand}</Link>
-            {" "}· {p.strain_type} · {p.category} · {p.format}
+            {" "}· {facts(p.strain_type, p.category, p.format)}
           </p>
-          <p className="mt-2 text-[13px] text-[var(--color-muted)]">
+          {p.review_count > 0 && <p className="mt-2 text-[13px] text-[var(--color-muted)]">
             <span className="tnum text-[var(--color-ivory)]">{p.rating.toFixed(1)}</span> ·{" "}
             <a href="#reviews" className="underline decoration-[var(--color-hairline-strong)] underline-offset-4 hover:decoration-current">{p.review_count} member ratings</a>
-          </p>
+          </p>}
 
           <div className="mt-8 border-t border-[var(--color-hairline)] pt-7">
             <ProductPrice p={p} size={30} detail />
@@ -381,14 +385,14 @@ export function ProductDetail({ id }: { id: string }) {
         <table className="w-full border-t border-[var(--color-ivory)]">
           <tbody>
             <Row k="Brand" v={p.brand} />
-            <Row k="Type" v={p.strain_type} />
-            <Row k="Potency" v={p.potency} />
+            {p.strain_type && <Row k="Type" v={p.strain_type} />}
+            {p.potency && <Row k="Potency" v={p.potency} />}
             <Row k="Format" v={p.format} />
             {p.flavor.length > 0 && <Row k="Flavor" v={p.flavor.map(cap).join(", ")} />}
-            <Row k="Effects" v={p.effects.map(cap).join(", ")} />
+            {p.effects.length > 0 && <Row k="Effects" v={p.effects.map(cap).join(", ")} />}
           </tbody>
         </table>
-        <LabProfile id={p.id} />
+        <LabProfile lab={lab} />
         </div>
       </section>
 
@@ -404,8 +408,8 @@ export function ProductDetail({ id }: { id: string }) {
         </ul>
       </section>
 
-      {/* Reviews */}
-      <section id="reviews" aria-labelledby="reviews-h" className="mt-28 grid scroll-mt-40 gap-12 border-t border-[var(--color-hairline)] pt-10 lg:grid-cols-[320px_1fr] lg:gap-20">
+      {/* Reviews: only for products somebody has rated */}
+      {p.review_count > 0 && <section id="reviews" aria-labelledby="reviews-h" className="mt-28 grid scroll-mt-40 gap-12 border-t border-[var(--color-hairline)] pt-10 lg:grid-cols-[320px_1fr] lg:gap-20">
         <div>
           <h2 id="reviews-h" className="display text-[34px] sm:text-[44px]">Member reviews</h2>
           <div className="mt-5 flex items-center gap-3">
@@ -439,7 +443,7 @@ export function ProductDetail({ id }: { id: string }) {
             </li>
           ))}
         </ul>
-      </section>
+      </section>}
     </div>
   );
 }

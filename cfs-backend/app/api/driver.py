@@ -6,7 +6,6 @@ Every call needs a driver signed in with a texted code (core/driver_auth.py).
 Drivers never see a member's phone number or full surname.
 """
 import asyncio
-import math
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -18,14 +17,14 @@ from pydantic import BaseModel, Field
 from app.agent import shop
 from app.api.admin import drivers
 from app.channels import delivery, onfleet
-from app.core import config, driver_auth, trip_report
+from app.core import config, driver_auth, stops, trip_report
 from app.store import admins, kv, orders
 
 signin = APIRouter(prefix="/driver/login")
 router = APIRouter(prefix="/driver", dependencies=[Depends(driver_auth.signed_in)])
 
 PREMISES = config.load("compliance.json")["premises"]
-PREMISES_AT = [-112.024, 33.4373]  # [lng, lat] of Val (the Onfleet hub)
+PREMISES_AT = stops.VAL_AT
 
 # Demo pay: guaranteed base plus distance, plus the member's whole tip.
 BASE_PAY = 5.50
@@ -70,9 +69,7 @@ def login_out(x_driver_session: str = Header(default="")):
 
 def _miles(a: list[float], b: list[float]) -> float:
     """Driving distance, roughly: straight line (haversine) times 1.3 for streets."""
-    lng1, lat1, lng2, lat2 = map(math.radians, (*a, *b))
-    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lng2 - lng1) / 2) ** 2
-    return round(2 * 3958.8 * math.asin(math.sqrt(h)) * 1.3, 1)
+    return round(stops.miles(a, b), 1)
 
 
 def drive_minutes(o: dict) -> int | None:
@@ -184,12 +181,7 @@ def board(did: str):
     all_o = orders.all_orders()
     offers = [o for o in all_o if o["status"] in ("confirmed", "packed") and not o.get("driver") and orders.payable(o)]
     mine = [o for o in all_o if (o.get("driver") or {}).get("id") == did]
-    # The app works the first one: the order already picked up stays first (at the door before on the road),
-    # then the rest in the order this driver got them, so a new assignment never swaps the bag in hand.
-    active = sorted(
-        (o for o in mine if o["status"] in ("confirmed", "packed", "out")),
-        key=lambda o: (o["status"] != "out", not o.get("arrived_at"), o.get("driver_at") or 0),
-    )
+    active = stops.plan(mine)  # the app works the first one
     done = [o for o in mine if o["status"] in ("delivered", "canceled") and (o.get("updated") or 0) > day_start]
     return {
         "at": int(time.time() * 1000),
@@ -293,7 +285,7 @@ async def step(did: str, oid: str, req: Step):
     if not o:
         return JSONResponse({"message": "That order is gone."}, status_code=404)
     owner = (o.get("driver") or {}).get("id")
-    task = (o.get("onfleet") or {}).get("task")
+    task = delivery.open_task(o)
 
     if req.action == "accept":
         if owner and owner != did:
@@ -309,6 +301,7 @@ async def step(did: str, oid: str, req: Step):
                 return JSONResponse({"message": f"Couldn't assign you in Onfleet. {e}"}, status_code=502)
         o = await delivery.move(oid, driver=d, set_driver=True)
         o = orders.mark(oid, "accepted") or o
+        await delivery.send_order(did)
         return {"ok": True, "order": _view(o)}
 
     if owner != did:
@@ -347,10 +340,12 @@ async def step(did: str, oid: str, req: Step):
         orders.mark(oid, "id_checked", {"id_check": {**c.model_dump(), "at": time.time(), "by": d["name"]}})
         o = await delivery.move(oid, status="delivered")
         o = _file_trip(oid) or o
+        o = await delivery.close_task(oid, True, "Delivered in the Val Driver app. ID checked.") or o
     elif req.action == "undeliverable":
         if not req.reason:
             return JSONResponse({"message": "Say what went wrong."}, status_code=400)
         orders.mark(oid, "returned", {"problem": {"reason": req.reason, "text": PROBLEMS[req.reason], "at": time.time(), "by": d["name"]}})
         o = await delivery.move(oid, status="canceled")
         o = _file_trip(oid) or o
+        o = await delivery.close_task(oid, False, f"Returned to Val: {PROBLEMS[req.reason]}.") or o
     return {"ok": True, "order": _view(o)} if o else JSONResponse({"message": "That order is gone."}, status_code=404)

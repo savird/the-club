@@ -1,9 +1,14 @@
-"""Onfleet's webhooks: drivers move orders along from the Onfleet driver app.
+"""Onfleet's webhooks: the office assigns drivers in Onfleet, and the order here follows.
+
+Onfleet never moves an order's status. Starting and finishing a delivery take the bag check, the ID check
+and the trip report, which only the Val Driver app does. If someone finishes a task in Onfleet, the order
+stays where it is and the board says so.
 
 Onfleet reaches the public site, which passes the request here unchanged (cfs-frontend
 src/app/api/onfleet/webhook/route.ts). Every POST must carry Onfleet's signature
 (ONFLEET_WEBHOOK_SECRET); anything else is refused and changes nothing.
 """
+import asyncio
 import json
 import logging
 
@@ -18,8 +23,7 @@ log = logging.getLogger("val")
 router = APIRouter(prefix="/onfleet")
 
 # Onfleet trigger ids
-STARTED, COMPLETED, FAILED, DELETED, ASSIGNED, UNASSIGNED = 0, 3, 4, 8, 9, 10
-RANK = {"confirmed": 0, "packed": 1, "out": 2, "delivered": 3, "canceled": 3}
+COMPLETED, FAILED, DELETED, ASSIGNED, UNASSIGNED = 3, 4, 8, 9, 10
 
 
 @router.get("/webhook")
@@ -42,27 +46,33 @@ async def webhook(request: Request):
     if not o:
         return {"ok": True, "applied": False}  # not one of ours (or already canceled here)
 
-    def forward(status: str) -> str | None:
-        """Only move forward: a late "started" never undoes "delivered"."""
-        return status if RANK[status] > RANK.get(o["status"], 0) else None
+    def note(text: str) -> None:
+        orders.set_onfleet(o["id"], {**(o.get("onfleet") or {}), "error": text})
 
-    if trigger == STARTED and forward("out"):
-        await delivery.move(o["id"], status="out")
-    elif trigger == COMPLETED:
-        task = (event.get("data") or {}).get("task") or {}
-        success = (task.get("completionDetails") or {}).get("success", True)
-        if success and forward("delivered"):
-            await delivery.move(o["id"], status="delivered")
-        elif not success:
-            orders.set_onfleet(o["id"], {**(o.get("onfleet") or {}), "error": "The driver marked the delivery failed in Onfleet."})
-    elif trigger == FAILED:
-        orders.set_onfleet(o["id"], {**(o.get("onfleet") or {}), "error": "The driver marked the delivery failed in Onfleet."})
-    elif trigger == ASSIGNED:
-        driver = next((d for d in onfleet.drivers() if d["id"] == event.get("workerId")), None)
-        if driver and (o.get("driver") or {}).get("id") != driver["id"]:
+    if o["status"] in ("delivered", "canceled"):
+        return {"ok": True, "applied": False}  # finished here: this is the echo of it
+    if trigger in (COMPLETED, FAILED):
+        ok = trigger == COMPLETED and (((event.get("data") or {}).get("task") or {}).get("completionDetails") or {}).get("success", True)
+        note("Marked delivered in Onfleet, without an ID check. Finish it in the Val Driver app." if ok
+             else "The delivery was marked failed in Onfleet. Finish it in the Val Driver app.")
+    elif trigger in (ASSIGNED, UNASSIGNED):
+        # Webhooks can arrive late or out of order, so ask who has it now
+        try:
+            wid = await asyncio.to_thread(onfleet.worker_of, task_id)
+        except onfleet.OnfleetError as e:
+            log.warning("onfleet task %s: %s", task_id, e)
+            return JSONResponse({"message": "Couldn't check the task."}, status_code=502)  # Onfleet sends it again
+        if wid == (o.get("driver") or {}).get("id"):
+            return {"ok": True, "applied": False}
+        if o["status"] == "out":
+            note("The driver was changed in Onfleet after pickup. The driver who has the bag keeps this order.")
+        else:
+            driver = next((d for d in onfleet.drivers() if d["id"] == wid), None) if wid else None
+            if wid and not driver:
+                return {"ok": True, "applied": False}
             await delivery.move(o["id"], driver=driver, set_driver=True)
-    elif trigger == UNASSIGNED and o.get("driver"):
-        await delivery.move(o["id"], driver=None, set_driver=True)
+            if driver:
+                await delivery.send_order(driver["id"])
     elif trigger == DELETED:
         orders.set_onfleet(o["id"], None)
     else:

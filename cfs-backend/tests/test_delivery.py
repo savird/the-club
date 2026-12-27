@@ -27,7 +27,7 @@ assert not kv.SHARED and not onfleet.ENABLED and sms_bridge.DRY_RUN, "refusing t
 
 c = TestClient(app)
 ID_OK = {"valid_id": True, "age_21": True, "name_match": True, "dob": "1990-01-01"}
-LINES = [{"id": "vap-001", "qty": 1}, {"id": "edb-003", "qty": 1}]
+LINES = [{"id": "vap-003", "qty": 1}, {"id": "edb-003", "qty": 1}]
 BANK = {"routing": "021000021", "account": "000123456789"}  # a made-up account
 
 
@@ -185,16 +185,16 @@ def test_bag_after_delivery():
 
 
 def test_multi_stop():
-    """One driver, two orders on the road: each member sees only their own, and the app keeps the bag in hand first."""
+    """One driver, two orders on the road: loaded together. Each member sees only their own."""
     a = place("scott")
     b = place("idris")
     for oid in (a, b):
         c.patch(f"/admin/orders/{oid}", json={"driver": "d3"}).raise_for_status()
     active = lambda: [o["id"] for o in c.get("/driver/d3/board", headers=signed_in()).json()["active"]]  # noqa: E731
-    assert active() == [a, b]
+    assert active() == [b, a]  # b was assigned second, but it's on the way
     step("d3", a, "at_store")
     step("d3", a, "picked_up")
-    assert active()[0] == a and track(a)["eta"]
+    assert active() == [b, a] and track(a)["eta"]  # still at Val: the other bag for this window goes out too
     step("d3", b, "at_store")
     step("d3", b, "picked_up")
     for mine, other, words in ((a, b, ("Mesquite", "idris", "Idris")), (b, a, ("Ocotillo", "scott", "Scott"))):

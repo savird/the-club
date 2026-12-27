@@ -1,4 +1,4 @@
-import { labProfile } from "@/lib/data";
+import type { LabProfile as Lab } from "@/lib/data";
 
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
@@ -20,8 +20,7 @@ function Values({ title, rows }: { title: string; rows: [string, string][] }) {
 
 /** Cannabinoids and terpenes, exactly as Copper State's own menu lists them (cfs-backend/data/profiles.json).
  *  A product with no listed values shows nothing here; values are never estimated. */
-export function LabProfile({ id }: { id: string }) {
-  const p = labProfile(id);
+export function LabProfile({ lab: p }: { lab?: Lab }) {
   if (!p) return null;
   const cannabinoids = p.cannabinoids ?? [];
   const terpenes = p.terpenes ?? [];

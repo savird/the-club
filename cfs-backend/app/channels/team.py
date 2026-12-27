@@ -57,7 +57,7 @@ async def change_order(admin: dict[str, Any], oid: str, *, status: str | None = 
     if (status or current["status"]) == "out" and not (driver if set_driver else current.get("driver")):
         # the member's tracking page and text name who is coming
         raise TeamError(409, "Assign a driver first.")
-    task = (current.get("onfleet") or {}).get("task")
+    task = delivery.open_task(current)
     if task and set_driver:
         # Onfleet first: if it refuses, nothing changes here either
         try:
@@ -67,6 +67,18 @@ async def change_order(admin: dict[str, Any], oid: str, *, status: str | None = 
     o = await delivery.move(oid, status=status, driver=driver, set_driver=set_driver, notify=notify)
     if not o:
         raise TeamError(404, "No such order.")
+    if set_driver and driver:
+        await delivery.send_order(driver["id"])
+    if status == "delivered":
+        o = await delivery.close_task(oid, True, "Marked delivered by the Val team.") or o
+    if status == "confirmed" and (current.get("onfleet") or {}).get("closed"):  # reopened: its old task is finished
+        orders.set_onfleet(oid, None)
+        o = await delivery.dispatch(orders.get(oid) or o)
+        if o.get("driver") and (again := delivery.open_task(o)):
+            try:
+                await asyncio.to_thread(onfleet.assign, again, o["driver"]["id"])
+            except onfleet.OnfleetError as e:
+                o = orders.set_onfleet(oid, {**o["onfleet"], "error": f"Not assigned in Onfleet. {e}"[:200]}) or o
     if task and status == "canceled":
         try:
             await asyncio.to_thread(onfleet.delete_task, task)

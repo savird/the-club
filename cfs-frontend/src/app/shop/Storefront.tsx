@@ -143,8 +143,8 @@ function BoxBand() {
 const GUEST_STILL = [
   // h can pass 100: each cut-out has clear space around the product, and the edges are clipped
   { id: "flw-001", x: 21, h: 92, y: 4 },
-  { id: "edb-001", x: 47, h: 124, y: -10 },
-  { id: "cnc-001", x: 73, h: 84, y: -8 },
+  { id: "edb-003", x: 47, h: 124, y: -10 },
+  { id: "vap-033", x: 76, h: 96, y: -8 },
 ];
 
 /** DRAFT: the owner is choosing between three. The delivery-by-eight promise was removed on purpose. */
@@ -256,7 +256,7 @@ export function Storefront() {
           <h2 id="departments" className="display border-t border-[var(--color-hairline)] pt-7 text-[30px] leading-none sm:text-[40px]">
             The shelf
           </h2>
-          <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 sm:gap-x-6 xl:grid-cols-6">
+          <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 sm:gap-x-6 xl:grid-cols-7">
             {CATEGORIES.map((c, i) => {
               const p = PRODUCTS.find((x) => x.category === c.name)!;
               return (

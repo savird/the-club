@@ -25,9 +25,9 @@ export function Monogram({ size = 36, plain = false }: { size?: number; plain?: 
 /** The wordmark: tracked Cormorant capitals. No logo tile, no icon. */
 export function Wordmark({ href = "/", className = "" }: { href?: string; className?: string }) {
   return (
-    <Link href={href} className={`inline-flex items-center ${className}`} aria-label="Val, home">
+    <Link href={href} className={`inline-flex items-center ${className}`} aria-label="Val's Club, home">
       <span className="font-[family-name:var(--font-display)] text-[19px] font-medium tracking-[0.32em] whitespace-nowrap uppercase sm:text-[21px]">
-        Val
+        Val&rsquo;s Club
       </span>
     </Link>
   );

@@ -25,6 +25,9 @@ struct ActiveView: View {
                 Text("\(n - 1) more \(n == 2 ? "order" : "orders") after this one").font(.system(size: 13)).foregroundStyle(Palette.muted)
                     .padding(.bottom, 12)
             }
+            ForEach(dash.board?.active.filter { $0.id == order.id ? $0.unread != nil : ($0.unread ?? 0) > 0 } ?? []) { o in
+                MessageRow(order: o) { dash.openChat(o) }.padding(.bottom, 16)
+            }
             switch order.stage {
             case .toStore: toStore
             case .atStore: atStore

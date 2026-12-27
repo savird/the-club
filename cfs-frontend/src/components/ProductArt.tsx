@@ -91,6 +91,14 @@ function Vessel({ category, letter }: { category: Category; letter: string }) {
           <Label x={86} y={104} w={28} h={34} letter={letter} />
         </g>
       );
+    case "Accessories":
+      return (
+        <g>
+          <rect x={62} y={92} width={76} height={64} rx={4} fill={GLASS} />
+          <rect x={62} y={92} width={76} height={14} rx={4} fill={LID} />
+          <Label x={80} y={116} w={40} h={26} letter={letter} />
+        </g>
+      );
     case "Topicals":
       return (
         <g>

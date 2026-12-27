@@ -17,7 +17,7 @@ admin = await adminHeader(A);
 const over = await call("/admin/overview");
 if (over.shared !== false || over.onfleet !== false) { console.log("This backend is live. Run it as described at the top."); process.exit(1); }
 
-const LINES = [{ id: "vap-001", qty: 1 }, { id: "edb-003", qty: 1 }];
+const LINES = [{ id: "vap-003", qty: 1 }, { id: "edb-003", qty: 1 }];
 const scott = await customer(A, { first: "Scott" });
 const idris = await customer(A, { first: "Idris", label: "Work", address: "1200 Mesquite Plaza, Suite 310, Phoenix, AZ 85016" });
 const place = async (who, label, line) => (await call("/orders", "POST", { slot: "7:00–8:00 PM", address_label: label, address_line: line, lines: LINES, promo: "PILOT" }, who)).id;
