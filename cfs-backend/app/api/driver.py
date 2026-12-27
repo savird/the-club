@@ -15,9 +15,9 @@ from pydantic import BaseModel, Field
 
 from app.agent import shop
 from app.api.admin import drivers
-from app.channels import delivery, onfleet
+from app.channels import delivery, onfleet, sms_bridge
 from app.core import config, driver_auth, stops, trip_report
-from app.store import admins, orders
+from app.store import admins, messages, orders
 
 signin = APIRouter(prefix="/driver/login")
 router = APIRouter(prefix="/driver", dependencies=[Depends(driver_auth.signed_in)])
@@ -146,14 +146,50 @@ def board(did: str):
     offers = [o for o in all_o if o["status"] in ("confirmed", "packed") and not o.get("driver") and orders.payable(o)]
     mine = [o for o in all_o if (o.get("driver") or {}).get("id") == did]
     active = stops.plan(mine)  # the app works the first one
+    chats = messages.waiting([o["id"] for o in active])
     done = [o for o in mine if o["status"] in ("delivered", "canceled") and (o.get("updated") or 0) > day_start]
     return {
         "at": int(time.time() * 1000),
         "driver": d,
         "offers": [_view(o) for o in sorted(offers, key=lambda o: o.get("placed_at") or 0)],
-        "active": [_view(o) for o in active],
+        "active": [{**_view(o), **chats[o["id"]]} for o in active],
         "done": [{**_view(o), "finished_at": o.get("updated")} for o in sorted(done, key=lambda o: -(o.get("updated") or 0))],
     }
+
+
+class Message(BaseModel):
+    text: str = Field(max_length=messages.LONGEST)
+    key: str = Field(default="", max_length=60)  # the app's own mark for it, so a retry sends it once
+
+
+def _theirs(did: str, oid: str) -> dict | None:
+    o = orders.get(oid)
+    return o if o and (o.get("driver") or {}).get("id") == did else None
+
+
+NOT_YOURS = JSONResponse({"message": "This isn't your order any more."}, status_code=409)
+
+
+@router.get("/{did}/orders/{oid}/messages")
+def read_messages(did: str, oid: str):
+    """The driver has the conversation with this order's member open."""
+    o = _theirs(did, oid)
+    return {"messages": messages.read(oid, "driver"), "open": messages.is_open(o)} if o else NOT_YOURS
+
+
+@router.post("/{did}/orders/{oid}/messages")
+async def send_message(did: str, oid: str, req: Message):
+    """The driver writes to the member. It shows on their order page, and Val texts it to them if they aren't looking."""
+    o = _theirs(did, oid)
+    if not o:
+        return NOT_YOURS
+    try:
+        m, new = messages.send(o, "driver", o["driver"]["name"].split()[0], req.text, req.key)
+    except messages.Refused as e:
+        return JSONResponse({"message": str(e)}, status_code=409)
+    if new and not messages.watching(oid, "member"):
+        await sms_bridge.pass_on(o, m["name"], m["text"])
+    return {"messages": messages.read(oid, "driver"), "open": True}
 
 
 class IdCheck(BaseModel):

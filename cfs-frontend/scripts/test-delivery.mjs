@@ -1,19 +1,20 @@
 // The member's side of a delivery, in a real browser, at each step the driver takes. Test orders only:
 // it refuses to run unless the backend keeps orders in memory and only rehearses texts, e.g.
-//   cd cfs-backend  && VAL_OWNER_PHONES=+16025550105 NORA_SMS_DRY_RUN=1 .venv/bin/uvicorn main:app --port 8150
+//   cd cfs-backend  && VAL_OWNER_PHONES=+16025550105 VAL_DRIVER_PHONES=+16025550160 NORA_SMS_DRY_RUN=1 .venv/bin/uvicorn main:app --port 8150
 //   cd cfs-frontend && NORA_AGENT_URL=http://127.0.0.1:8150 npx next dev -p 3150
 //   cd cfs-frontend && node scripts/test-delivery.mjs [screenshot folder]
 // DRIVER=<program> sends the driver's steps through that program (<program> <order> <step>) instead of the API.
 import { execFileSync } from "node:child_process";
 import { chromium } from "playwright";
 import { adminHeader } from "./admin-sign-in.mjs";
+import { driverHeader } from "./driver-sign-in.mjs";
 import { customer, signInAs } from "./customer-sign-in.mjs";
 const U = process.env.SITE ?? "http://localhost:3150", A = process.env.AGENT ?? "http://127.0.0.1:8150", OUT = process.argv[2];
 const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok  " : "FAIL", m); };
 let admin = {};
 const call = async (path, method = "GET", body, as) => (await fetch(A + path, { method, headers: { "Content-Type": "application/json", ...admin, ...as?.headers }, body: body && JSON.stringify(body) })).json();
 if (!(await call("/sms/status")).dry_run) { console.log("This backend can send real texts. Run it as described at the top."); process.exit(1); }
-admin = await adminHeader(A);
+admin = { ...(await adminHeader(A)), ...(await driverHeader(A)) };
 const over = await call("/admin/overview");
 if (over.shared !== false || over.onfleet !== false) { console.log("This backend is live. Run it as described at the top."); process.exit(1); }
 

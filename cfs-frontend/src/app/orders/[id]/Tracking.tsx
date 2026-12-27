@@ -10,6 +10,7 @@ import { ShopHeader } from "@/components/shop/ShopHeader";
 import { ThemeSync } from "@/components/shop/ThemeToggle";
 import { DeliveryMap, type MapStop } from "@/components/DeliveryMap";
 import type { FiledTrip } from "@/lib/trip";
+import { DriverChat } from "./DriverChat";
 import { RateDriver, type Rating } from "./RateDriver";
 
 /*
@@ -248,6 +249,8 @@ export function Tracking({ id, k = "" }: { id: string; k?: string }) {
             Step {step + 1} of {STEPS.length} · {STEPS[step]}
           </p>
         )}
+
+        {driver && <DriverChat key={driver.id ?? driver.name} id={id} k={k} driver={first} live={stage !== "delivered" && stage !== "canceled"} />}
 
         <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_380px]">
           <div className="flex flex-col gap-8">
