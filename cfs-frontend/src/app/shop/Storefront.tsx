@@ -144,7 +144,7 @@ const GUEST_STILL = [
   // h can pass 100: each cut-out has clear space around the product, and the edges are clipped
   { id: "flw-001", x: 21, h: 92, y: 4 },
   { id: "edb-003", x: 47, h: 124, y: -10 },
-  { id: "cnc-009", x: 73, h: 84, y: -8 },
+  { id: "vap-033", x: 76, h: 96, y: -8 },
 ];
 
 /** DRAFT: the owner is choosing between three. The delivery-by-eight promise was removed on purpose. */
