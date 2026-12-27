@@ -57,7 +57,7 @@ def search_catalog(query=None, category=None, effects=None, strain_type=None, br
         return all((
             not category or p["category"].lower() == category.lower(),
             not strain_type or p["strain_type"].lower() == strain_type.lower(),
-            not brand or p["brand"].lower() == brand.lower(),
+            not brand or brand.strip().lower() in p["brand"].lower(),
             not format or format.lower() in p["format"].lower(),
             max_price is None or p["member_price"] <= max_price,
             not in_stock_only or p["in_stock"],

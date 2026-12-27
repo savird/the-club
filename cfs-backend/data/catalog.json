@@ -1,7 +1,7 @@
 [
   {
     "id": "flw-001",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "LA Baker Limited Harvest Flower",
     "category": "Flower",
@@ -25,7 +25,7 @@
   },
   {
     "id": "flw-002",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "Peanut Butter Gelato Limited Harvest Flower",
     "category": "Flower",
@@ -49,7 +49,7 @@
   },
   {
     "id": "flw-003",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "Glitter Bomb Limited Harvest Flower",
     "category": "Flower",
@@ -72,7 +72,7 @@
   },
   {
     "id": "flw-004",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "Sherbo Limited Harvest Flower",
     "category": "Flower",
@@ -96,7 +96,7 @@
   },
   {
     "id": "flw-005",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "Dulce BX Limited Harvest Flower",
     "category": "Flower",
@@ -359,7 +359,7 @@
   },
   {
     "id": "edb-001",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "Passion Punch Deep Sleep Live Rosin Gummies",
     "category": "Edibles",
@@ -383,7 +383,7 @@
   },
   {
     "id": "edb-002",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "Blue Raspberry Live Rosin Gummies",
     "category": "Edibles",
@@ -407,7 +407,7 @@
   },
   {
     "id": "edb-003",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "Pink Lemonade Live Rosin Gummies",
     "category": "Edibles",
@@ -431,7 +431,7 @@
   },
   {
     "id": "edb-004",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "Acai Berry 3:1:1 Live Rosin Gummies",
     "category": "Edibles",
@@ -455,7 +455,7 @@
   },
   {
     "id": "edb-005",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "Sour Green Apple Live Rosin Gummies",
     "category": "Edibles",
@@ -479,7 +479,7 @@
   },
   {
     "id": "cnc-001",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "Papaya Live Rosin Cold Cure Batter",
     "category": "Concentrates",
@@ -503,7 +503,7 @@
   },
   {
     "id": "cnc-002",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "Smelly Cat Live Rosin Cold Cure Batter",
     "category": "Concentrates",
@@ -527,7 +527,7 @@
   },
   {
     "id": "cnc-003",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "Citrus Status Live Rosin Cold Cure Batter",
     "category": "Concentrates",
@@ -550,7 +550,7 @@
   },
   {
     "id": "cnc-004",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "Rainbow Belts Live Rosin Cold Cure Batter",
     "category": "Concentrates",
@@ -574,7 +574,7 @@
   },
   {
     "id": "cnc-005",
-    "brand": "Copperstate",
+    "brand": "Copperstate Farms",
     "house_brand": true,
     "name": "Lemons Live Rosin Cold Cure Batter",
     "category": "Concentrates",

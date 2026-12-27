@@ -24,7 +24,7 @@ _TOOLS = [
                 "category": {"type": "string", "enum": CATEGORIES},
                 "effects": {"type": "array", "items": {"type": "string"}, "description": "Listed effects, e.g. relaxed, social, uplifted, calm, sleepy, focused"},
                 "strain_type": {"type": "string", "enum": ["Indica", "Sativa", "Hybrid", "CBD"]},
-                "brand": {"type": "string", "description": "e.g. 'Copperstate'"},
+                "brand": {"type": "string", "description": "e.g. 'Copperstate Farms'"},
                 "format": {"type": "string", "description": "e.g. '3.5 g', 'cartridge'"},
                 "max_price": {"type": "number", "description": "Maximum member price in dollars"},
                 "in_stock_only": {"type": "boolean"},
