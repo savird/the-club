@@ -7,13 +7,14 @@ import secrets
 import time
 from typing import Any, Literal
 
-from app.store import kv
+from app.store import kv, live
 
 KEY, HERE = "club:chat:", "club:chat:here:"
 KEEP_S = 60 * 60 * 24 * 30
 MAX = 200  # to one order
 PER_MINUTE = 10  # from one side
 LONGEST = 500
+HERE_S = 12  # how long "has it on screen" lasts after each look
 Side = Literal["driver", "member"]
 
 
@@ -41,13 +42,21 @@ def read(oid: str, side: Side | None) -> list[dict[str, Any]]:
         n = len(chat["lines"])
         kv.change(KEY + oid, lambda c: c and {**c, "seen": {**c["seen"], side: max(c["seen"][side], n)}}, KEEP_S)
     if side:
-        kv.put(HERE + f"{oid}:{side}", 1, 12)
+        kv.put(HERE + f"{oid}:{side}", 1, HERE_S)
     return [{k: m[k] for k in ("id", "from", "name", "text", "at")} for m in chat["lines"]]
 
 
 def watching(oid: str, side: Side) -> bool:
     """This side has the conversation on screen, so there's no need to tell them about a new message."""
     return bool(kv.get(HERE + f"{oid}:{side}"))
+
+
+def left(oid: str, side: Side) -> None:
+    """They closed it, so the next message is worth telling them about."""
+    try:
+        kv.delete(HERE + f"{oid}:{side}")
+    except kv.Unavailable:
+        pass  # it runs out by itself
 
 
 def send(o: dict[str, Any], side: Side, name: str, text: str, key: str = "") -> tuple[dict[str, Any], bool]:
@@ -71,6 +80,7 @@ def send(o: dict[str, Any], side: Side, name: str, text: str, key: str = "") -> 
 
     lines = (kv.change(KEY + o["id"], add, KEEP_S) or _empty())["lines"]
     if any(m["id"] == new["id"] for m in lines):
+        live.tell(o["id"])
         return new, True
     if old := next((m for m in lines if key and m["key"] == key and m["from"] == side), None):
         return old, False

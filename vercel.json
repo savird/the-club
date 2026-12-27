@@ -21,6 +21,12 @@
   },
   "rewrites": [
     {
+      "source": "/api/live/(.*)",
+      "destination": {
+        "service": "agent"
+      }
+    },
+    {
       "source": "/(.*)",
       "destination": {
         "service": "shop"

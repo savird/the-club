@@ -14,7 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.agent.turn import run_turn
-from app.api import account, admin, calls, cart, chat, data, driver, guests, onfleet, orders, sms, voice
+from app.api import account, admin, calls, cart, chat, data, driver, guests, live, onfleet, orders, sms, voice
 from app.api import ezepay as ezepay_api
 from app.channels import sms_bridge
 from app.store import admins, kv
@@ -70,3 +70,4 @@ for module in (account, chat, data, cart, guests, calls, orders, sms, admin, onf
 app.include_router(guests.team)
 app.include_router(calls.team)
 app.include_router(driver.signin)
+app.include_router(live.router)
