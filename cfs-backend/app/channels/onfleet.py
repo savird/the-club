@@ -1,11 +1,13 @@
-"""Onfleet: the delivery platform the drivers use.
+"""Onfleet: the office's view of deliveries. Drivers work in the Val Driver app, never in Onfleet's.
 
 When ONFLEET_API_KEY is set:
   - each placed order becomes an Onfleet task (the destination, the member, what to check at the door),
   - the admin's driver list is the organization's Onfleet drivers, and assigning one in the admin
     assigns the task in Onfleet,
-  - Onfleet's webhooks (driver started, delivered, failed, assigned) move the order along, and Val
-    texts the member just as when the team moves it by hand (see app/api/onfleet.py).
+  - a delivery finished in the Val Driver app is finished in Onfleet, and a driver's stops are kept in
+    the same order in both,
+  - assigning a driver in Onfleet assigns them here too, through its webhooks (see app/api/onfleet.py).
+    Onfleet can't start or finish an order here: that takes the driver app's bag and ID checks.
 Without the key, nothing here runs and the admin uses the demo roster.
 
 Onfleet never texts our members: every recipient has skipSMSNotifications, because Val does the
@@ -24,7 +26,8 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-from app.core import config
+from app.core import config, stops
+from app.store import kv
 
 log = logging.getLogger("val")
 
@@ -36,7 +39,9 @@ ENABLED = bool(KEY)
 
 
 class OnfleetError(Exception):
-    pass
+    def __init__(self, message: str, status: int = 0):
+        super().__init__(message)
+        self.status = status
 
 
 def _call(method: str, path: str, body: dict | None = None) -> Any:
@@ -61,7 +66,7 @@ def _call(method: str, path: str, body: dict | None = None) -> Any:
                 msg = " ".join(str(p) for p in (msg.get("message"), json.dumps(cause) if isinstance(cause, (dict, list)) else cause) if p)
         except Exception:
             msg = ""
-        raise OnfleetError(f"Onfleet said {e.code}{': ' + str(msg) if msg else ''}") from None
+        raise OnfleetError(f"Onfleet said {e.code}{': ' + str(msg) if msg else ''}", e.code) from None
     except (urllib.error.URLError, TimeoutError) as e:
         raise OnfleetError(f"Couldn't reach Onfleet ({e}).") from None
     return json.loads(raw) if raw else None
@@ -70,6 +75,7 @@ def _call(method: str, path: str, body: dict | None = None) -> Any:
 # ------------------------------------------------------------------ drivers
 
 _drivers: dict[str, Any] = {"at": 0.0, "list": []}
+LAST_DRIVERS = "club:onfleet:drivers"  # the last good list, for a new server that starts while Onfleet is down
 _org: dict[str, str] = {}
 
 
@@ -81,7 +87,7 @@ def drivers() -> list[dict]:
         workers = _call("GET", "/workers?filter=id,name,vehicle")
     except OnfleetError as e:
         log.warning("onfleet drivers: %s", e)
-        return _drivers["list"]
+        return _drivers["list"] or kv.get(LAST_DRIVERS) or []
     out = []
     for w in sorted(workers, key=lambda w: w.get("name", "")):
         v = w.get("vehicle") or {}
@@ -91,6 +97,8 @@ def drivers() -> list[dict]:
             "vehicle": " ".join(p for p in (v.get("color"), v.get("description")) if p) or "Vehicle not set",
             "plate": v.get("licensePlate") or "",
         })
+    if out != _drivers["list"]:
+        kv.put(LAST_DRIVERS, out)
     _drivers.update(at=time.time(), list=out)
     return out
 
@@ -147,7 +155,12 @@ def task_body(order: dict, member: dict | None, items: list[str]) -> dict:
         + f". {len(items)} line{'s' if len(items) != 1 else ''}: {'; '.join(items)}."
         " Check ID at the door: 21+ only, name must match the order."
     )
+    # Onfleet refuses a time that has already passed
+    opens, closes = (int(t * 1000) for t in stops.window(order) or (0, 0))
+    now = time.time() * 1000 + 60_000
+    times = {**({"completeAfter": opens} if opens > now else {}), **({"completeBefore": closes} if closes > now else {})}
     return {
+        **times,
         "destination": destination,
         "recipients": [_recipient(order, member)],
         "notes": notes[:9900],
@@ -164,6 +177,30 @@ def assign(task_id: str, worker_id: str | None) -> None:
     """Assign the task to a driver, or back to the unassigned pool (worker_id None)."""
     container = {"type": "WORKER", "worker": worker_id} if worker_id else {"type": "ORGANIZATION", "organization": _org_id()}
     _call("PUT", f"/tasks/{task_id}", {"container": container})
+
+
+def worker_of(task_id: str) -> str | None:
+    """Who has the task right now, or None."""
+    return _call("GET", f"/tasks/{task_id}").get("worker")
+
+
+def set_order(worker_id: str, task_ids: list[str]) -> None:
+    """Put these tasks first in the driver's list, in this order. Anything else they have stays, after them."""
+    _call("PUT", f"/containers/workers/{worker_id}", {"tasks": [0, *task_ids]})
+
+
+def finish(task_id: str, success: bool, notes: str) -> str:
+    """Close a task: "completed", or "removed". Onfleet only completes a task whose driver is on duty in
+    Onfleet's own app, which ours don't use. Then the task is deleted, so it isn't left open; the order here
+    has the record."""
+    try:
+        _call("POST", f"/tasks/{task_id}/complete", {"completionDetails": {"success": success, "notes": notes}})
+        return "completed"
+    except OnfleetError as e:
+        if e.status != 412:
+            raise
+    delete_task(task_id)
+    return "removed"
 
 
 def delete_task(task_id: str) -> None:
