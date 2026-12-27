@@ -73,6 +73,8 @@ Customers and the Val team use the same number. The approved list (`cfs-backend/
 - **By text:** text `admin`, then `help`. `exit`, or 30 minutes without a text, goes back to shopping. Add commands in `cfs-backend/app/channels/admin_text.py`.
 - **Order hours and daily cap:** owners set them at `/admin/hours`; unset means no limit. Every new order goes through `cfs-backend/app/store/pilot.py`, which refuses it outside the limits. Everything else keeps working.
 - **Driver app:** drivers sign in with a number listed in `VAL_DRIVER_PHONES` and the code Val texts to it. It opens the driver app only, and removing a number signs it out right away.
+- **Stop order:** `cfs-backend/app/core/stops.py` puts each driver's orders in order (earlier window first, then the shortest drive). The driver app and Onfleet both follow it.
+- **Onfleet:** with `ONFLEET_API_KEY` set, orders, drivers, windows, stop order and finished deliveries show there. Onfleet can assign a driver but never start or finish an order: that takes the ID check in the driver app.
 - **Support calls:** the text "I'm working" makes calls ring that person's phone; `off` stops them, and `hand off to Sam` or `swap Alex for Sam` puts someone else on. The same is under Calls on the dashboard. This only routes calls; it isn't the POS time clock. A missed caller's number is texted to whoever is on.
 - **A caller's cart:** guests read out the 4-character code on their screen. Text `add 2 LA Baker to K7PM`, or open the code under Calls. While someone is on the phone with a caller, texts don't need the code.
 - **Tests:** from `cfs-backend/`, `.venv/bin/python -m unittest discover -s tests -t .` (nothing is really texted).

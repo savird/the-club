@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { plateCutout, type Product } from "@/lib/data";
+import { facts, plateCutout, type Product } from "@/lib/data";
 import { ProductArt } from "@/components/ProductArt";
 import { useShop } from "./ShopState";
 import { ProductPrice } from "./Price";
@@ -66,7 +66,7 @@ export function ProductCard({ p, compact = false }: { p: Product; compact?: bool
           </Link>
         </h3>
         <p className="mt-1.5 text-[12px] text-[var(--color-muted)]">
-          {p.brand} · {p.strain_type} · {p.potency.split(" · ")[0]}
+          {facts(p.brand, p.strain_type, p.potency.split(" · ")[0] || p.format)}
         </p>
         <div className="mt-3">
           <ProductPrice p={p} size={15} quiet />

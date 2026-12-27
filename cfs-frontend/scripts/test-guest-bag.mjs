@@ -13,7 +13,7 @@ const members = await Promise.all(["Ana", "Ben", "Cam"].map((first) => customer(
 const admin = await adminHeader(A);
 const post = (u, b, method = "POST", as) => fetch(`${A}${u}`, { method, headers: { "Content-Type": "application/json", ...as?.headers, ...(u.startsWith("/admin") ? admin : {}) }, body: JSON.stringify(b) });
 const cart = async (q) => { const r = await (typeof q === "string" ? fetch(`${A}/cart?${q}`) : fetch(`${A}/cart`, { headers: q.headers })); return r.ok ? (await r.json()).lines.map((l) => `${l.id}x${l.qty}`).sort().join() : r.status; };
-const [X, Y, Z] = ["edb-003", "flw-001", "vap-001"];
+const [X, Y, Z] = ["edb-003", "flw-001", "vap-003"];
 const line = (...ids) => ids.map((id) => ({ id, qty: 1 }));
 
 const b = await chromium.launch({ channel: "chrome" });

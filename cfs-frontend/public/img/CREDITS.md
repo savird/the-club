@@ -12,4 +12,4 @@ The demo uses no photography.
 
 ## Products
 
-- data/catalog.json and public/img/products: 29 products (names, brands, descriptions, photos, THC/CBD, sizes, retail prices) from the Sol Flower Shea menu (livewithsol.com), used with permission from the founder of Copperstate Farms. Each entry keeps its source_url. Ratings, review counts, member prices and bundles are demo values.
+- data/catalog.json, data/profiles.json and public/img/products: names, brands, descriptions, photos, lab results, sizes and retail prices from the Sol Flower Tempe University menu (livewithsol.com), read once on 2026-12-27 by inventory_scraper/scrape_sol_university.py; products marked `retired` came from the earlier Shea menu. Used with permission from the founder of Copperstate Farms. Each entry keeps its source_url. Member prices are 70% of the regular retail price. The ratings and review counts on the first 29 products are demo values; the rest have none.

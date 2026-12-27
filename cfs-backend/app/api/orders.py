@@ -77,7 +77,7 @@ def orders_get(oid: str, k: str = "", me: dict | None = Depends(member_auth.mayb
     out["address_at"] = o.get("address_at")
     out["total"], out["tip"] = o.get("total") or 0, o.get("tip") or 0
     out["promo"] = o.get("promo")
-    out["tracking"] = (o.get("onfleet") or {}).get("tracking")  # Onfleet's live driver map, once connected
+    out["tracking"] = None  # Onfleet's map follows drivers in Onfleet's own app, and ours use Val Driver
     out["steps"] = o.get("steps") or {}
     out["eta"] = driver.drive_minutes(o)  # None: the page shows the delivery window instead
     out["rating"] = {k: o["rating"].get(k) for k in ("stars", "comment")} if o.get("rating") else None

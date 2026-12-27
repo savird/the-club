@@ -10,7 +10,7 @@ const until = async (fn, ms = 12000) => { const end = Date.now() + ms; while (Da
 const post = async (path, body, method = "POST", who) => { const r = await fetch(`${A}${path}`, { method, headers: { "Content-Type": "application/json", ...who?.headers }, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
 const sms = await fetch(`${A}/sms/status`).then((r) => r.json()).catch(() => ({}));
 if (sms.active && !sms.dry_run) { console.log("This backend can send real texts. Use a throwaway one."); process.exit(1); }
-const CART = [{ id: "edb-003", qty: 1 }, { id: "flw-001", qty: 2 }]; // $55.65 of products: priced, but over the $50 limit
+const CART = [{ id: "edb-003", qty: 1 }, { id: "flw-001", qty: 2 }]; // $57.75 of products: priced, but over the $50 limit
 const SMALL = [{ id: "edb-003", qty: 1 }, { id: "flw-001", qty: 1 }];
 const bankWords = /\bchase\b|ezepay|western alliance|••••|routing number|linked bank|pay by bank|\bACH\b/i;
 const b = await chromium.launch({ channel: "chrome" });
@@ -47,13 +47,13 @@ async function checkout(name, m, viewport) {
   const lines = async () => Object.fromEntries(await Promise.all(["items", "fee", "tip", "tax", "total"].map(async (k) => [k, await amount(k)])));
   const adds = (l, off = 0) => Math.round((l.items - off + l.fee + l.tip + l.tax) * 100) === Math.round(l.total * 100);
   let l = await lines();
-  ok(l.items === 55.65 && l.fee === 2.78 && l.tip === 10.02 && l.tax === 13.97 && l.total === 82.42, `${name}: shows the approved amounts`);
+  ok(l.items === 57.75 && l.fee === 2.89 && l.tip === 10.4 && l.tax === 14.5 && l.total === 85.54, `${name}: shows the approved amounts`);
   const text = await p.locator("main").innerText();
   ok(!/estimated tax/i.test(text) && /\bTax\b/.test(text), `${name}: the label is "Tax"`);
   ok(!bankWords.test(text), `${name}: nothing looks like a bank connection`);
   await p.getByRole("switch").check({ force: true });
   l = await lines();
-  ok(l.items === 52.87 && l.total === 78.3 && adds(l), `${name}: Subscribe & Save takes 5% off after the box`);
+  ok(l.items === 54.86 && l.total === 81.24 && adds(l), `${name}: Subscribe & Save takes 5% off after the box`);
   await p.getByText("Custom", { exact: true }).click();
   await p.getByLabel("Custom tip in dollars").fill("7.25");
   l = await lines();

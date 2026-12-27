@@ -13,7 +13,8 @@ export type Category =
   | "Edibles"
   | "Concentrates"
   | "Tinctures"
-  | "Topicals";
+  | "Topicals"
+  | "Accessories";
 
 export type Product = {
   id: string;
@@ -21,7 +22,8 @@ export type Product = {
   house_brand: boolean;
   name: string;
   category: Category;
-  strain_type: "Indica" | "Sativa" | "Hybrid" | "CBD";
+  /** Empty when the menu lists none (accessories, some drinks). */
+  strain_type: "Indica" | "Sativa" | "Hybrid" | "CBD" | "";
   format: string;
   potency: string;
   effects: string[];
@@ -32,10 +34,13 @@ export type Product = {
   description: string;
   image: string;
   rating: number;
+  /** 0 for a product nobody has rated: show no rating then. */
   review_count: number;
   source_url?: string;
   /** Optional second photograph (detail, texture, open pack). Shown on hover in the product grid. */
   image_alt?: string;
+  /** No longer sold: left out of the shop, still found by id for orders that have it. */
+  retired?: boolean;
 };
 
 
@@ -91,14 +96,17 @@ export type ShopData = {
  * made from the menu photos). The alternate plate is a close detail of the same pack on a deeper ground,
  * used until a real second photograph is supplied as `image_alt` in the catalog.
  */
-export const plateImage = (image: string) => image.replace(/^\/img\/products\/([^/]+)\.jpg$/, "/img/products/editorial/$1.jpg");
+/** Photos from the store's menu (public/img/products/menu, made by inventory_scraper) come as a square .jpg and
+ * a 4:5 cut-out .webp of the same name; the cut-out serves for every plate. */
+const menuCut = (image: string) => image.replace(/^(\/img\/products\/menu\/[^/]+)\.jpg$/, "$1.webp");
+export const plateImage = (image: string) => menuCut(image).replace(/^\/img\/products\/([^/]+)\.jpg$/, "/img/products/editorial/$1.jpg");
 /** The same plate with its grey ground cut out (public/img/products/cutout, made by scripts/cutout-plates.py),
  * so a tile can sit on the page colour and show the grey only on hover. */
-export const plateCutout = (image: string) => image.replace(/^\/img\/products\/([^/]+)\.jpg$/, "/img/products/cutout/$1.webp");
+export const plateCutout = (image: string) => menuCut(image).replace(/^\/img\/products\/([^/]+)\.jpg$/, "/img/products/cutout/$1.webp");
 export const plateAlt = (p: { image: string; image_alt?: string }) =>
-  p.image_alt ?? p.image.replace(/^\/img\/products\/([^/]+)\.jpg$/, "/img/products/editorial/$1-alt.jpg");
+  p.image_alt ?? menuCut(p.image).replace(/^\/img\/products\/([^/]+)\.jpg$/, "/img/products/editorial/$1-alt.jpg");
 
-const CATEGORY_NAMES: Category[] = ["Flower", "Pre-rolls", "Vapes", "Edibles", "Concentrates", "Topicals"];
+const CATEGORY_NAMES: Category[] = ["Flower", "Pre-rolls", "Vapes", "Edibles", "Concentrates", "Topicals", "Accessories"];
 
 export const EFFECTS = ["Relaxed", "Calm", "Happy", "Sleepy", "Energetic", "Creative", "Focused"];
 export let BRANDS: string[] = [];
@@ -106,8 +114,13 @@ export let BRANDS: string[] = [];
 
 export let PRODUCTS: Product[] = [];
 
-export const byId = (id: string) => PRODUCTS.find((x) => x.id === id)!;
-export const findProduct = (id: string) => PRODUCTS.find((x) => x.id === id);
+/** Every product by id, the retired ones too, so an old order still reads right. */
+let ALL = new Map<string, Product>();
+export const byId = (id: string) => ALL.get(id)!;
+export const findProduct = (id: string) => ALL.get(id);
+
+/** A product's facts on one line, leaving out what it doesn't have. */
+export const facts = (...parts: string[]) => parts.filter(Boolean).join(" · ");
 
 export let CATEGORIES: { name: Category; count: number }[] = [];
 
@@ -188,8 +201,10 @@ let loaded: ShopData | null = null;
 export function setData(d: ShopData) {
   if (loaded === d) return;
   loaded = d;
-  const { catalog, bundles, persona, settings, limits, compliance } = d;
+  const { bundles, persona, settings, limits, compliance } = d;
+  const catalog = d.catalog.filter((p) => !p.retired);
   PRODUCTS = catalog;
+  ALL = new Map(d.catalog.map((p) => [p.id, p]));
   BRANDS = [...new Set(catalog.map((p) => p.brand))].sort();
   CATEGORIES = CATEGORY_NAMES.map((name) => ({ name, count: catalog.filter((x) => x.category === name).length }));
   BUNDLES = bundles;
