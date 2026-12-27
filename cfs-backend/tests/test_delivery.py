@@ -27,7 +27,7 @@ assert not kv.SHARED and not onfleet.ENABLED and sms_bridge.DRY_RUN, "refusing t
 
 c = TestClient(app)
 ID_OK = {"valid_id": True, "age_21": True, "name_match": True, "dob": "1990-01-01"}
-LINES = [{"id": "vap-001", "qty": 1}, {"id": "edb-003", "qty": 1}]
+LINES = [{"id": "vap-003", "qty": 1}, {"id": "edb-003", "qty": 1}]
 BANK = {"routing": "021000021", "account": "000123456789"}  # a made-up account
 
 

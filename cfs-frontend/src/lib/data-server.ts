@@ -13,6 +13,15 @@ async function fetchData(): Promise<ShopData> {
   return (await r.json()) as ShopData;
 }
 
+/** What every page sends to the browser: the shop's data without the long parts only a product's own page
+ *  shows (its description and lab results, which that page passes along itself). */
+let slim: { of: ShopData; data: ShopData } | null = null;
+export function browserData(data: ShopData): ShopData {
+  if (slim?.of !== data)
+    slim = { of: data, data: { ...data, profiles: undefined, catalog: data.catalog.map((p) => ({ ...p, description: "", source_url: undefined })) } };
+  return slim.data;
+}
+
 /** The shop's data, with every export of lib/data.ts filled in. Await it before reading them on the server. */
 export async function loadData(): Promise<ShopData> {
   if (cache && Date.now() - cache.at < FRESH_MS) return cache.data;

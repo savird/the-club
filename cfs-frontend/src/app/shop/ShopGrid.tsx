@@ -8,6 +8,9 @@ import { DeliveryNote } from "@/components/DeliveryNote";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { Storefront } from "./Storefront";
 
+const PAGE = 48; // cards shown at first, and added by each "Show more"
+const TOP_PRICE = 80; // the slider's right end: no limit
+
 type Sort = "featured" | "price-asc" | "price-desc" | "rating";
 
 function Filters({
@@ -47,7 +50,7 @@ function Filters({
 
       <fieldset>
         <legend className="text-[13px] font-medium">Brand</legend>
-        <ul className="mt-3 space-y-1">
+        <ul className="mt-3 max-h-[260px] space-y-1 overflow-y-auto">
           {BRANDS.map((b) => (
             <li key={b}>
               <label className="flex cursor-pointer items-center gap-3 py-1 text-[14px] text-[var(--color-ivory)]/85">
@@ -61,12 +64,12 @@ function Filters({
 
       <div>
         <label htmlFor="price" className="flex items-baseline justify-between text-[13px] font-medium">
-          Max price <span className="num text-[14px]">${maxPrice}</span>
+          Max price <span className="num text-[14px]">{maxPrice < TOP_PRICE ? `$${maxPrice}` : "Any"}</span>
         </label>
-        <input id="price" type="range" min={10} max={80} value={maxPrice} onChange={(e) => setMaxPrice(+e.target.value)} className="mt-3 w-full accent-[var(--color-brass)]" />
+        <input id="price" type="range" min={10} max={TOP_PRICE} value={maxPrice} onChange={(e) => setMaxPrice(+e.target.value)} className="mt-3 w-full accent-[var(--color-brass)]" />
         <div className="tnum mt-1 flex justify-between text-[12px] text-[var(--color-faint)]">
           <span>$10</span>
-          <span>$80</span>
+          <span>${TOP_PRICE}+</span>
         </div>
       </div>
 
@@ -81,7 +84,7 @@ function Filters({
 export function ShopGrid({ category, q }: { category: string | null; q: string }) {
   const [effects, setEffects] = useState<string[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
-  const [maxPrice, setMaxPrice] = useState(80);
+  const [maxPrice, setMaxPrice] = useState(TOP_PRICE);
   const [inStock, setInStock] = useState(false);
   const [sort, setSort] = useState<Sort>("featured");
   const [drawer, setDrawer] = useState(false);
@@ -97,7 +100,7 @@ export function ShopGrid({ category, q }: { category: string | null; q: string }
         (!needle || [p.name, p.brand, p.category, p.strain_type, ...p.flavor, ...p.effects].join(" ").toLowerCase().includes(needle)) &&
         (effects.length === 0 || effects.some((e) => p.effects.includes(e.toLowerCase()))) &&
         (brands.length === 0 || brands.includes(p.brand)) &&
-        p.member_price <= maxPrice &&
+        (maxPrice >= TOP_PRICE || p.member_price <= maxPrice) &&
         (!inStock || p.in_stock),
     );
     if (sort === "price-asc") out.sort((a, b) => a.member_price - b.member_price);
@@ -106,11 +109,16 @@ export function ShopGrid({ category, q }: { category: string | null; q: string }
     return out;
   }, [category, q, effects, brands, maxPrice, inStock, sort]);
 
-  const filterCount = effects.length + brands.length + (maxPrice < 80 ? 1 : 0) + (inStock ? 1 : 0);
+  // a new search or filter starts again from the first page
+  const listKey = items.map((p) => p.id).join();
+  const [more, setMore] = useState({ key: "", pages: 1 });
+  const shown = PAGE * (more.key === listKey ? more.pages : 1);
+
+  const filterCount = effects.length + brands.length + (maxPrice < TOP_PRICE ? 1 : 0) + (inStock ? 1 : 0);
   const clear = () => {
     setEffects([]);
     setBrands([]);
-    setMaxPrice(80);
+    setMaxPrice(TOP_PRICE);
     setInStock(false);
   };
   const filterProps = {
@@ -178,14 +186,22 @@ export function ShopGrid({ category, q }: { category: string | null; q: string }
             </div>
           </div>
         ) : (
-          <ul key={items.map((p) => p.id).join()} className="mt-12 grid grid-cols-2 gap-x-4 gap-y-14 sm:gap-x-6 md:grid-cols-3 xl:grid-cols-4">
-            {items.map((p, i) => (
+          <ul key={listKey} className="mt-12 grid grid-cols-2 gap-x-4 gap-y-14 sm:gap-x-6 md:grid-cols-3 xl:grid-cols-4">
+            {items.slice(0, shown).map((p, i) => (
               // results ease in one after another whenever the filters change
-              <li key={p.id} className="flex animate-[fade-up_700ms_var(--ease-out)_both]" style={{ animationDelay: `${Math.min(i, 12) * 45}ms` }}>
+              <li key={p.id} className="flex animate-[fade-up_700ms_var(--ease-out)_both]" style={{ animationDelay: `${Math.min(i % PAGE, 12) * 45}ms` }}>
                 <ProductCard p={p} />
               </li>
             ))}
           </ul>
+        )}
+        {items.length > shown && (
+          <div className="mt-16 text-center">
+            <p className="tnum text-[13px] text-[var(--color-muted)]">{shown} of {items.length}</p>
+            <button className="btn btn-outline mt-4" onClick={() => setMore({ key: listKey, pages: shown / PAGE + 1 })} data-show-more>
+              Show more
+            </button>
+          </div>
         )}
       </main>
 

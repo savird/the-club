@@ -10,7 +10,8 @@ from app.agent import shop
 from app.store import accounts, guests, orders
 
 SLOTS: dict[str, list[str]] = config.load("settings.json")["delivery_slots"]
-CATEGORIES = ["Flower", "Pre-rolls", "Vapes", "Edibles", "Concentrates", "Topicals"]
+CATEGORIES = ["Flower", "Pre-rolls", "Vapes", "Edibles", "Concentrates", "Topicals", "Accessories"]
+MOST_HITS = 24  # the menu runs to hundreds; the model reads the best matches and can narrow the search
 Emit = Callable[[dict], None]
 
 _TOOLS = [
@@ -257,7 +258,10 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
     match name:
         case "search_catalog":
             hits = shop.search_catalog(**a)
-            return _json({"count": len(hits), "products": hits})
+            out = {"count": len(hits), "products": hits[:MOST_HITS]}
+            if len(hits) > MOST_HITS:
+                out["note"] = f"The first {MOST_HITS} of {len(hits)} matches. Narrow it with category, strain_type, effects, brand, format or max_price to see others."
+            return _json(out)
         case "get_product":
             p = shop.BY_ID.get(a["id"])
             return _json(shop.product_view(p)) if p else _missing(a["id"])
