@@ -1,7 +1,7 @@
 // Server-only: the dashboard's sign-in. An admin signs in with an approved number and a code Val texts
 // to it; the backend returns a random session token, kept here in an httpOnly cookie. Every request
 // passes it back, and the backend checks that the number is still on the list and what its role allows,
-// so removing a number signs it out. (auth.ts next door is the driver app's separate sign-in.)
+// so removing a number signs it out. (lib/driver/session.ts is the driver app's separate sign-in.)
 import { agentFetch, agentProxy } from "@/lib/agent/upstream";
 
 const COOKIE = "val_admin";
