@@ -51,7 +51,7 @@ function Filters({
 
       <fieldset>
         <legend className="text-[13px] font-medium">Brand</legend>
-        <ul className="mt-3 max-h-[260px] space-y-1 overflow-y-auto">
+        <ul className="-mx-1 mt-3 max-h-[260px] space-y-1 overflow-y-auto px-1">
           {BRANDS.map((b) => (
             <li key={b}>
               <label className="flex cursor-pointer items-center gap-3 py-1 text-[14px] text-[var(--color-ivory)]/85">
