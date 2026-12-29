@@ -7,6 +7,7 @@ import { Check, IdCard, MapPin, MessageCircle, Repeat, Truck } from "lucide-reac
 import { BoxMeter } from "@/components/cart";
 import { PERSONA, PRODUCTS, SERVICE_FEE_PCT, SUBSCRIBE, byId, everyLabel, facts, money, plateAlt, plateImage, subscribePrice, type LabProfile as Lab, type Product } from "@/lib/data";
 import { arrives, isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
+import { canAdd, STOCK_LABEL, stockOf } from "@/lib/stock";
 import { DeliveryNote } from "@/components/DeliveryNote";
 import { LabProfile } from "@/components/shop/LabProfile";
 import { ProductArt } from "@/components/ProductArt";
@@ -258,6 +259,8 @@ export function ProductDetail({ id, description, lab }: { id: string; descriptio
   const { add, lines, setChatOpen } = useShop();
   const [qty, setQty] = useState(1);
   const { member } = useSession();
+  const stock = stockOf(p);
+  const available = canAdd(p);
   const inCart = lines.find((l) => l.id === p.id)?.qty ?? 0;
   const dist = distribution(p.rating);
   const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -309,13 +312,13 @@ export function ProductDetail({ id, description, lab }: { id: string; descriptio
             <DeliveryNote className="mt-1.5" />
           </div>
 
-          <p className={`mt-6 text-[13px] ${p.in_stock ? "text-[var(--color-ivory)]" : "text-[var(--color-clay)]"}`}>
-            <span className={`mr-2 inline-block size-1.5 rounded-full align-middle ${p.in_stock ? "bg-[var(--color-sage)]" : "bg-[var(--color-clay)]"}`} aria-hidden />
-            {p.in_stock ? "In stock" : "Out of stock"}
+          <p className={`mt-6 text-[13px] ${available ? "text-[var(--color-ivory)]" : "text-[var(--color-clay)]"}`}>
+            <span className={`mr-2 inline-block size-1.5 rounded-full align-middle ${stock === "in_stock" ? "bg-[var(--color-sage)]" : available ? "bg-[var(--color-faint)]" : "bg-[var(--color-clay)]"}`} aria-hidden />
+            {STOCK_LABEL[stock]}
           </p>
           {inCart > 0 && <p className="mt-1.5 text-[13px] text-[var(--color-muted)]">{inCart} already in your cart</p>}
 
-          {p.in_stock ? (
+          {available ? (
             <BuyOptions p={p} qty={qty} setQty={setQty} member={member} onAdd={() => add(p.id, qty)} onBuyNow={(subscribeWeeks) => {
               add(p.id, qty);
               router.push(subscribeWeeks ? `/checkout?subscribe=${subscribeWeeks}` : "/checkout");

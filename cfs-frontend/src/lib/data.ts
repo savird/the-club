@@ -31,6 +31,8 @@ export type Product = {
   retail_price: number;
   member_price: number;
   in_stock: boolean;
+  /** From the backend's getStock(). Read it through lib/stock.ts. */
+  stock?: { status: "in_stock" | "out_of_stock" | "unknown"; checkedAt: string | null };
   description: string;
   image: string;
   rating: number;
@@ -121,6 +123,9 @@ export const findProduct = (id: string) => ALL.get(id);
 
 /** A product's facts on one line, leaving out what it doesn't have. */
 export const facts = (...parts: string[]) => parts.filter(Boolean).join(" · ");
+
+/** The maker's name as cards and the bag show it. The house range goes without one: it's simply Val's. */
+export const cardBrand = (p: Product) => (p.house_brand || /^copper ?state/i.test(p.brand) ? "" : p.brand);
 
 export let CATEGORIES: { name: Category; count: number }[] = [];
 

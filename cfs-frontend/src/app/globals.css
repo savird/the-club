@@ -162,6 +162,10 @@ html { transition: background-color 240ms; scroll-behavior: smooth; }
   0% { transform: translateY(-100%); }
   60%, 100% { transform: translateY(200%); }
 }
+@keyframes hint-bob {
+  0%, 100% { transform: none; }
+  50% { transform: translateY(4px); }
+}
 @keyframes caret {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
@@ -494,8 +498,11 @@ html { transition: background-color 240ms; scroll-behavior: smooth; }
   --color-ivory: #111111;
   --color-canvas: #faf9f6;
   --color-muted: rgb(17 17 17 / 0.74);
+  --color-brass: #111111;
+  --color-on-brass: #faf9f6;
   color: #111111;
 }
+:root[data-theme="dark"] .val-hero .btn-primary::before { background: var(--color-charcoal); }
 
 /* Dark theme: product plates stay warm-light (they are photographs) but sit a touch lower */
 :root[data-theme="dark"] .plate > img, :root[data-theme="dark"] .plate-dim { filter: brightness(0.92); }

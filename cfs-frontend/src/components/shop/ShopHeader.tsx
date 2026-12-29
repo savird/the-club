@@ -206,7 +206,7 @@ function Header() {
           </Link>
         </div>
 
-        <Wordmark href="/shop" className="justify-self-start md:justify-self-center" />
+        <Wordmark className="justify-self-start md:justify-self-center" />
 
         <nav aria-label="Account" className="flex items-center justify-end gap-1 sm:gap-3">
           <ThemeToggle />

@@ -9,7 +9,8 @@ import { useCall } from "@/components/useCall";
 import { ensureGuest } from "@/lib/guest";
 import { sentenceSplitter, speechChunks, useVoice, type Spoken } from "./voice";
 import { liveSupported, useLiveVoice } from "./live";
-import { PERSONA, bundleFor, byId, facts, money } from "@/lib/data";
+import { PERSONA, bundleFor, byId, cardBrand, facts, money } from "@/lib/data";
+import { canAdd, STOCK_LABEL, stockOf } from "@/lib/stock";
 import type { ValEvent, Pick } from "@/lib/agent/events";
 import { ValAvatar } from "@/components/brand";
 import { ProductArt } from "@/components/ProductArt";
@@ -52,17 +53,17 @@ function PickCard({ id, reason }: { id: string; reason: string }) {
           {p.name}
         </Link>
         <p className="text-[12px] text-[var(--color-muted)]">
-          {facts(p.brand, p.strain_type, p.potency.split(" · ")[0], p.format)}
+          {facts(cardBrand(p), p.strain_type, p.potency.split(" · ")[0], p.format)}
         </p>
         <p className="mt-1 text-[13px] leading-snug text-[var(--color-ivory)]/85">{reason}</p>
-        {!p.in_stock && <p className="mt-1 text-[12px] font-medium text-[var(--color-clay)]">Out of stock</p>}
+        {stockOf(p) !== "in_stock" && <p className="mt-1 text-[12px] font-medium text-[var(--color-clay)]">{STOCK_LABEL[stockOf(p)]}</p>}
         <div className="mt-2 flex items-end justify-between gap-2">
           <ProductPrice p={p} size={15} />
           {inCart ? (
             <span className="inline-flex items-center gap-1 text-[13px] text-[var(--color-muted)]">
               <Check size={14} className="text-[var(--color-brass)]" aria-hidden /> In cart
             </span>
-          ) : p.in_stock ? (
+          ) : canAdd(p) ? (
             <button
               data-pick-add={p.id}
               className="btn btn-sm btn-outline h-8"

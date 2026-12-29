@@ -3,7 +3,8 @@
 import { useRef } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { facts, plateCutout, type Product } from "@/lib/data";
+import { cardBrand, facts, plateCutout, type Product } from "@/lib/data";
+import { canAdd, STOCK_LABEL, stockOf } from "@/lib/stock";
 import { ProductArt } from "@/components/ProductArt";
 import { useShop } from "./ShopState";
 import { ProductPrice } from "./Price";
@@ -15,6 +16,8 @@ import { flyToCart } from "./motion";
  */
 export function ProductCard({ p, compact = false }: { p: Product; compact?: boolean }) {
   const { lines, add } = useShop();
+  const stock = stockOf(p);
+  const available = canAdd(p);
   const inCart = lines.some((l) => l.id === p.id);
   const art = useRef<HTMLAnchorElement>(null);
   // Adding from a card keeps you browsing: the photo flies into the cart instead of opening it.
@@ -33,16 +36,16 @@ export function ProductCard({ p, compact = false }: { p: Product; compact?: bool
             // eslint-disable-next-line @next/next/no-img-element
             <img src={plateCutout(p.image)} alt="" loading="lazy" decoding="async" />
           ) : (
-            <ProductArt category={p.category} brand={p.brand} className="absolute inset-0 size-full" />
+            <ProductArt category={p.category} brand={cardBrand(p)} className="absolute inset-0 size-full" />
           )}
         </Link>
-        {!p.in_stock && (
+        {!available && (
           <span className="pointer-events-none absolute top-3.5 left-3.5 text-[12px] text-[#111111]/75">Out of stock</span>
         )}
         {!compact && (
           <div className="plate-reveal px-3.5">
             <div className="flex w-full bg-[#FAF9F6]/92 text-[#111111] backdrop-blur-[6px]">
-              {p.in_stock ? (
+              {available ? (
                 <button onClick={addHere} className="smallcaps flex h-11 flex-1 items-center justify-center gap-2 transition-colors hover:bg-[#111111] hover:text-[#FAF9F6]" aria-label={`${addLabel}, ${p.name}`}>
                   {inCart && <Check size={13} strokeWidth={1.5} aria-hidden />}
                   {inCart ? "Add another" : "Quick add"}
@@ -66,16 +69,19 @@ export function ProductCard({ p, compact = false }: { p: Product; compact?: bool
           </Link>
         </h3>
         <p className="mt-1.5 text-[12px] text-[var(--color-muted)]">
-          {facts(p.brand, p.strain_type, p.potency.split(" · ")[0] || p.format)}
+          {facts(cardBrand(p), p.strain_type, p.potency.split(" · ")[0] || p.format)}
         </p>
         <div className="mt-3">
           <ProductPrice p={p} size={15} quiet />
         </div>
+        <p className={`mt-2 text-[12px] ${available ? "text-[var(--color-muted)]" : "text-[var(--color-clay)]"}`} data-stock={stock}>
+          {STOCK_LABEL[stock]}
+        </p>
 
         {/* Touch screens: no hover, so the add action is always here */}
         {!compact && (
           <div className="mt-auto pt-4 [@media(hover:hover)_and_(pointer:fine)]:hidden">
-            {p.in_stock ? (
+            {available ? (
               <button onClick={addHere} className="btn-text smallcaps inline-flex items-center gap-1.5" aria-label={`${addLabel}, ${p.name}`}>
                 {inCart && (
                   <span className="added-in inline-flex">

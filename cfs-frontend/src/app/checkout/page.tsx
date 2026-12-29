@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, Lock, MapPin, Plus, Repeat } from "lucide-react";
-import { DELIVERY_SLOTS, PERSONA, SERVICE_FEE_PCT, SUBSCRIBE, byId, everyLabel, limitProblem, money } from "@/lib/data";
+import { DELIVERY_SLOTS, PERSONA, SERVICE_FEE_PCT, SUBSCRIBE, byId, cardBrand, everyLabel, facts, limitProblem, money } from "@/lib/data";
+import { STOCK_LABEL, stockOf } from "@/lib/stock";
 import { orderTotals } from "@/lib/pricing";
 import { isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
 import { saveAddress } from "@/lib/account";
@@ -346,7 +347,7 @@ export default function Checkout() {
       )}
       <header className="bar border-b border-[var(--color-hairline)]">
         <div className="container-club flex h-[76px] items-center justify-between gap-4">
-          <Wordmark href="/shop" />
+          <Wordmark />
           <ol className="hidden items-center gap-2 text-[13px] md:flex" aria-label="Checkout steps">
             {[
               { k: "Membership", done: session.member, on: phase === "gate" || phase === "welcome" },
@@ -527,7 +528,7 @@ export default function Checkout() {
                       <input
                         id="promo"
                         value={codeText}
-                        onChange={(e) => { setCodeText(e.target.value); setCodeError(null); }}
+                        onChange={(e) => { setCodeText(e.target.value.toUpperCase()); setCodeError(null); }}
                         autoComplete="off"
                         autoCapitalize="characters"
                         spellCheck={false}
@@ -555,7 +556,8 @@ export default function Checkout() {
                       </div>
                       <div>
                         <p className="font-medium">{p.name}</p>
-                        <p className="text-[13px] text-[var(--color-muted)]">{p.brand} · {p.format}</p>
+                        <p className="text-[13px] text-[var(--color-muted)]">{facts(cardBrand(p), p.format)}</p>
+                        {stockOf(p) !== "in_stock" && <p className="mt-0.5 text-[12px] text-[var(--color-clay)]" data-stock={stockOf(p)}>{STOCK_LABEL[stockOf(p)]}</p>}
                         <div className="mt-2 flex items-center gap-4">
                           <Stepper qty={l.qty} label={p.name} onChange={(q) => setLineQty(l.id, q)} />
                           <RemoveButton name={p.name} onClick={() => remove(l.id)} />

@@ -13,7 +13,7 @@ export function SiteHeader({ variant = "public" }: { variant?: "public" | "membe
       }
     >
       {overlay ? (
-        // landing page: just the logo, centered
+        // landing page: just the wordmark, centered
         <div className="container-club flex h-[84px] items-center justify-center">
           <Wordmark />
         </div>
@@ -28,8 +28,8 @@ export function SiteHeader({ variant = "public" }: { variant?: "public" | "membe
           ) : (
             <>
               <Link href="/shop" className="nav-link">Shop</Link>
-              <Link href="/#how" className="nav-link">The concierge</Link>
-              <Link href="/#plans" className="nav-link">Membership</Link>
+              <Link href="/welcome#how" className="nav-link">The concierge</Link>
+              <Link href="/welcome#plans" className="nav-link">Membership</Link>
             </>
           )}
         </nav>
@@ -56,11 +56,12 @@ export function SiteHeader({ variant = "public" }: { variant?: "public" | "membe
 const footerColumns = (): { title: string; links: [string, string][] }[] => [
   {
     title: "The shelf",
-    links: [["Everything", "/shop"], ...CATEGORIES.slice(0, 5).map((c) => [c.name, `/shop?category=${encodeURIComponent(c.name)}`] as [string, string])],
+    links: [["Shop everything", "/shop"], ...CATEGORIES.slice(0, 5).map((c) => [c.name, `/shop?category=${encodeURIComponent(c.name)}`] as [string, string])],
   },
   {
     title: "Val",
     links: [
+      ["Meet Val", "/welcome"],
       ["Request membership", "/join"],
       ["Sign in", "/signin"],
       ["Subscribe & Save", "/account/subscriptions"],
@@ -91,7 +92,7 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
         <div className="md:col-span-5">
           <p className="display text-[34px] leading-[1.08] sm:text-[40px]">A private house for the evening ahead.</p>
           <p className="mt-5 max-w-[38ch] text-[14px] text-[var(--color-muted)]">
-            Members-only delivery from Copperstate Farms, an Arizona grower, with a concierge who knows the shelf.
+            Members-only delivery from Val, with a concierge who knows the shelf.
           </p>
         </div>
         <nav aria-label="Footer" className="grid grid-cols-2 gap-10 sm:grid-cols-3 md:col-span-6 md:col-start-7">

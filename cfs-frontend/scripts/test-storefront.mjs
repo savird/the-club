@@ -1,0 +1,177 @@
+// The first page, "Shop everything", product cards and checkout labels, on phone, tablet and desktop, light and dark.
+// Same throwaway setup as test-bag-remove.mjs. SHOTS=<folder> saves screenshots. ONLY=home|shop|checkout runs one part.
+// UNKNOWN=<product id> names a product the backend reports with unknown stock, if there is one.
+import { chromium } from "playwright";
+import { customer, signInAs } from "./customer-sign-in.mjs";
+const U = process.env.SITE ?? "http://localhost:3203";
+const A = process.env.AGENT ?? "http://127.0.0.1:8203";
+const { SHOTS, ONLY, UNKNOWN } = process.env;
+const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok   " : "FAIL ", m); };
+const sms = await fetch(`${A}/sms/status`).then((r) => r.json()).catch(() => ({}));
+if (sms.active && !sms.dry_run) { console.log("This backend can send real texts. Use a throwaway one."); process.exit(1); }
+const { catalog } = await fetch(`${A}/data`).then((r) => r.json());
+const selling = catalog.filter((p) => !p.retired);
+const OLD = /val['’]s club|the club|\bnora\b|copper ?state|shop the house|member discount|box of \d/i;
+const SIZES = [[375, 667], [375, 812], [768, 1024], [1440, 900]];
+const b = await chromium.launch({ channel: "chrome" });
+
+async function open(path, [width, height], { dark = false, reducedMotion = "no-preference", who } = {}) {
+  const ctx = await b.newContext({ viewport: { width, height }, reducedMotion, hasTouch: width < 1000, isMobile: width < 1000 });
+  if (who) await signInAs(ctx, U, who);
+  await ctx.addInitScript(() => localStorage.setItem("club-age-ok", "1"));
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(30000);
+  p.on("pageerror", (e) => ok(false, `page error on ${path}: ${e.message}`));
+  await p.goto(U + path, { waitUntil: "domcontentloaded" });
+  await p.waitForFunction(() => document.querySelector("[data-val-portrait]")?.complete ?? true);
+  await p.waitForTimeout(500); // hydration
+  if (dark) {
+    // a click before the page is ready does nothing, so try until it takes
+    for (let i = 0; i < 20 && (await p.evaluate(() => document.documentElement.dataset.theme)) !== "dark"; i++) {
+      await p.getByRole("button", { name: "Switch to dark mode" }).click({ timeout: 1000 }).catch(() => {});
+      await p.waitForTimeout(300);
+    }
+  }
+  await p.waitForTimeout(1300); // entrances
+  return p;
+}
+const shot = (p, name, fullPage = false) => SHOTS && p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage });
+/** Every corner and the middle of the element is on screen and belongs to it: nothing covers it. */
+const clear = (loc) => loc.evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  return [[0.5, 0.5], [0.02, 0.1], [0.98, 0.1], [0.02, 0.9], [0.98, 0.9]].every(([x, y]) => {
+    const px = r.left + r.width * x, py = r.top + r.height * y;
+    return px >= 0 && py >= 0 && px < innerWidth && py < innerHeight && el.contains(document.elementFromPoint(px, py));
+  });
+});
+const wide = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+/** Runs fn for every size, light and dark, two pages at a time. */
+async function each(sizes, fn) {
+  const jobs = sizes.flatMap((s) => [[s, false], [s, true]]);
+  await Promise.all([0, 1].map(async () => { for (let j; (j = jobs.shift()); ) await fn(...j).catch((e) => ok(false, `${j.join(" ")}: ${e.message.split("\n")[0]}`)); }));
+}
+
+async function home() {
+  const gate = await b.newPage();
+  await gate.goto(U, { waitUntil: "domcontentloaded" });
+  ok(await gate.getByRole("dialog", { name: "Are you 21 or older?" }).waitFor({ timeout: 15000 }).then(() => true, () => false), "home: the 21+ gate comes first");
+  await gate.close();
+  await each(SIZES, async (s, dark) => {
+    const n = `home-${s.join("x")}-${dark ? "dark" : "light"}`;
+    const p = await open("/", s, { dark });
+    await shot(p, n);
+    const start = p.locator("[data-start-shopping]"), hint = p.locator("[data-scroll-hint]");
+    ok(await clear(p.locator("[data-val-portrait]")), `${n}: Val is in view on load`);
+    ok(await clear(start), `${n}: Start Shopping is in full view, uncovered`);
+    ok(/^“Tell us what you want, we bring it to your door\.”$/.test((await p.locator("[data-val-quote]").innerText()).trim()), `${n}: the quote is exact`);
+    ok(await clear(hint), `${n}: the scroll hint is in view, uncovered`);
+    ok((await wide(p)) <= 0, `${n}: nothing runs off the side`);
+    const text = await p.locator("body").innerText();
+    ok(!OLD.test(text), `${n}: no old names (${text.match(OLD)?.[0] ?? "none"})`);
+    await start.click();
+    await p.waitForTimeout(1200);
+    const top = await p.locator("#products").evaluate((e) => e.getBoundingClientRect().top);
+    const bar = await p.locator("header.bar").evaluate((e) => e.getBoundingClientRect().bottom);
+    ok(top >= bar - 2 && top < s[1] / 2, `${n}: Start Shopping lands on the products (${Math.round(top)}px, header ends ${Math.round(bar)}px)`);
+    ok(await hint.isHidden(), `${n}: the hint is gone after scrolling`);
+    await p.context().close();
+  });
+  const still = await open("/", SIZES[0], { reducedMotion: "reduce" });
+  ok((await still.locator("[data-scroll-hint] svg").evaluate((e) => getComputedStyle(e).animationName)) === "none", "home: reduced motion, the hint doesn't move");
+  ok(await clear(still.locator("[data-scroll-hint]")), "home: reduced motion, the hint is still shown");
+  await still.context().close();
+  await each([SIZES[0], SIZES[2], SIZES[3]], async (s, dark) => {
+    const p = await open("/", s, { dark, reducedMotion: "reduce" });
+    if (SHOTS) { await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } scrollTo(0, 0); }); await shot(p, `full-${s[0]}-${dark ? "dark" : "light"}`, true); }
+    await p.context().close();
+  });
+  const w = await open("/welcome", SIZES[3]);
+  ok(await w.getByRole("heading", { name: /Your personal\s*cannabis concierge/ }).isVisible(), "the landing page is kept, at /welcome");
+  await w.context().close();
+}
+
+async function shop() {
+  await each([SIZES[0], SIZES[2], SIZES[3]], async (s, dark) => {
+    const n = `shop-${s[0]}-${dark ? "dark" : "light"}`;
+    const p = await open("/shop", s, { dark });
+    await shot(p, n);
+    ok(await p.getByRole("heading", { level: 1, name: "Shop everything" }).isVisible(), `${n}: its own page`);
+    ok((await p.locator("main").innerText()).includes(`${selling.length} results`), `${n}: all ${selling.length} products`);
+    ok((await wide(p)) <= 0, `${n}: nothing runs off the side`);
+    ok(!OLD.test((await p.locator("main article").allInnerTexts()).join("\n")), `${n}: no old names on cards`);
+    await p.context().close();
+  });
+  const p = await open("/", SIZES[3]);
+  await p.locator("[data-shop-everything]").click();
+  await p.waitForURL(`${U}/shop`);
+  await p.getByRole("heading", { level: 1, name: "Shop everything" }).waitFor();
+  await p.locator("#sort").selectOption("price-asc");
+  const first = Number((await p.locator("main article").first().locator("[data-card-price]").innerText()).match(/Member price\s*\$([\d.]+)/)[1]);
+  ok(first === Math.min(...selling.map((x) => x.member_price)), "shop: sorting by price works on everything");
+  await p.locator("#sort").selectOption("featured");
+  for (let i = 0; i < 40 && (await p.locator("[data-show-more]").count()); i++) await p.locator("[data-show-more]").click();
+  const cards = p.locator("main article");
+  await p.waitForFunction((n) => document.querySelectorAll("main article").length === n, selling.length);
+  ok(true, `shop: every one of the ${selling.length} cards can be reached`);
+  ok(!OLD.test((await cards.allInnerTexts()).join("\n")), "shop: no old names on any card");
+  const gone = selling.filter((x) => x.in_stock === false).length;
+  ok((await p.locator('[data-stock="out_of_stock"]').count()) === gone, `shop: ${gone} cards say Out of stock`);
+  const out = cards.filter({ has: p.locator('[data-stock="out_of_stock"]') });
+  ok((await out.getByRole("button").count()) === 0, "shop: none of those can be added");
+  await p.getByLabel("In stock only").first().check();
+  ok((await p.locator("main").innerText()).includes(`${selling.filter((x) => x.in_stock === true).length} results`), "shop: the in-stock filter still works");
+  await p.goto(`${U}/shop/${selling.find((x) => x.in_stock === false).id}`);
+  const buy = p.getByRole("complementary", { name: "Buy" });
+  ok(/Out of stock/.test(await buy.innerText()) && (await buy.getByRole("button", { name: /add to cart|buy now/i }).count()) === 0, "product page: out of stock, and can't be added");
+  if (UNKNOWN) {
+    const x = selling.find((y) => y.id === UNKNOWN);
+    await p.goto(`${U}/shop/${UNKNOWN}`);
+    const t = await buy.innerText();
+    ok(/Availability to be confirmed/.test(t) && !/In stock/i.test(t), "product page: unknown stock says so, never In stock");
+    await p.goto(`${U}/shop?q=${encodeURIComponent(x.name)}`);
+    const card = p.locator("main article").filter({ has: p.locator(`a[href="/shop/${UNKNOWN}"]`) });
+    ok(/Availability to be confirmed/.test(await card.innerText()), "card: unknown stock says so");
+    await shot(p, "stock-unknown");
+  }
+  await p.context().close();
+}
+
+async function checkout() {
+  await each([SIZES[0], SIZES[2], SIZES[3]], async (s, dark) => {
+    const n = `checkout-${s[0]}-${dark ? "dark" : "light"}`;
+    const who = await customer(A);
+    await fetch(`${A}/cart`, { method: "PUT", headers: { "Content-Type": "application/json", ...who.headers }, body: JSON.stringify({ lines: [{ id: "edb-003", qty: 1 }, { id: "flw-001", qty: 2 }] }) });
+    const p = await open("/", s, { dark, who });
+    await p.locator("#cart-button").click(); // the theme lasts only while moving inside the site
+    await p.locator("[data-review-order]").click();
+    await p.waitForURL("**/checkout");
+    await p.getByRole("heading", { name: "Items (3)" }).waitFor();
+    const main = p.locator("main");
+    const money = async (loc) => Number((await loc.innerText()).replace(/[^\d.]/g, ""));
+    const row = (label) => main.locator("[data-savings] dl > div").filter({ hasText: label }).locator("dd");
+    const line = (k) => p.locator(`[data-line="${k}"] dd`);
+    const [G, F] = ["edb-003", "flw-001"].map((id) => catalog.find((x) => x.id === id));
+    const c = (v) => Math.round(v * 100);
+    const retail = c(G.retail_price) + 2 * c(F.retail_price), member = c(G.member_price) + 2 * c(F.member_price), box = Math.floor((member * 25 + 50) / 100);
+    ok((await row("Member prices").innerText()).includes(((retail - member) / 100).toFixed(2)), `${n}: "Member prices" takes off ${(retail - member) / 100}`);
+    ok((await row("Box discount").innerText()).includes((box / 100).toFixed(2)), `${n}: "Box discount" takes off ${box / 100}`);
+    await p.getByLabel("Promo code").pressSequentially("pilot");
+    ok((await p.getByLabel("Promo code").inputValue()) === "PILOT", `${n}: the code shows in capitals`);
+    await p.getByRole("button", { name: "Apply" }).click();
+    await p.getByText("This order is free").waitFor();
+    ok(c(await money(line("items"))) === member - box && c(await money(line("promo"))) === member - box && (await money(line("total"))) === 0, `${n}: member prices, box and PILOT together: ${(member - box) / 100} less ${(member - box) / 100} is $0`);
+    const t = await main.innerText();
+    if (UNKNOWN === "flw-001") ok(/Availability to be confirmed/.test(t), `${n}: the unconfirmed item says so`);
+    ok(!OLD.test(t), `${n}: no old names (${t.match(OLD)?.[0] ?? "none"})`);
+    ok((await wide(p)) <= 0, `${n}: nothing runs off the side`);
+    ok(!dark || (await p.evaluate(() => document.documentElement.dataset.theme)) === "dark", `${n}: dark`);
+    await shot(p, n, true);
+    await p.context().close();
+  });
+}
+
+const parts = { home, shop, checkout };
+await Promise.all(Object.entries(parts).filter(([k]) => !ONLY || k === ONLY).map(([k, f]) => f().catch((e) => ok(false, `${k}: ${e.message.split("\n").slice(0, 3).join(" ")}`))));
+await Promise.race([b.close(), new Promise((r) => setTimeout(r, 5000))]);
+process.exit();

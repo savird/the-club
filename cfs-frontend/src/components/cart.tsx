@@ -2,7 +2,8 @@
 
 import { useRef } from "react";
 import { Minus, Plus, X } from "lucide-react";
-import { BOX, bundleFor, byId, MEMBER_SAVE_PCT, money, SERVICE_FEE_PCT, unitPrice, type Product } from "@/lib/data";
+import { BOX, bundleFor, byId, cardBrand, facts, MEMBER_SAVE_PCT, money, SERVICE_FEE_PCT, unitPrice, type Product } from "@/lib/data";
+import { STOCK_LABEL, stockOf } from "@/lib/stock";
 import { itemTotals } from "@/lib/pricing";
 import { ProductArt } from "./ProductArt";
 import { useSession } from "@/lib/session";
@@ -142,8 +143,9 @@ export function CartLine({
           <div className="min-w-0">
             <p className="truncate text-[14px] font-medium">{p.name}</p>
             <p className="text-[12px] text-[var(--color-muted)]">
-              {p.brand} · {p.format}
+              {facts(cardBrand(p), p.format)}
             </p>
+            {stockOf(p) !== "in_stock" && <p className="mt-0.5 text-[12px] text-[var(--color-clay)]" data-stock={stockOf(p)}>{STOCK_LABEL[stockOf(p)]}</p>}
           </div>
           <button
             onClick={removeSoftly}
@@ -247,12 +249,12 @@ export function SavingsBreakdown({
         </div>
         {t.boxed ? (
           <div className="flex items-center justify-between gap-3" data-box-line>
-            <dt className="flex items-center gap-2.5">{chip(`−${BOX.pct}%`)} Box of {t.count}</dt>
+            <dt className="flex items-center gap-2.5">{chip(`−${BOX.pct}%`)} Box discount</dt>
             <dd className="tnum font-medium text-[var(--color-brass)]">−{money(t.box)}</dd>
           </div>
         ) : (
           <div className="flex items-center justify-between gap-3 text-[var(--color-muted)]">
-            <dt className="flex items-center gap-2.5">{chip(`−${BOX.pct}%`, false)} Box</dt>
+            <dt className="flex items-center gap-2.5">{chip(`−${BOX.pct}%`, false)} Box discount</dt>
             <dd className="text-[13px]">Add {t.toBox} more to unlock</dd>
           </div>
         )}
