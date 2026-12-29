@@ -10,6 +10,9 @@ import threading
 
 port, site, phone = int(sys.argv[1]), sys.argv[2], sys.argv[3]
 import tests  # noqa: E402,F401  (clears every real setting)
+
+# texting won't start without a key: a made-up one, and an address where nothing answers. Read when the app loads.
+os.environ.update(ANTHROPIC_API_KEY="made-up", ANTHROPIC_BASE_URL="http://127.0.0.1:9")
 from tests.test_calls import FAKE  # noqa: E402
 
 os.environ.update(FAKE, CALL_API_BASE=f"http://127.0.0.1:{phone}", CALL_CALLBACK_BASE=site,

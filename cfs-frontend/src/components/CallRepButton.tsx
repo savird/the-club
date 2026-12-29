@@ -77,11 +77,13 @@ const kept = {
  * so the team can open their cart. If nobody takes the call, their number is already in the team's queue.
  */
 function CallDialog({
-  state, message, now, phone, memberId, onCall, onAgain, onClose,
+  state, message, now, over, phone, memberId, onCall, onAgain, onClose,
 }: {
   state: CallState;
   message: string;
   now: CallNow | null;
+  /** Someone took the call a while ago. We don't hear when it ends, so this no longer says they're connected. */
+  over: boolean;
   phone: string;
   memberId?: string;
   onCall: (phone: string) => void;
@@ -121,7 +123,7 @@ function CallDialog({
           <Phone size={18} strokeWidth={1.6} aria-hidden />
         </span>
         <h2 id="call-dialog-title" className="display mt-4 text-[28px] leading-tight">
-          {state === "done" ? TITLE[now?.status ?? "calling"] : "Speak to someone"}
+          {state === "done" && !over ? TITLE[now?.status ?? "calling"] : "Speak to someone"}
         </h2>
 
         {asking ? (
@@ -167,7 +169,7 @@ function CallDialog({
         ) : (
           <>
             <p className={`mt-2 text-[14px] ${state === "error" ? "text-[var(--color-clay)]" : "text-[var(--color-muted)]"}`} role="status" data-call-status={state === "done" ? now?.status ?? "calling" : state}>
-              {state === "done" ? now?.message ?? message : state === "error" ? message : "Calling the number on your account."}
+              {over ? "Still on the phone? Read us this code." : state === "done" ? now?.message ?? message : state === "error" ? message : "Calling the number on your account."}
             </p>
             {!memberId && <p className="tnum mt-2 text-[13px] text-[var(--color-faint)]">{formatPhone(phone)}</p>}
             <CartCode memberId={memberId} />
@@ -331,7 +333,7 @@ export function CallRepButton({ hidden = false }: { hidden?: boolean }) {
       </button>
       {/* on the body, so the dock's own layer can't trap it */}
       {open && createPortal(
-        <CallDialog state={state} message={message} now={now} phone={phone} memberId={signedIn ? memberId : undefined} onCall={call} onAgain={again} onClose={close} />,
+        <CallDialog state={state} message={message} now={now} over={quiet && now?.status === "connected"} phone={phone} memberId={signedIn ? memberId : undefined} onCall={call} onAgain={again} onClose={close} />,
         document.body,
       )}
     </>

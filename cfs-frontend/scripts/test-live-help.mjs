@@ -22,7 +22,7 @@ await fetch(`${P}/calls`); // the stand-in is what's running
 
 const { catalog } = await fetch(`${A}/data`).then((r) => r.json());
 const name = (id) => catalog.find((p) => p.id === id).name;
-const [X, Y, Z] = ["edb-003", "flw-001", "vap-003"];
+const [Y, Z] = ["flw-001", "vap-003"];
 const b = await chromium.launch({ channel: "chrome" });
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const DESK = { viewport: { width: 1440, height: 1000 } };
@@ -30,8 +30,9 @@ const shot = (p, n) => shots && p.screenshot({ path: `${shots}/${n}.png` });
 const bag = (p) => p.evaluate(() => JSON.parse(sessionStorage.getItem("club-cart") ?? "[]").map((l) => `${l.id}x${l.qty}`).sort().join());
 const fits = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
+let visitor = Date.now() % 200; // each session its own address: calls are limited per visitor
 const page = async (opts, path) => {
-  const p = await (await b.newContext(opts)).newPage();
+  const p = await (await b.newContext({ ...opts, extraHTTPHeaders: { "x-forwarded-for": `10.1.${process.pid % 250}.${++visitor}` } })).newPage();
   p.setDefaultTimeout(20_000);
   p.on("pageerror", (e) => ok(false, `page error: ${e.message}`));
   await p.goto(`${U}${path}`, { waitUntil: "domcontentloaded" });
@@ -103,6 +104,7 @@ const placed = await calls();
 await g.getByRole("button", { name: "Back to the shop" }).click();
 await g.reload({ waitUntil: "domcontentloaded" });
 await openHelp(g);
+ok(!/You.re connected/.test(await dialog(g).innerText()), "guest: an earlier call isn't still called connected");
 ok((await codeOn(g)) === code && (await calls()) === placed, "guest: the same code after closing and reloading, and no second call");
 
 // out of stock: it sold out since the team's page loaded

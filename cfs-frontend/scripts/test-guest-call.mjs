@@ -33,10 +33,13 @@ async function run([size, opts], i) {
     // a cold dev server can show the button before the page is ready for a tap
     for (let t = 0; t < 20 && !(await page.locator("#call-phone").count()); t++) {
       await page.locator("[data-call-rep]").click({ timeout: 2000 }).catch(() => {});
+      // the last call is still on the screen: start another
+      await page.getByRole("button", { name: /Call me again|Try the call again/ }).click({ timeout: 500 }).catch(() => {});
       await page.waitForTimeout(250);
     }
     await page.fill("#call-phone", num);
     await page.getByRole("button", { name: "Call me" }).click();
+    heard.length = 0; // from here on it's this call
   };
   const heard = [];
   await page.exposeFunction("__said", (t) => heard.push(t));
