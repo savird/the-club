@@ -333,6 +333,8 @@ async function outage() {
     await shot(p, `outage-${size[0]}-${what.replace(" ", "-")}-${path.slice(1)}`);
     if (path === "/checkout") {
       const t = await p.locator("main").innerText();
+      ok(!/\$0(\.00)?\b/.test(t), `${n}: no $0.00 totals`);
+      if (what === "everything") ok(!/finish joining/i.test(t), `${n}: doesn't tell a member to finish joining`);
       ok(!EMPTY.test(t) && !/items \(0\)/i.test(t) && t.includes(WAIT), `${n}: says the cart can't be loaded, not that it's empty`);
     } else {
       const bag = p.locator("#cart-button"), account = p.locator("#account-button");
@@ -340,6 +342,13 @@ async function outage() {
       if (what === "everything") ok(!/join at checkout/i.test(await p.locator("header").first().innerText()), `${n}: the header doesn't ask them to join`);
       const says = `${await account.innerText()} ${await account.getAttribute("aria-label")}`;
       ok(what === "everything" ? !/sign in/i.test(says) : says.includes(who.first), `${n}: the account button doesn't say "Sign in" (${says.replace(/\s+/g, " ")})`);
+    }
+    if (path === "/shop") {
+      await p.locator("#cart-button").click();
+      const drawer = await p.getByRole("dialog", { name: "Cart" }).innerText();
+      ok(!EMPTY.test(drawer) && drawer.includes(WAIT), `${n}: the bag drawer says so too`);
+      await shot(p, `outage-${size[0]}-${what.replace(" ", "-")}-drawer`);
+      await p.keyboard.press("Escape");
     }
     await p.evaluate(() => { window.watching = true; });
     down = false;
