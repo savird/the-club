@@ -22,6 +22,8 @@ STALE_S = 45 * 60  # checked every 30 minutes (vercel.json); older than this is 
 GAP_S = 10 * 60  # never check the whole menu more often: the menu itself is only renewed every 10 minutes
 RECHECK_S = 5 * 60  # at checkout, a count older than this is asked for again
 MANUAL_IN_S = 24 * 60 * 60  # "in stock" set by hand lasts a day; "out of stock" lasts until it's cleared
+RETRY_S = (15, 45)  # a scheduled check that fails tries again after each of these, unless we were refused
+RETRY_WITHIN_S = 150  # but doesn't start another try this long after the first: the schedule allows 5 minutes
 CACHE_S = 10  # one answer from the shared store serves this long
 
 IN, OUT, UNKNOWN = "in_stock", "out_of_stock", "unknown"
@@ -128,10 +130,40 @@ def problem(pid: str, name: str, qty: int = 1) -> str | None:
 def _failed(e: sources.Failed) -> dict[str, Any]:
     blocked = isinstance(e, sources.Blocked)
     log.error("stock check %s: %s", "blocked, so checks have stopped" if blocked else "failed", e)
-    state = {"tried": time.time(), "ok": False, "error": str(e), "blocked": blocked}
+    told = bool((kv.fetch(STATE) or {}).get("told"))
+    state = {"tried": time.time(), "ok": False, "error": str(e), "blocked": blocked, "told": True}
     kv.save(STATE, state)
     _forget()
-    return state
+    if not told:  # once when it starts, not every half hour
+        _tell_owners(f"Val couldn't check stock: {e} Shoppers see everything as out of stock, except what's set by hand. "
+                     + ("Checks have stopped until an owner allows them again on the Stock page." if blocked else "It tries again every 30 minutes, or use Check now on the Stock page."))
+    return {k: v for k, v in state.items() if k != "told"}
+
+
+def _tell_owners(message: str) -> None:
+    from app.channels import support  # it asks this module about stock
+    from app.store import admins
+
+    try:
+        for a in admins.all_admins():
+            if a["role"] == admins.OWNER:
+                support.text(a, message)
+    except Exception as ex:  # telling them must never break a check
+        log.warning("couldn't tell the owners about stock: %s", ex)
+
+
+def _read(source: Any) -> dict[str, sources.Item]:
+    """The whole menu, trying again after a plain failure. Never after a refusal."""
+    began = time.monotonic()
+    for wait in (*RETRY_S, None):
+        try:
+            return source.everything()
+        except sources.Failed as e:
+            if wait is None or not e.again or time.monotonic() - began > RETRY_WITHIN_S:
+                raise
+            log.warning("stock check failed, trying again in %s s: %s", wait, e)
+            time.sleep(wait)
+    raise AssertionError("unreachable")
 
 
 def refresh() -> dict[str, Any]:
@@ -145,7 +177,7 @@ def refresh() -> dict[str, Any]:
     if not kv.claim("club:stock:gap", GAP_S):
         return {"ran": False, "note": "Checked in the last 10 minutes."}
     try:
-        items = source.everything()
+        items = _read(source)
     except sources.Failed as e:
         return {"ran": True, **_failed(e)}
     now = time.time()
@@ -153,6 +185,8 @@ def refresh() -> dict[str, Any]:
     kv.save(MENU, {"at": now, "source": source.name, "items": items})
     kv.save(STATE, {"tried": now, "ok": True, "error": "", "blocked": False})
     _forget()
+    if state.get("told"):
+        _tell_owners("Val can check stock again. The shop is showing live stock.")
     return {"ran": True, "ok": True, "items": len(items)}
 
 
@@ -242,7 +276,7 @@ def set_match(pid: str, key: str | None, by: str) -> bool:
 
 def resume() -> None:
     """Someone has looked into why the store refused us, and says to try again."""
-    kv.save(STATE, {"tried": None, "ok": False, "error": "Waiting for the next check.", "blocked": False})
+    kv.save(STATE, {"tried": None, "ok": False, "error": "Waiting for the next check.", "blocked": False, "told": True})
     kv.delete("club:stock:gap")
     _forget()
 

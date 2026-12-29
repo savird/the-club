@@ -18,6 +18,9 @@ names or details of ours, and tests can't reach the site.
 
 - The whole menu is checked every 30 minutes: about 9 requests, one at a time, 2 seconds apart, and never twice in 10 minutes.
 - Placing an order asks again about just those products if the count is over 5 minutes old.
+- A check that times out, gets a server error or only part of the menu tries again after 15 seconds, then after 45.
+  The check at checkout doesn't: a customer is waiting.
+- If it still fails, the owners get one text, and another when checks work again.
 - A refusal (HTTP 401, 403, 429, 451, or a CAPTCHA) stops all checks until an owner allows them again at /admin/stock.
 - A failed check, one over 45 minutes old, no match, or no count shown: `unknown`.
 - To shoppers, `unknown` is out of stock: it's still shown, says "Out of stock", and can't be added or ordered, on the

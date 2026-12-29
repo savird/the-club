@@ -56,7 +56,7 @@ class Base(unittest.IsolatedAsyncioTestCase):
         self.menu, self.http = Menu(), TestClient(app)
         self.menu.products = [listed(A, 5), listed(B, 0)]
         for p in (mock.patch.dict(os.environ, STOCK_SOURCE="solflower"), mock.patch("app.stock.sources.urllib.request.urlopen", self.menu),
-                  mock.patch.object(SF, "PAUSE_S", 0)):
+                  mock.patch.object(SF, "PAUSE_S", 0), mock.patch.object(service, "RETRY_S", (0, 0))):
             p.start()
             self.addCleanup(p.stop)
 
@@ -189,6 +189,57 @@ class Blocked(Base):
         self.menu.body = None
         self.check()
         self.assertEqual(self.is_(A)[0], "in_stock")
+
+    def test_a_plain_failure_is_tried_again(self):
+        real, tries = self.menu.__class__.__call__, []
+        def flaky(req, timeout=0, how=None):
+            tries.append(1)
+            if len(tries) < 3:
+                if how == "timeout":
+                    raise TimeoutError("timed out")
+                return io.BytesIO(b"{" if how == "half" else json.dumps({"data": {"filteredProducts": {"products": [], "queryInfo": {"totalPages": 1, "totalCount": 2}}}}).encode())
+            return real(self.menu, req, timeout)
+        for how in ("timeout", "half", "incomplete"):
+            tries.clear()
+            with mock.patch("app.stock.sources.urllib.request.urlopen", lambda req, timeout=0: flaky(req, timeout, how)), \
+                 mock.patch("app.channels.support.text") as text:
+                self.assertTrue(self.check()["ok"], how)
+            self.assertEqual((len(tries), text.call_count), (3, 0), how)
+
+    def test_what_isnt_tried_again(self):
+        for code, asked in ((500, 3), (503, 3), (404, 1), (403, 1), (429, 1)):
+            kv.delete(service.STATE)
+            self.menu.fail, self.menu.asked = code, []
+            self.assertFalse(self.check()["ok"])
+            self.assertEqual(len(self.menu.asked), asked, code)
+
+    def test_no_more_tries_once_time_is_short(self):
+        self.menu.fail = 500
+        with mock.patch.object(service, "RETRY_WITHIN_S", -1):
+            self.check()
+        self.assertEqual(len(self.menu.asked), 1)
+
+    def test_owners_are_told_once_when_it_starts_and_when_it_ends(self):
+        from app.store import admins
+        owners = [a["phone"] for a in admins.all_admins() if a["role"] == admins.OWNER]
+        self.assertTrue(owners)
+        with mock.patch("app.channels.support.text") as text:
+            self.check()
+            text.assert_not_called()
+            self.menu.fail = 500
+            self.check(), self.check()
+            self.assertEqual([c.args[0]["phone"] for c in text.call_args_list], owners)
+            self.assertIn("HTTP 500", text.call_args.args[1])
+            self.menu.fail = None
+            text.reset_mock(), self.check(), self.check()
+            self.assertEqual(text.call_count, len(owners))
+            self.assertIn("again", text.call_args.args[1])
+            self.menu.fail = 403
+            text.reset_mock(), self.check()
+            self.assertIn("until an owner allows them", text.call_args.args[1])
+        with mock.patch("app.channels.support.text", side_effect=RuntimeError("no line")):
+            kv.delete(service.STATE)
+            self.assertFalse(self.check()["ok"])  # still recorded
 
     def test_the_switch_still_works(self):
         self.menu.fail = 403
