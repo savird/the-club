@@ -15,6 +15,7 @@ from app.channels import admin_find as find
 from app.channels import delivery, ezepay, ordering, sms_bridge, support, team
 from app.channels.admin_text import Ctx, Pick, command
 from app.channels.team import TeamError
+from app.stock import service
 from app.store import accounts, admin_log, admins, cart_store, messages, orders, pilot
 
 NUM = r"(?P<order>(?:vl-?)?\d{3,6})"
@@ -507,6 +508,7 @@ async def _reconciliation(ctx, date=None):
 # ------------------------------------------------------------ products
 
 STOCK = {"in_stock": "in stock", "out_of_stock": "OUT OF STOCK", "unknown": "not confirmed, so it can't be ordered"}
+STOCK_SET = {"in_stock": "in stock", "out_of_stock": "out of stock", None: "automatic"}
 PRODUCT = {"product": "a product, brand or category"}
 
 
@@ -526,20 +528,49 @@ async def _gone(ctx):
     return [head, *trouble, *(f"Out: {r['name']} ({r['brand']}, {r['format']}){', set by hand' if r['manual'] else ''}" for r in n("out_of_stock"))]
 
 
+def _wanted(said: str | None) -> str | None:
+    """in stock, out of stock or automatic, as the stock functions take it."""
+    said = (said or "").lower()
+    if said in ("out of stock", "sold out", "out"):
+        return "out_of_stock"
+    if said == "in stock":
+        return "in_stock"
+    if said.startswith("auto"):
+        return None
+    raise TeamError(400, "In stock, out of stock, or automatic?")
+
+
+LASTS = {"in_stock": " For a day, then the live check decides.", "out_of_stock": " Until you set it to automatic.", None: " The live check decides now."}
+
+
+@command("set stock for many", action="carts.change", topic="products", help="mark all Baked Bros in stock: several at once (or mark everything in stock)",
+         fields={"products": "a brand, kind or name that covers them all, or everything", "status": "in stock, out of stock, or automatic"},
+         say=[r"(?:mark|set) (?:all (?:of )?(?:the )?|every )(?P<products>.+?)(?: as| to)? (?P<status>out of stock|sold out|in stock|automatic|auto)", r"(?:mark|set) (?P<products>everything)(?: as| to)? (?P<status>out of stock|sold out|in stock|automatic|auto)"])
+async def _set_stock_many(ctx, products=None, status=None):
+    to = _wanted(status)
+    ref = find.need(ctx, "products", "Which products?")
+    names = {r["id"]: r["name"] for r in stock.table()["rows"]}  # what the Stock page lists
+    ids = list(names) if re.fullmatch(r"everything|(?:the )?products?|items?|stock", ref, re.I) else [p["id"] for p in support.products(ref) if p["id"] in names]
+    if not ids:
+        raise TeamError(404, f"No product matches “{ref}”.")
+    some = ", ".join(names[i] for i in ids[:4]) + (f" and {len(ids) - 4} more" if len(ids) > 4 else "")
+    ctx.confirm(f"Mark {len(ids)} product{'' if len(ids) == 1 else 's'} {STOCK_SET[to]}? {some}.")
+    ctx.before(f"stock of {len(ids)} products matching {ref}", {i: s["status"] for i, s in stock.get_many(ids).items()})
+    service.set_many(ids, to, ctx.admin["name"])
+    ctx.after(f"{to or 'automatic'}, set for all {len(ids)}")
+    return f"{len(ids)} product{' is' if len(ids) == 1 else 's are'} {STOCK_SET[to]}.{LASTS[to]}"
+
+
 @command("set stock", action="carts.change", topic="products", help="mark LA Baker out of stock (or in stock, or automatic)", fields=PRODUCT | {"status": "in stock, out of stock, or automatic"},
-         say=[r"(?:mark|set) (?P<product>.+?)(?: as| to)? (?P<status>out of stock|sold out|in stock|automatic|auto)", r"(?:we(?:'re| are) )?(?P<status>out) of (?P<product>(?!stock).+)"])
+         say=[r"(?:mark|set) (?P<product>(?!(?:all|every|everything)\b).+?)(?: as| to)? (?P<status>out of stock|sold out|in stock|automatic|auto)", r"(?:we(?:'re| are) )?(?P<status>out) of (?P<product>(?!stock).+)"])
 async def _set_stock(ctx, product=None, status=None):
-    said = (status or "").lower()
-    to = "out_of_stock" if said in ("out of stock", "sold out", "out") else "in_stock" if said == "in stock" else None if said.startswith("auto") else ""
-    if to == "":
-        raise TeamError(400, "In stock, out of stock, or automatic?")
+    to = _wanted(status)
     p = find.product(ctx)
     ctx.before(f"stock of {p['name']}", stock.get(p["id"])["status"])
     stock.set_manual(p["id"], to, ctx.admin["name"])
     now = stock.get(p["id"])["status"]
     ctx.after(f"{now}, {'set by hand' if to else 'automatic'}")
-    lasts = {"in_stock": " For a day, then the live check decides.", "out_of_stock": " Until you set it to automatic.", None: " The live check decides now."}[to]
-    return f"{p['name']} is {STOCK[now]}.{lasts}"
+    return f"{p['name']} is {STOCK[now]}.{LASTS[to]}"
 
 
 @command("check stock", action="carts.change", topic="products", help="check stock now: ask the store's menu again", say=[r"(?:check|refresh|update) (?:the )?stock(?: now)?"])
@@ -550,8 +581,6 @@ async def _check_stock(ctx):
 
 @command("resume stock checks", action="admins.manage", topic="products", help="resume stock checks: after the store refused them", say=[r"(?:resume|allow|restart) (?:the )?(?:stock )?checks"])
 async def _resume_stock(ctx):
-    from app.stock import service  # the owner's button on the Stock page
-
     ctx.before("stock checks", stock.table()["state"])
     service.resume()
     ctx.after("allowed")

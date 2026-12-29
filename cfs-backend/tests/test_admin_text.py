@@ -563,7 +563,7 @@ class PlainEnglish(Base):
         for said, want in {
             "show open carts": "open carts", "assign Marcus to order 1042": "assign", "add 2 of the gummies to Idris's cart": "add", "Can you mark order 20612 as packed please": "packed",
             "cancel 20612": "cancel", "20612 is out for delivery": "out", "send out 20612 without texting them": "out", "unassign 20612": "unassign", "orders to pack": "orders", "what's out": "orders",
-            "what's out of stock?": "out of stock", "we're out of LA Baker": "set stock", "mark LA Baker out of stock": "set stock", "is LA Baker in stock?": "stock", "check stock now": "check stock",
+            "what's out of stock?": "out of stock", "we're out of LA Baker": "set stock", "mark LA Baker out of stock": "set stock", "mark all Baked Bros in stock": "set stock for many", "mark everything automatic": "set stock for many", "is LA Baker in stock?": "stock", "check stock now": "check stock",
             "add driver Marcus Lee": "add driver", "add admin Sam 602 555 0102": "add admin", "remove driver Marcus": "delete driver", "remove admin Sam": "remove admin", "remove LA Baker from Idris's cart": "remove",
             "reset Marcus's password": "reset driver password", "set LA Baker to 3 in Idris's cart": "set", "set hours 9am to 9pm": "set hours", "set cap 40": "set cap", "take Alex off support": "take off support",
             "take payment for 20612": "take payment", "call back Idris": "call back", "callbacks": "callbacks", "reopen 20612": "reopen", "reopen call from Idris": "reopen call", "Idris's cart": "cart",
@@ -793,6 +793,34 @@ class StockInCarts(Base):
         with refuse:  # in stock, so it was refused for something else: say what
             self.assertIn("Not available right now", self.say(OWNER, "add LA Baker to Idris"))
         self.assertEqual(self.lines("idris"), {})
+
+    def test_not_confirmed_stock_with_the_real_rule(self):
+        self.enter()
+        with mock.patch.dict(os.environ, {"STOCK_SOURCE": "off"}):  # nothing to check against, so nothing is confirmed
+            stock.service._forget()
+            self.addCleanup(stock.service._forget)
+            self.assertIn("is not confirmed in stock", self.say(OWNER, "add LA Baker to Idris"))
+            self.assertEqual(self.lines("idris"), {})
+            self.assertIn("in stock", self.say(OWNER, "mark LA Baker Limited Harvest Flower in stock"))
+            self.assertIn("Added 1 x LA Baker", self.say(OWNER, "add LA Baker to Idris"))
+
+    def test_many_at_once(self):
+        self.enter()
+        bros = [p["id"] for p in shop.CATALOG if p["brand"] == "Baked Bros"]
+        status = lambda: {stock.get(i)["status"] for i in bros}  # noqa: E731
+        was = stock.get(BAKER)["status"]
+        asked = self.say(OWNER, "mark all Baked Bros out of stock")
+        self.assertIn(f"Mark {len(bros)} products out of stock?", asked)
+        self.assertNotEqual(status(), {"out_of_stock"})  # nothing yet
+        self.say(OWNER, "no")
+        self.assertIn("Nothing is waiting", self.say(OWNER, "YES"))
+        self.yes("mark all Baked Bros out of stock", f"{len(bros)} products")
+        self.assertEqual((status(), stock.get(BAKER)["status"]), ({"out_of_stock"}, was))
+        self.assertEqual(len(admin_log.recent(1)[0]["changes"][0]["before"]), len(bros))
+        self.yes("mark all Baked Bros automatic", "automatic")
+        self.yes("mark everything in stock", f"{len(stock.table()['rows'])} products in stock")
+        self.assertEqual({r["stock"]["status"] for r in stock.table()["rows"]}, {"in_stock"})
+        self.assertIn("No product matches", self.say(OWNER, "mark all zzz in stock"))
 
     def test_the_fix_it_gives_works(self):
         self.enter()
