@@ -7,7 +7,7 @@ import { Headset, Lock, MessageCircle, Monitor, PhoneCall, PhoneMissed, Search }
 import { DELIVERY_SLOTS, SERVICE_FEE_PCT, limitProblem, money, unitPrice } from "@/lib/data";
 import { orderTotals } from "@/lib/pricing";
 import { CartEditor } from "./CartEditor";
-import { SOURCE_LABEL, ago, cartTotal, eventText, fullName, itemCount, needsFollowUp, useAdmin, type Member } from "./data";
+import { ago, cartTotal, eventSource, eventText, fullName, itemCount, needsFollowUp, useAdmin, type Member } from "./data";
 import { Avatar, CallRow, Empty, OrderPill, PageHeader, Panel } from "./ui";
 
 export function Clients() {
@@ -15,10 +15,12 @@ export function Clients() {
   const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState("");
+  const [first, setFirst] = useState(""); // who the page opened on: someone joining later must not take their place
   if (!data) return null;
   const { members, calls } = data;
+  if (!first && members[0]) setFirst(members[0].id);
   const shown = members.filter((m) => `${fullName(m)} ${m.email} ${m.phone}`.toLowerCase().includes(q.trim().toLowerCase()));
-  const current = members.find((m) => m.id === params.get("c")) ?? members[0];
+  const current = members.find((m) => m.id === params.get("c")) ?? members.find((m) => m.id === first) ?? members[0];
 
   return (
     <>
@@ -77,6 +79,7 @@ export function Clients() {
 function ClientDetail({ m }: { m: Member }) {
   const { data, now, changeCart, callBack } = useAdmin();
   const [calling, setCalling] = useState(false);
+  const [placed, setPlaced] = useState(""); // kept here: the checkout box goes once the order empties the cart
   const calls = (data?.calls ?? []).filter((c) => c.member === m.id);
   const orders = (data?.orders ?? []).filter((o) => o.member === m.id);
   const events = [...m.cart.events].reverse().filter((e) => e.kind !== "sync" || e.source !== "web").slice(0, 10);
@@ -116,7 +119,15 @@ function ClientDetail({ m }: { m: Member }) {
             }
           >
             <CartEditor lines={m.cart.lines} price={unitPrice} onChange={(op, id, qty) => changeCart(m.id, op, id, qty)} />
-            {m.cart.lines.length > 0 && <CheckoutFor m={m} />}
+            {m.cart.lines.length > 0 && <CheckoutFor m={m} onPlaced={setPlaced} />}
+            {placed && (
+              <div className="mt-3 flex items-start justify-between gap-4 text-[13px]">
+                <p role="status" className="min-w-0 text-[var(--color-sage)]">
+                  <Link href="/admin/deliveries" className="underline underline-offset-2">{placed}</Link>
+                </p>
+                <button className="btn-text shrink-0 text-[13px]" onClick={() => setPlaced("")}>Dismiss</button>
+              </div>
+            )}
           </Panel>
 
           <Panel
@@ -161,7 +172,7 @@ function ClientDetail({ m }: { m: Member }) {
                       <Icon size={15} strokeWidth={1.6} className="mt-0.5 shrink-0 text-[var(--color-muted)]" aria-hidden />
                       <div className="min-w-0 flex-1">
                         <p className="text-[14px] first-letter:uppercase">{eventText(e)}</p>
-                        <p className="text-[12px] text-[var(--color-muted)] first-letter:uppercase">{SOURCE_LABEL[e.source] ?? e.source}</p>
+                        <p className="text-[12px] text-[var(--color-muted)] first-letter:uppercase">{eventSource(e)}</p>
                       </div>
                       <time className="shrink-0 text-[12px] text-[var(--color-muted)]">{ago(e.at, now)}</time>
                     </li>
@@ -208,7 +219,7 @@ function ClientDetail({ m }: { m: Member }) {
 }
 
 /** The Val team checks out the member's cart for them: delivery window, address, then place it. */
-function CheckoutFor({ m }: { m: Member }) {
+function CheckoutFor({ m, onPlaced }: { m: Member; onPlaced: (text: string) => void }) {
   const { checkout } = useAdmin();
   const [day, setDay] = useState<"Today" | "Tomorrow">("Today");
   const [slot, setSlot] = useState(DELIVERY_SLOTS.Today.at(-1) ?? "");
@@ -217,7 +228,7 @@ function CheckoutFor({ m }: { m: Member }) {
   const [promo, setPromo] = useState("");
   const [notify, setNotify] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [error, setError] = useState("");
   const t = orderTotals(m.cart.lines, { tip: { amount: 0 } });
   const problem = limitProblem(m.cart.lines, t.items);
   const line = address === "new" ? typed.trim() : (m.addresses.find((a) => a.id === address)?.line ?? "");
@@ -225,16 +236,16 @@ function CheckoutFor({ m }: { m: Member }) {
   const place = async () => {
     if (!confirm(`Place this order for ${m.first}? Delivered ${day.toLowerCase()} ${slot} to ${line}.`)) return;
     setBusy(true);
-    setResult(null);
+    setError("");
+    onPlaced("");
     const r = await checkout(m.id, { day, slot, address: address === "new" ? "" : address, address_line: address === "new" ? line : "", promo: promo.trim(), notify });
     setBusy(false);
-    if ("error" in r) return setResult({ ok: false, text: r.error });
-    setResult({
-      ok: true,
-      text: `Order ${r.order.id} placed and on the Deliveries board. ${
+    if ("error" in r) return setError(r.error);
+    onPlaced(
+      `Order ${r.order.id} placed and on the Deliveries board. ${
         r.texted.sent ? `${m.first} was texted.` : notify ? `The text didn’t go out: ${r.texted.reason ?? "unknown error"}` : "No text sent."
       }`,
-    });
+    );
   };
 
   return (
@@ -309,11 +320,7 @@ function CheckoutFor({ m }: { m: Member }) {
           <Lock size={14} aria-hidden /> {busy ? "Placing…" : "Place order"}
         </button>
       </div>
-      {result && (
-        <p role="status" className={`mt-3 text-[13px] ${result.ok ? "text-[var(--color-sage)]" : "text-[var(--color-clay)]"}`}>
-          {result.ok ? <Link href="/admin/deliveries" className="underline underline-offset-2">{result.text}</Link> : result.text}
-        </p>
-      )}
+      {error && <p role="status" className="mt-3 text-[13px] text-[var(--color-clay)]">{error}</p>}
     </div>
   );
 }
