@@ -9,6 +9,8 @@ import { TextNotices } from "./TextNotices";
 
 type ShopState = {
   lines: Line[];
+  /** The cart couldn't be loaded, so having no lines doesn't mean it's empty. It's asked for again until it can. */
+  cartUnknown: boolean;
   add: (id: string, qty?: number, openCart?: boolean) => void;
   setQty: (id: string, qty: number) => void;
   remove: (id: string) => void;
@@ -82,7 +84,7 @@ function combine(base: Line[], mine: Line[], theirs: Line[]): Line[] {
 }
 
 export function ShopProvider({ children }: { children: ReactNode }) {
-  const { member, ready, memberId, recheck } = useSession();
+  const { member, ready, unreachable, memberId, recheck } = useSession();
   const guest = useGuest();
   const who = member && memberId ? `member=${encodeURIComponent(memberId)}` : !member && guest ? guestWho(guest.id) : "";
   const [lines, setLines] = useState<Line[]>(START);
@@ -99,6 +101,12 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   // per-tab convenience only: the cart survives moving between grid and product pages
   const [loaded, setLoaded] = useState(false);
+  // From a failed answer until the next good one, so it doesn't look empty in between.
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (unreachable) setFailed(true);
+    else if (ready && !who) setFailed(false); // a guest who has no cart yet
+  }, [unreachable, ready, who]);
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem(KEY);
@@ -198,9 +206,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (r.status === 401 && member) return recheck();
-      if (!r.ok) return;
+      if (!r.ok) throw new Error();
       const d: { v: number; lines: Line[]; events: CartEvent[]; live?: Live | null } = await r.json();
       if (stop) return;
+      setFailed(false);
       hear(d.live);
       if (!from) {
         // First time this tab meets the shared cart. What's in this tab wins (a guest who just joined
@@ -269,7 +278,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         if (joining) await bringGuestCart(joining.id);
         if (agreed.current && unsent()) await push(agreed.current);
         if (!stop) await pull(agreed.current);
-      } catch {}
+      } catch {
+        if (!stop && !agreed.current) setFailed(true); // never seen: once it has been, this tab's copy stands
+      }
       busy = false;
       if (stop) return;
       timer = window.setTimeout(tick, again ? 0 : told || document.visibilityState !== "visible" ? CHECK_MS : POLL_MS);
@@ -320,8 +331,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const remove = useCallback((id: string) => setLines((ls) => ls.filter((l) => l.id !== id)), []);
 
   const value = useMemo(
-    () => ({ lines, add, setQty, remove, cartOpen, setCartOpen, chatOpen, setChatOpen, notices, dismissNotice }),
-    [lines, add, setQty, remove, cartOpen, chatOpen, notices, dismissNotice],
+    () => ({ lines, cartUnknown: failed && !lines.length, add, setQty, remove, cartOpen, setCartOpen, chatOpen, setChatOpen, notices, dismissNotice }),
+    [lines, failed, add, setQty, remove, cartOpen, chatOpen, notices, dismissNotice],
   );
   return (
     <Ctx.Provider value={value}>

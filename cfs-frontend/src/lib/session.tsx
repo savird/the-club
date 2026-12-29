@@ -11,6 +11,8 @@ import type { Member } from "@/lib/data";
 type SessionApi = {
   /** Whether we know yet who this is. */
   ready: boolean;
+  /** Not known yet, and the server was asked and couldn't say. It's asked again until it does. */
+  unreachable: boolean;
   signedIn: boolean;
   /** Everyone with an account is a member. */
   member: boolean;
@@ -37,6 +39,7 @@ export const accountKey = (base: string) => (current ? `${base}:${current}` : ba
 export function SessionProvider({ children }: { children: ReactNode }) {
   // undefined: not known yet · null: a guest
   const [account, setAccount] = useState<Member | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
   const asked = useRef(0);
 
   const show = useCallback((a: Member | null) => {
@@ -44,6 +47,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const changed = current !== (a?.id ?? "");
     current = a?.id ?? "";
     setAccount(a);
+    setFailed(false);
     if (changed) window.dispatchEvent(new Event(ACCOUNT_EVENT));
   }, []);
 
@@ -55,6 +59,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const d = r?.ok ? ((await r.json().catch(() => null)) as { account: Member | null } | null) : null;
       if (mine !== asked.current) return;
       if (d) return show(d.account);
+      setFailed(true);
       await new Promise((done) => setTimeout(done, wait));
     }
   }, [show]);
@@ -82,6 +87,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
     return {
       ready: account !== undefined,
+      unreachable: account === undefined && failed,
       signedIn: !!account,
       member: !!account,
       memberId: account?.id,
@@ -97,7 +103,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         tellTabs();
       },
     };
-  }, [account, show, refresh]);
+  }, [account, failed, show, refresh]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

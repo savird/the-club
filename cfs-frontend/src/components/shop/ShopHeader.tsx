@@ -23,7 +23,7 @@ export function ShopHeader() {
 
 function AccountMenu() {
   const me = useMember();
-  const { signedIn, member, signOut } = useSession();
+  const { signedIn, unreachable, member, signOut } = useSession();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -57,7 +57,7 @@ function AccountMenu() {
       <button
         id="account-button"
         className="bar-link flex h-10 items-center gap-2.5 px-1 text-left"
-        aria-label={signedIn ? `Account, ${me.first}` : "Account, sign in"}
+        aria-label={signedIn ? `Account, ${me.first}` : unreachable ? "Account" : "Account, sign in"}
         aria-expanded={open}
         aria-haspopup="true"
         // a click right after hover-open keeps it open instead of toggling it shut
@@ -71,7 +71,7 @@ function AccountMenu() {
         )}
         {!signedIn && <UserRound size={20} strokeWidth={1.25} className="lg:hidden" aria-hidden />}
         <span className="smallcaps hidden items-center gap-1 lg:flex">
-          {signedIn ? me.first : "Sign in"} <ChevronDown size={12} strokeWidth={1.5} aria-hidden />
+          {signedIn ? me.first : unreachable ? "Account" : "Sign in"} <ChevronDown size={12} strokeWidth={1.5} aria-hidden />
         </span>
       </button>
 
@@ -128,6 +128,8 @@ function AccountMenu() {
                 Sign out
               </button>
             </>
+          ) : unreachable ? (
+            <p className="text-[13px] leading-relaxed text-[var(--color-muted)]">We can&rsquo;t load your account right now. Trying again.</p>
           ) : (
             <>
               <Link href={signInHref} onClick={() => setOpen(false)} className="btn btn-primary w-full">
@@ -146,8 +148,8 @@ function AccountMenu() {
 
 function Header() {
   const me = useMember();
-  const { lines, setCartOpen } = useShop();
-  const { signedIn, member } = useSession();
+  const { lines, cartUnknown, setCartOpen } = useShop();
+  const { signedIn, unreachable, member } = useSession();
   // the city and ZIP of their delivery address
   const parts = me.addresses[0]?.line.split(", ") ?? [];
   const area = parts.length >= 3 ? `${parts[parts.length - 2]} ${parts[parts.length - 1].split(" ")[1] ?? ""}`.trim() : "Phoenix, AZ";
@@ -200,7 +202,7 @@ function Header() {
           >
             {search}
           </form>
-          <Link href={signedIn ? "/account" : "/signin?next=/shop"} className="bar-link hidden shrink-0 items-center gap-1.5 text-[12px] text-[var(--color-muted)] 2xl:flex">
+          <Link href={signedIn || unreachable ? "/account" : "/signin?next=/shop"} className="bar-link hidden shrink-0 items-center gap-1.5 text-[12px] text-[var(--color-muted)] 2xl:flex">
             <MapPin size={14} strokeWidth={1.25} aria-hidden />
             {signedIn ? `Deliver to ${me.first} · ${area}` : "Delivering to Phoenix, AZ"}
           </Link>
@@ -211,18 +213,18 @@ function Header() {
         <nav aria-label="Account" className="flex items-center justify-end gap-1 sm:gap-3">
           <ThemeToggle />
           <AccountMenu />
-          <Link href={signedIn ? "/account#orders" : "/signin?next=/account"} className="nav-link smallcaps hidden px-1 xl:inline-flex">
+          <Link href={signedIn || unreachable ? "/account#orders" : "/signin?next=/account"} className="nav-link smallcaps hidden px-1 xl:inline-flex">
             Orders
           </Link>
           <button
             id="cart-button"
             onClick={() => setCartOpen(true)}
             className="bar-link flex h-10 items-center gap-2 pl-1"
-            aria-label={`Open cart, ${t.count} items`}
+            aria-label={cartUnknown ? "Open cart" : `Open cart, ${t.count} items`}
           >
             <ShoppingBag size={20} strokeWidth={1.25} className="sm:hidden" aria-hidden />
             <span className="smallcaps hidden sm:inline">Bag</span>
-            <span key={t.count} className="count-pop tnum text-[12px]">({t.count})</span>
+            {!cartUnknown && <span key={t.count} className="count-pop tnum text-[12px]">({t.count})</span>}
           </button>
         </nav>
       </div>
@@ -235,7 +237,7 @@ function Header() {
       <div className="border-t border-[var(--color-hairline)]">
         <nav aria-label="Departments" className="mx-auto flex h-12 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-w-[1600px] items-center gap-7 overflow-x-auto px-4 whitespace-nowrap sm:px-8 lg:gap-9 lg:px-12">
           <span className="hidden w-[260px] shrink-0 items-center gap-2 text-[12px] text-[var(--color-muted)] 2xl:flex">
-            <ClubSeal /> {member ? `Member prices on · you save ${MEMBER_SAVE_PCT}%` : `Members save ${MEMBER_SAVE_PCT}% · join at checkout`}
+            <ClubSeal /> {member ? `Member prices on · you save ${MEMBER_SAVE_PCT}%` : `Members save ${MEMBER_SAVE_PCT}%${unreachable ? "" : " · join at checkout"}`}
           </span>
           <div className="smallcaps flex flex-1 items-center gap-7 md:max-lg:gap-[18px] lg:gap-8 2xl:justify-center">
             <Link href="/shop" className="nav-link shrink-0" aria-current={path === "/shop" && !active && !params.get("q") ? "page" : undefined}>

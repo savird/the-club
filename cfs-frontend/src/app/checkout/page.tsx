@@ -74,8 +74,10 @@ function Welcome({ savings, onContinue }: { savings: number; onContinue: () => v
   );
 }
 
-/** Every item was removed: nothing to order until something is added. */
+/** Every item was removed: nothing to order until something is added. Or the cart couldn't be loaded, which isn't the same. */
 function EmptyBag({ className = "" }: { className?: string }) {
+  const { cartUnknown } = useShop();
+  if (cartUnknown) return <p role="status" className={`text-[15px] text-[var(--color-muted)] ${className}`}>We can&rsquo;t load your cart right now. Trying again.</p>;
   return (
     <p role="status" className={`text-[15px] text-[var(--color-muted)] ${className}`}>
       Your cart is empty. <Link href="/shop" className="btn-text text-[var(--color-ivory)]">Back to the shop</Link>
@@ -141,7 +143,7 @@ function GateSummary({ joined = false }: { joined?: boolean }) {
 
 export default function Checkout() {
   const router = useRouter();
-  const { lines, setQty: setLineQty, remove } = useShop();
+  const { lines, cartUnknown, setQty: setLineQty, remove } = useShop();
   const session = useSession();
   // gate: not a member yet, so joining comes first · welcome: the membership turn · order: delivery and payment
   const [phase, setPhase] = useState<"loading" | "gate" | "welcome" | "order">("loading");
@@ -546,7 +548,7 @@ export default function Checkout() {
               </div>
             </Section>
 
-            <Section title={`Items (${t.count})`} action={<Link href="/shop" className="btn-text text-[14px]">Keep shopping</Link>}>
+            <Section title={cartUnknown ? "Items" : `Items (${t.count})`} action={<Link href="/shop" className="btn-text text-[14px]">Keep shopping</Link>}>
               {lines.length === 0 && <EmptyBag />}
               <ul className="divide-y divide-[var(--color-hairline)]">
                 {lines.map((l) => {
@@ -587,7 +589,7 @@ export default function Checkout() {
               {/* every line here adds up to the total (lib/pricing.ts) */}
               <dl className="mt-5 space-y-3 text-[15px]" data-totals>
                 <div className="flex justify-between gap-4" data-line="items">
-                  <dt className="text-[var(--color-muted)]">Items ({o.count}), after discounts</dt>
+                  <dt className="text-[var(--color-muted)]">Items{cartUnknown ? "" : ` (${o.count})`}, after discounts</dt>
                   <dd className="tnum">{money(o.items)}</dd>
                 </div>
                 {promo && (
