@@ -58,7 +58,7 @@ function Welcome({ savings, onContinue }: { savings: number; onContinue: () => v
         You&rsquo;re a member, {me.first}.
       </h2>
       <p className="mt-4 max-w-[46ch] text-[17px] text-[var(--color-ivory)]/85 motion-safe:animate-[fade-up_500ms_var(--ease-out)_400ms_both]">
-        Member prices are now applied to this order
+        The Member Discount is now applied to this order
         {savings > 0 && (
           <>
             {" "}
@@ -128,7 +128,7 @@ function GateSummary({ joined = false }: { joined?: boolean }) {
           <div className="flex items-baseline justify-between border-t border-[var(--color-hairline)] pt-4">
             <dt className="flex items-center gap-2 font-medium">
               <span className="inline-flex h-[18px] items-center rounded-[4px] bg-[var(--color-brass)] px-1.5 text-[10px] font-medium tracking-[0.08em] text-[var(--color-on-brass)] uppercase">Val</span>
-              Member price
+              Val Price
               {joined && <Check size={15} strokeWidth={2.5} className="text-[var(--color-brass)]" aria-label="applied" />}
             </dt>
             <dd className="num text-[30px] leading-none">{amount(t.member)}</dd>
@@ -397,7 +397,7 @@ export default function Checkout() {
         </h1>
         {phase === "gate" && (
           <p className="mt-3 max-w-[60ch] text-[var(--color-muted)]">
-            Checkout is for members. Join in a few steps, and member prices apply to this order straight away.
+            Checkout is for members. Join in a few steps, and the Member Discount applies to this order straight away.
           </p>
         )}
 

@@ -116,7 +116,7 @@ function ForYou() {
       <div className="flex flex-col bg-[var(--color-ivory)] text-[var(--color-canvas)] p-7" data-saved>
         <h2 className="display text-[26px] leading-tight">Your membership</h2>
         <p className="display mt-6 text-[56px] leading-none">{money(history.saved)}</p>
-        <p className="mt-3 text-[14px] leading-snug opacity-75">saved with member prices and discounts since {me.since}.</p>
+        <p className="mt-3 text-[14px] leading-snug opacity-75">saved with the Member Discount and other offers since {me.since}.</p>
         <Link href="/account" className="btn-text smallcaps mt-auto self-start pt-6">
           See your orders
         </Link>
@@ -221,7 +221,7 @@ export function Storefront() {
           {/* the same height signed in or out: sized for the guest copy, which runs a line longer */}
           <div className="flex min-h-[520px] flex-col justify-center px-5 py-12 max-sm:justify-start max-sm:pt-6 sm:min-h-[670px] sm:px-12 sm:py-24 lg:min-h-[720px] lg:pr-16 lg:pl-[max(4rem,calc(50vw-800px+4rem))] xl:pr-24 xl:pl-[max(6rem,calc(50vw-800px+6rem))]">
             <p className="flex animate-[fade-in_900ms_var(--ease-out)_both] items-center gap-2.5 text-[12px] text-[var(--color-muted)]">
-              <ClubSeal /> {member ? `Member prices are on · you save ${MEMBER_SAVE_PCT}%` : `Open to browse · members save ${MEMBER_SAVE_PCT}%`}
+              <ClubSeal /> {member ? `Member Discount is on · you save ${MEMBER_SAVE_PCT}%` : `Open to browse · members save ${MEMBER_SAVE_PCT}%`}
             </p>
             <h1 className="display mt-7 max-w-[15ch] text-[42px] max-sm:mt-4 max-sm:text-[36px] leading-[1.02] tracking-[-0.015em] sm:text-[60px] xl:text-[72px]">
               <span className="rise"><span data-val-quote>&ldquo;Tell us what you want, we bring it to your door.&rdquo;</span></span>
@@ -231,7 +231,7 @@ export function Storefront() {
             </p>
             <p className="mt-7 max-w-[44ch] max-sm:order-1 animate-[fade-up_1000ms_var(--ease-out)_400ms_both] text-[15px] leading-relaxed text-[var(--color-muted)] sm:text-[16px]">
               {member
-                ? `Welcome back, ${me.first}. Every price below is your member price. ${PERSONA.name} remembers what you like and can reorder in one message.`
+                ? `Welcome back, ${me.first}. Every price below is your Val Price. ${PERSONA.name} remembers what you like and can reorder in one message.`
                 : `Browse the whole shelf and fill your cart. Join at checkout and every price drops ${MEMBER_SAVE_PCT}%, with free delivery.*`}
             </p>
             {!member && <DeliveryNote className="mt-3 max-w-[52ch] max-sm:order-1 animate-[fade-up_1000ms_var(--ease-out)_460ms_both]" />}

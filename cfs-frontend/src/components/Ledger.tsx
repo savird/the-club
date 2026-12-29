@@ -26,7 +26,7 @@ export function Ledger({
         <span
           className={`num ${big} leading-none text-[var(--color-brass)] ${bundle ? "line-through decoration-1 opacity-70" : ""}`}
         >
-          <span className="sr-only">Member price </span>
+          <span className="sr-only">Val Price </span>
           {money(member)}
         </span>
       </div>

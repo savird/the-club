@@ -14,7 +14,7 @@ const STEPS = [
   },
   {
     title: "Approve your cart with one tap",
-    body: "Retail and member prices side by side. Change anything first.",
+    body: "Retail price and Val Price side by side. Change anything first.",
   },
   {
     title: "A licensed courier delivers it",
@@ -23,7 +23,7 @@ const STEPS = [
 ];
 
 const BENEFITS = [
-  { title: "Member pricing on every item", body: "Every product, every order, at the member price." },
+  { title: "Member Discount on every item", body: "Every product, every order, at the Val Price." },
   { title: "Free delivery*", body: "Tip your driver if you like.", note: true },
   { title: "Subscribe & Save on your staples", body: "Put favorites on repeat, every 1 to 8 weeks, for up to 10% more off. Skip or cancel anytime." },
   { title: "A concierge who knows your taste", body: "Val remembers what you like and reorders in one message." },
@@ -235,7 +235,7 @@ export default async function Home() {
                 Membership
               </h2>
               <p data-reveal-child style={{ ["--i" as string]: 1 }} className="mt-6 text-[var(--color-muted)]">
-                One fee, member pricing on everything, free delivery.* Shop first and join at checkout.
+                One fee, the Member Discount on everything, free delivery.* Shop first and join at checkout.
               </p>
               <DeliveryNote className="mt-3" />
             </div>

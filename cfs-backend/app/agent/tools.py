@@ -18,7 +18,7 @@ Emit = Callable[[dict], None]
 _TOOLS = [
     {
         "name": "search_catalog",
-        "description": "Search Val's catalog. Returns matching products with brand, strain type, format, potency, listed effects, retail and member price, stock and any bundle offer. House brands come first. Call this before recommending anything; recommend only products it returns.",
+        "description": "Search Val's catalog. Returns matching products with brand, strain type, format, potency, listed effects, retail price and Val Price (member_price), stock and any bundle offer. House brands come first. Call this before recommending anything; recommend only products it returns.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -28,7 +28,7 @@ _TOOLS = [
                 "strain_type": {"type": "string", "enum": ["Indica", "Sativa", "Hybrid", "CBD"]},
                 "brand": {"type": "string", "description": "e.g. 'Copperstate Farms'"},
                 "format": {"type": "string", "description": "e.g. '3.5 g', 'cartridge'"},
-                "max_price": {"type": "number", "description": "Maximum member price in dollars"},
+                "max_price": {"type": "number", "description": "Maximum Val Price in dollars"},
                 "in_stock_only": {"type": "boolean"},
             },
         },
@@ -350,7 +350,7 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
                 return Outcome(content=f"Deliveries can be every {', '.join(map(str, sub['weeks']))} weeks. Ask which one.", is_error=True)
             emit({"t": "subscribe", "weeks": weeks})
             return _json({"subscribe_and_save": "on", "every_weeks": weeks, **_offer(cart),
-                          "note": "It covers the whole cart and starts when they place this order." + ("" if member else " They join at checkout first; the savings are off member prices.")})
+                          "note": "It covers the whole cart and starts when they place this order." + ("" if member else " They join at checkout first; the savings are off Val Prices.")})
         case "view_cart":
             return _json(shop.cart_view(cart))
         case "get_member_profile":

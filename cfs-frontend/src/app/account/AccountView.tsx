@@ -52,7 +52,7 @@ export function AccountView() {
         {!!history?.saved && <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 bg-[var(--color-ivory)] text-[var(--color-canvas)] px-8 py-7" data-saved>
           <p className="display text-[52px] leading-none">{money(history.saved)}</p>
           <p className="max-w-[48ch] text-[15px] leading-snug opacity-75">
-            saved with member prices and discounts since {me.since}.
+            saved with the Member Discount and other offers since {me.since}.
           </p>
         </div>}
 

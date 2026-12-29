@@ -49,7 +49,7 @@ export default function Join() {
               <h1 className="display mt-8 text-[48px] sm:text-[60px]">{done ? "Welcome to Val" : "You’re already a member"}, {me.first}.</h1>
               <div className="mt-6 max-w-[52ch] space-y-4 text-[17px] leading-relaxed text-[var(--color-ivory)]/90">
                 <p>
-                  I&rsquo;m {PERSONA.name}, your concierge. Member prices are now on across the shop. Tell me what you&rsquo;re after and
+                  I&rsquo;m {PERSONA.name}, your concierge. The Member Discount is now on across the shop. Tell me what you&rsquo;re after and
                   I&rsquo;ll find it, fill your cart and have it brought to your door.
                 </p>
               </div>

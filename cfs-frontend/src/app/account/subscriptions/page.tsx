@@ -34,7 +34,7 @@ export default function Subscriptions() {
           </p>
           <h1 className="display mt-2 text-[44px] sm:text-[52px]">Your subscriptions</h1>
           <p className="mt-2 max-w-[60ch] text-[var(--color-muted)]">
-            Each item arrives on its own schedule at the member price, then {pct}% off. Change how often, skip a delivery or cancel anytime.
+            Each item arrives on its own schedule at the Val Price, then {pct}% off. Change how often, skip a delivery or cancel anytime.
           </p>
 
           <div className="mt-12 grid gap-12 lg:grid-cols-[1fr_360px] lg:gap-16">
@@ -153,7 +153,7 @@ function Row({
       <div className="col-start-2 text-left sm:col-start-3 sm:text-right">
         <p className="tnum text-[13px] text-[var(--color-muted)] line-through">{money(p.retail_price * s.qty)}</p>
         <p className="num text-[24px] leading-none text-[var(--color-brass)]">{money(total)}</p>
-        <p className="mt-1 text-[12px] text-[var(--color-muted)]">member price, then {pct}% off</p>
+        <p className="mt-1 text-[12px] text-[var(--color-muted)]">Val Price, then {pct}% off</p>
       </div>
     </li>
   );

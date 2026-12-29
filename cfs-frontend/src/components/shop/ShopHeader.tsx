@@ -140,7 +140,7 @@ function AccountMenu() {
                 Create Account
               </Link>
               <p className="mt-4 text-[13px] leading-relaxed text-[var(--color-muted)]">
-                New here? Keep browsing and fill your cart. You&rsquo;ll join Val at checkout and unlock member prices.
+                New here? Keep browsing and fill your cart. You&rsquo;ll join Val at checkout and unlock the Member Discount.
               </p>
             </>
           )}
@@ -241,7 +241,7 @@ function Header() {
       <div className="border-t border-[var(--color-hairline)]">
         <nav aria-label="Departments" className="mx-auto flex h-12 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-w-[1600px] items-center gap-7 overflow-x-auto px-4 whitespace-nowrap sm:px-8 lg:gap-9 lg:px-12">
           <span className="hidden w-[260px] shrink-0 items-center gap-2 text-[12px] text-[var(--color-muted)] 2xl:flex">
-            <ClubSeal /> {member ? `Member prices on · you save ${MEMBER_SAVE_PCT}%` : `Members save ${MEMBER_SAVE_PCT}%${unreachable ? "" : " · join at checkout"}`}
+            <ClubSeal /> {member ? `Member Discount on · you save ${MEMBER_SAVE_PCT}%` : `Members save ${MEMBER_SAVE_PCT}%${unreachable ? "" : " · join at checkout"}`}
           </span>
           <div className="smallcaps flex flex-1 items-center gap-7 md:max-lg:gap-[18px] lg:gap-8 2xl:justify-center">
             <Link href="/shop" className="nav-link shrink-0" aria-current={(path === "/shop" || path === "/") && !active && !params.get("q") ? "page" : undefined}>

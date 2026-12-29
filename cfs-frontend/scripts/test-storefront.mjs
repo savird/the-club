@@ -118,7 +118,7 @@ async function shop() {
   await p.waitForURL(`${U}/shop`);
   await p.getByRole("heading", { level: 1, name: "Shop everything" }).waitFor();
   await p.locator("#sort").selectOption("price-asc");
-  const first = Number((await p.locator("main article").first().locator("[data-card-price]").innerText()).match(/Member price\s*\$([\d.]+)/)[1]);
+  const first = Number((await p.locator("main article").first().locator("[data-card-price]").innerText()).match(/\$([\d.]+)\s*Val Price/)[1]);
   ok(first === Math.min(...selling.map((x) => x.member_price)), "shop: sorting by price works on everything");
   await p.locator("#sort").selectOption("featured");
   for (let i = 0; i < 40 && (await p.locator("[data-show-more]").count()); i++) await p.locator("[data-show-more]").click();

@@ -29,8 +29,8 @@ export function ProductPrice({ p, size = 16, detail = false, quiet = false }: { 
     return (
       <p className="flex flex-wrap items-baseline gap-x-2" data-card-price>
         <span className="tnum text-[13px] text-[var(--color-muted)] line-through"><span className="sr-only">Retail </span>{money(p.retail_price)}</span>
-        <span><span className="sr-only">Member price </span><Price value={p.member_price} size={size} /></span>
-        <span className="text-[12px] text-[var(--color-muted)]"><ClubSeal /> · save {off}%</span>
+        <span><Price value={p.member_price} size={size} /></span>
+        <span className="text-[12px] text-[var(--color-muted)]"><ClubSeal /> Price · save {off}%</span>
       </p>
     );
   if (member)
@@ -41,7 +41,7 @@ export function ProductPrice({ p, size = 16, detail = false, quiet = false }: { 
           <Price value={p.member_price} size={size} />
         </div>
         <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-[var(--color-muted)]">
-          <ClubSeal />
+          <span><ClubSeal /> Price</span>
           <span>
             List <span className="tnum line-through">{money(p.retail_price)}</span>
             {!detail && <span> · save {off}%</span>}
@@ -53,7 +53,7 @@ export function ProductPrice({ p, size = 16, detail = false, quiet = false }: { 
     <div>
       <Price value={p.retail_price} size={size} />
       <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px]">
-        <ClubSeal />
+        <span><ClubSeal /> Price</span>
         <span>
           <span className="tnum text-[var(--color-ivory)]">{money(p.member_price)}</span>
           <span className="text-[var(--color-muted)]"> with membership</span>

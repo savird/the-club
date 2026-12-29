@@ -298,7 +298,7 @@ export function FiledReport({ rec }: { rec: FiledTrip }) {
             <dd>{money(rec.retail_value)}</dd>
           </div>
           <div className="flex justify-between py-1 text-[12.5px] text-[var(--color-muted)]">
-            <dt>Charged to consumer{rec.promo ? ` (code ${rec.promo})` : " (incl. member pricing, service fee, tax, tip)"}</dt>
+            <dt>Charged to consumer{rec.promo ? ` (code ${rec.promo})` : " (incl. Member Discount, service fee, tax, tip)"}</dt>
             <dd>{money(rec.charged)}</dd>
           </div>
           {rec.payment && (

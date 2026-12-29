@@ -166,7 +166,7 @@ def box_offer(cart: list[Line]) -> dict:
     """The Box: mix and match any BOX["size"] items for BOX["pct"]% off. Replaces per-brand bundles."""
     count = sum(l["qty"] for l in cart)
     if not BOX["pct"]:
-        return {"offer": None, "note": "There is no Box discount right now."}
+        return {"offer": None, "note": "There is no Box Discount right now."}
     return {
         "offer": f"Any {BOX['size']} items in one order take {BOX['pct']}% off the member subtotal. Mix and match any products.",
         "size": BOX["size"], "pct": BOX["pct"], "items_in_cart": count,

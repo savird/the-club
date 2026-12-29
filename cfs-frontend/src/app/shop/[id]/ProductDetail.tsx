@@ -40,7 +40,7 @@ function reviewsFor(p: Product) {
   const fx = p.effects.slice(0, 2).join(" and ");
   return [
     { stars: 5, title: "Exactly what the label says", body: `Consistent from one order to the next. I'd describe it as ${fx}.${p.flavor[0] ? ` The ${p.flavor[0]} note is real, not a gimmick.` : ""}` },
-    { stars: Math.round(p.rating) >= 5 ? 5 : 4, title: "Good value at the member price", body: `Cheaper than the shop down the road. The driver checked ID at the door.` },
+    { stars: Math.round(p.rating) >= 5 ? 5 : 4, title: "Good value at the Val Price", body: `Cheaper than the shop down the road. The driver checked ID at the door.` },
     { stars: 4, title: p.category === "Edibles" ? "Go slow the first time" : "Nice, but know your dose", body: p.category === "Edibles" ? "I took one and waited like the label says. Glad I did. Easy to share with friends who are new to this." : "Stronger than I expected for the size. Val suggested starting small and that was the right call." },
   ];
 }
@@ -192,7 +192,7 @@ function BuyOptions({
               <span className="tnum">{money(subPrice)}</span>
             </span>
             <span className="mt-1 block text-[12px] leading-snug text-[var(--color-muted)]">
-              {member ? "Member price" : "Member price when you join"}, then {pct}% off every delivery. Skip or cancel anytime.
+              {member ? "Val Price" : "Val Price when you join"}, then {pct}% off every delivery. Skip or cancel anytime.
             </span>
             {mode === "subscribe" && (
               <span className="mt-3 block animate-[fade-up_200ms_var(--ease-out)_both]">
@@ -280,7 +280,7 @@ export function ProductDetail({ id, description, lab }: { id: string; descriptio
     description,
     p.effects.length > 0 && `Listed effects: ${p.effects.join(", ")}.${p.flavor.length ? ` Flavor notes: ${p.flavor.join(", ")}.` : ""}`,
     ONSET[p.category],
-    p.house_brand ? "A Val house brand, at member pricing on every order." : `Carried by Val from ${p.brand}, at member pricing on every order.`,
+    p.house_brand ? "A Val house brand, with the Member Discount on every order." : `Carried by Val from ${p.brand}, with the Member Discount on every order.`,
   ].filter((b): b is string => !!b);
 
   return (

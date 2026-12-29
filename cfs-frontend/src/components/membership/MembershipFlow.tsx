@@ -283,7 +283,7 @@ export function MembershipFlow({
         {step === 2 && (
           <>
             <h1 className={h1}>Choose your plan</h1>
-            <p className="mt-3 text-[var(--color-muted)]">Member pricing and free delivery* on both.{!BANK_CONNECTED && " Bank payment isn’t available yet, so nothing is charged today."}</p>
+            <p className="mt-3 text-[var(--color-muted)]">Member Discount and free delivery* on both.{!BANK_CONNECTED && " Bank payment isn’t available yet, so nothing is charged today."}</p>
             <DeliveryNote className="mt-2" />
             <div className="mt-10 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Plan">
               {PLANS.map((p) => (
