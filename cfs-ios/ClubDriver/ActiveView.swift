@@ -7,18 +7,27 @@ struct ActiveView: View {
     @State private var checked: Set<String> = []
     @State private var sealed = false
     @State private var problem = false
-    @Environment(\.openURL) private var openURL
+    @State private var farAway: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var pickupDone: Bool { order.stage == .toCustomer || order.stage == .atDoor }
     private var eta: Int? {
-        guard order.stage == .toCustomer, let p = order.steps.picked_up else { return nil }
+        guard order.stage == .toCustomer else { return nil }
+        if let live = dash.route.minutes(dash.now) { return live }
+        guard let p = order.steps.picked_up else { return nil }
         return max(1, Int((Double(order.minutes - 4) - (dash.now.timeIntervalSince1970 - p) / 60).rounded()))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             progress.padding(.bottom, 20)
+            if let n = dash.board?.active.count, n > 1 {
+                Text("\(n - 1) more \(n == 2 ? "order" : "orders") after this one").font(.system(size: 13)).foregroundStyle(Palette.muted)
+                    .padding(.bottom, 12)
+            }
+            ForEach(dash.board?.active.filter { $0.id == order.id ? $0.unread != nil : ($0.unread ?? 0) > 0 } ?? []) { o in
+                MessageRow(order: o) { dash.openChat(o) }.padding(.bottom, 16)
+            }
             switch order.stage {
             case .toStore: toStore
             case .atStore: atStore
@@ -43,6 +52,18 @@ struct ActiveView: View {
         }
     }
 
+    /// Marks the stop reached, or asks first when the GPS says the driver is somewhere else.
+    private func arrive() {
+        if farAway == nil, let away = dash.milesAway { farAway = away; Haptics.warning(); return }
+        farAway = nil
+        Task {
+            if order.stage == .toStore { await dash.act(order, ["action": "at_store"]) }
+            else { await dash.act(order, ["action": "arrived"], ok: "Marked as arrived. Check the ID before you hand over the bag.") }
+        }
+    }
+
+    private var arriveQuestion: Binding<Bool> { Binding(get: { farAway != nil }, set: { if !$0 { farAway = nil } }) }
+
     private var progress: some View {
         HStack(spacing: 8) {
             ForEach(["Pick up", "Deliver"], id: \.self) { s in
@@ -63,8 +84,9 @@ struct ActiveView: View {
         Head(icon: "storefront", kicker: "Order \(order.id) · for \(order.customer)", title: "Head to Val", sub: order.pickup.address)
         DirectionsButton(location: order.pickup.location, address: order.pickup.address)
         Hint(text: "Park in the driver bay and show your driver card at the pickup window.")
-        Button { Task { await dash.act(order, ["action": "at_store"]) } } label: { Text(dash.busy ? "One moment…" : "Arrived at Val") }
+        Button(action: arrive) { Text(dash.busy ? "One moment…" : "Arrived at Val") }
             .buttonStyle(PrimaryButtonStyle()).disabled(dash.busy).padding(.top, 24)
+            .modifier(ArriveCheck(asking: arriveQuestion, miles: farAway, place: "Val", confirm: arrive))
         Button("Can’t make it? Unassign this order") {
             Task { await dash.act(order, ["action": "drop"], ok: "Order unassigned. It goes back to the team.") }
         }
@@ -111,10 +133,26 @@ struct ActiveView: View {
              title: "Deliver to \(order.customer)", sub: order.address_line)
         DirectionsButton(location: order.location, address: order.address_line)
         Hint(text: "Hand to the member only. Check a valid ID at the door: 21+, name must match the order.", icon: "person.text.rectangle", strong: true)
-        Button {
-            Task { await dash.act(order, ["action": "arrived"], ok: "\(Format.firstName(order.customer)) knows you’re here.") }
-        } label: { Text(dash.busy ? "One moment…" : "Arrived at \(order.address_label.isEmpty ? "the door" : order.address_label)") }
+        Button(action: arrive) { Text(dash.busy ? "One moment…" : "Arrived at \(order.address_label.isEmpty ? "the door" : order.address_label)") }
             .buttonStyle(PrimaryButtonStyle()).disabled(dash.busy).padding(.top, 24)
+            .modifier(ArriveCheck(asking: arriveQuestion, miles: farAway, place: order.address_line, confirm: arrive))
+    }
+}
+
+/// "You look 2.1 mi away": so a tap by mistake doesn't tell everyone the driver has arrived.
+private struct ArriveCheck: ViewModifier {
+    @Binding var asking: Bool
+    let miles: Double?
+    let place: String
+    let confirm: () -> Void
+
+    func body(content: Content) -> some View {
+        content.alert("Not there yet?", isPresented: $asking) {
+            Button("I’m here", action: confirm)
+            Button("Not yet", role: .cancel) {}
+        } message: {
+            Text("Your location is about \(Format.miles(miles ?? 0)) mi from \(place).")
+        }
     }
 }
 
@@ -378,14 +416,11 @@ struct DirectionsButton: View {
     let location: [Double]?
     let address: String
     @Environment(\.openURL) private var openURL
+    @AppStorage(MapsApp.key) private var maps = MapsApp.apple
 
     var body: some View {
         Button {
-            var c = URLComponents(string: "https://maps.apple.com/")!
-            // location is [longitude, latitude]
-            let dest = location.flatMap { $0.count == 2 ? "\($0[1]),\($0[0])" : nil } ?? address
-            c.queryItems = [URLQueryItem(name: "daddr", value: dest), URLQueryItem(name: "dirflg", value: "d")]
-            if let url = c.url { openURL(url) }
+            if let url = maps.url(location: location, address: address) { openURL(url) }
         } label: { Label("Directions", systemImage: "location.north.line") }
             .buttonStyle(OutlineButtonStyle(compact: true))
             .padding(.top, 16)

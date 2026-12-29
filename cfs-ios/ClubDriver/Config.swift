@@ -10,10 +10,8 @@ import CoreLocation
 enum Config {
     static let production = URL(string: "https://the-club-8lz9.vercel.app")!
 
-    /// Map points (same as the website's src/lib/geo.ts). Val is the Onfleet hub's spot. Demo: there is
-    /// no live GPS, so the driver is always shown at one fixed spot on S 24th St, about half a mile away.
+    /// Val's spot on the map (the Onfleet hub, same as the website's src/lib/geo.ts), for when no order says.
     static let clubAt = CLLocationCoordinate2D(latitude: 33.4373, longitude: -112.024)
-    static let driverAt = CLLocationCoordinate2D(latitude: 33.446, longitude: -112.03)
 
     static let apiBase: URL = {
         let raw = (Bundle.main.object(forInfoDictionaryKey: "ClubAPIBaseURL") as? String)?

@@ -7,6 +7,7 @@ Drivers never see a member's phone number or full surname.
 """
 import asyncio
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, Request
@@ -17,7 +18,7 @@ from app.agent import shop
 from app.api.admin import drivers
 from app.channels import delivery, onfleet, sms_bridge
 from app.core import config, driver_auth, stops, trip_report
-from app.store import admins, messages, orders
+from app.store import admins, kv, messages, orders
 
 signin = APIRouter(prefix="/driver/login")
 router = APIRouter(prefix="/driver", dependencies=[Depends(driver_auth.signed_in)])
@@ -77,7 +78,26 @@ def drive_minutes(o: dict) -> int | None:
     where = o.get("address_at")
     if not where or not orders.sole_stop(o):
         return None
+    here = _here((o.get("driver") or {}).get("id"))
+    out_at = next((h["at"] for h in reversed(o.get("history") or []) if h["status"] == "out"), None)
+    if o["status"] == "out" and out_at and here:
+        # The page counts down from when the order left, so: the time already driven plus what's left from
+        # where the driver really is. The spot itself never goes to the page, only these minutes.
+        return max(1, round((here["at"] - out_at) / 60 + _miles([here["lng"], here["lat"]], where) * 2.6 + 2))
     return _minutes(_miles(PREMISES_AT, where)) - 4
+
+
+# Where each online driver is: only the latest spot, forgotten when they go offline or it stops coming.
+SPOT_FRESH_S = 180
+
+
+def _spot_key(did: str) -> str:
+    return f"club:driver-at:{did}"
+
+
+def _here(did: str | None) -> dict | None:
+    at = kv.get(_spot_key(did)) if did else None
+    return at if at and time.time() - at["at"] < SPOT_FRESH_S else None
 
 
 def _minutes(miles: float) -> int:
@@ -135,6 +155,22 @@ def roster():
     return {"drivers": drivers(), "onfleet": onfleet.ENABLED}
 
 
+PHOENIX = timezone(timedelta(hours=-7))  # Arizona keeps this all year
+
+
+def _week(mine: list[dict]) -> list[dict]:
+    """What this driver earned on each of the last 7 days (Phoenix days), today last."""
+    today = datetime.now(PHOENIX).date()
+    days = {(today - timedelta(days=n)).isoformat(): {"deliveries": 0, "total": 0.0} for n in range(6, -1, -1)}
+    for o in mine:
+        at = next((h["at"] for h in reversed(o.get("history") or []) if h["status"] == "delivered"), None)
+        day = days.get(datetime.fromtimestamp(at, PHOENIX).date().isoformat()) if at and o["status"] == "delivered" else None
+        if day:
+            day["deliveries"] += 1
+            day["total"] = round(day["total"] + _view(o)["pay"]["total"], 2)
+    return [{"day": d, **v} for d, v in days.items()]
+
+
 @router.get("/{did}/board")
 def board(did: str):
     """Everything the driver app shows: open offers, this driver's active order, today's finished ones."""
@@ -154,6 +190,7 @@ def board(did: str):
         "offers": [_view(o) for o in sorted(offers, key=lambda o: o.get("placed_at") or 0)],
         "active": [{**_view(o), **chats[o["id"]]} for o in active],
         "done": [{**_view(o), "finished_at": o.get("updated")} for o in sorted(done, key=lambda o: -(o.get("updated") or 0))],
+        "week": _week(mine),
     }
 
 
@@ -190,6 +227,30 @@ async def send_message(did: str, oid: str, req: Message):
     if new and not await asyncio.to_thread(messages.watching, oid, "member"):
         await sms_bridge.pass_on(o, m["name"], m["text"])
     return {"messages": await asyncio.to_thread(messages.read, oid, "driver"), "open": True}
+
+
+class Spot(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    accuracy: float = Field(default=0, ge=0, le=100000)  # meters
+
+
+@router.post("/{did}/location")
+def location(did: str, req: Spot):
+    """The driver app says where the driver is, every few seconds while they're online."""
+    if not _driver(did):
+        return JSONResponse({"message": "Unknown driver."}, status_code=404)
+    kv.put(_spot_key(did), {**req.model_dump(), "at": time.time()}, SPOT_FRESH_S)
+    return {"ok": True}
+
+
+@router.post("/{did}/offline")
+def offline(did: str):
+    """The driver went offline: forget where they were."""
+    if not _driver(did):
+        return JSONResponse({"message": "Unknown driver."}, status_code=404)
+    kv.put(_spot_key(did), None, 1)
+    return {"ok": True}
 
 
 class IdCheck(BaseModel):

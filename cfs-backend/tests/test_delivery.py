@@ -103,6 +103,44 @@ def test_full_delivery():
     assert track(oid)["status"] == "delivered" and len(texts()) == before + 2
 
 
+def test_driver_location():
+    """The driver's spot moves the ETA, is never shown to the member, and is forgotten when they go offline."""
+    from app.api import driver
+    oid = place()
+    for a in ("accept", "at_store", "picked_up"):
+        step("d1", oid, a)
+    planned = track(oid)["eta"]
+    lng, lat = (x + 0.00037 for x in orders.get(oid)["address_at"])  # beside the address, which the member's page has
+    assert c.post("/driver/d1/location", headers=signed_in(), json={"lat": lat, "lng": lng, "accuracy": 8}).json() == {"ok": True}
+    t = track(oid)
+    assert t["eta"] == 2 < planned, (t["eta"], planned)  # at the address already
+    assert "'lat'" not in str(t) and str(lat) not in str(t) and str(lng) not in str(t), "the member's page must not carry the driver's spot"
+    c.post("/driver/d1/location", headers=signed_in(), json={"lat": 33.60, "lng": -112.30})  # the wrong way: longer than planned
+    assert track(oid)["eta"] > planned
+    c.post("/driver/d2/location", headers=signed_in(), json={"lat": lat, "lng": lng})  # another driver's spot changes nothing
+    assert track(oid)["eta"] > planned
+    other = place("idris")
+    for a in ("accept", "at_store", "picked_up"):
+        step("d1", other, a)
+    assert track(oid)["eta"] is None and track(other)["eta"] is None  # two on the road: no hint of the other stop
+    orders.update(other, status="canceled")
+    kv.put(driver._spot_key("d1"), {"lat": lat, "lng": lng, "at": driver.time.time() - driver.SPOT_FRESH_S - 1})
+    assert track(oid)["eta"] == planned  # an old spot isn't used
+    c.post("/driver/d1/location", headers=signed_in(), json={"lat": lat, "lng": lng})
+    c.post("/driver/d1/offline", headers=signed_in(), json={}).raise_for_status()
+    assert driver._here("d1") is None and track(oid)["eta"] == planned
+    assert c.post("/driver/d1/location", headers=signed_in(), json={"lat": 91, "lng": 0}).status_code == 422
+    assert c.post("/driver/nobody/location", headers=signed_in(), json={"lat": 1, "lng": 1}).status_code == 404
+
+    before = c.get("/driver/d1/board", headers=signed_in()).json()["week"]
+    step("d1", oid, "arrived")
+    step("d1", oid, "delivered", id_check=ID_OK)
+    b = c.get("/driver/d1/board", headers=signed_in()).json()
+    pay = next(o for o in b["done"] if o["id"] == oid)["pay"]["total"]
+    assert len(b["week"]) == 7 and b["week"][-1]["deliveries"] == before[-1]["deliveries"] + 1
+    assert abs(b["week"][-1]["total"] - before[-1]["total"] - pay) < 0.01 and b["week"][:-1] == before[:-1]
+
+
 def test_rating():
     oid = place()
     for a in ("accept", "at_store", "picked_up", "arrived"):

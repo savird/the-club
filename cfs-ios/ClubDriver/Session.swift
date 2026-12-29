@@ -1,14 +1,15 @@
 import Foundation
 import Observation
 
-/// Who's signed in and which driver they are. Sign-in is the team sign-in; then the driver is picked
-/// from the roster (demo: one sign-in, several drivers).
+/// Who's signed in and which driver they are. Sign-in is a texted code; then the driver is picked
+/// from the roster (demo: any signed-in number may pick any driver).
 @MainActor
 @Observable
 final class Session {
     enum Auth { case checking, signedOut, signedIn }
 
     let api: DriverAPI
+    let location = LocationService()
     var auth: Auth = .checking
     var roster: [Driver] = []
     var onfleet = false
@@ -22,6 +23,7 @@ final class Session {
     enum Keys {
         static let driver = "club-driver"
         static let online = "club-driver-online"
+        static let phone = "club-driver-phone" // the last number that signed in, filled in next time
     }
 
     init(api: DriverAPI) {
@@ -46,21 +48,28 @@ final class Session {
         }
     }
 
-    func signIn(email: String, password: String) async throws {
-        try await api.signIn(email: email, password: password)
+    func signIn(phone: String, request: String, code: String) async throws {
+        try await api.signIn(phone: phone, request: request, code: code)
         await load()
     }
 
     func pick(_ id: String?) {
+        if let old = driverId, old != id { Task { await api.endShift(driver: old) } }
+        location.stop()
         UserDefaults.standard.removeObject(forKey: Keys.online)
         driverId = id
     }
 
     func signOut() async {
+        location.stop()
+        if let driverId { await api.endShift(driver: driverId) } // while still signed in
         await api.signOut()
         UserDefaults.standard.removeObject(forKey: Keys.online)
         auth = .signedOut
     }
 
-    func expired() { auth = .signedOut }
+    func expired() {
+        location.stop()
+        auth = .signedOut
+    }
 }
