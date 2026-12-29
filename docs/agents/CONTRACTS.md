@@ -50,7 +50,7 @@ Bulk read: every product in `GET /data` has `stock: {status, checkedAt}`. The ol
 | `out_of_stock` | Out of stock | no | no |
 | `unknown` | Out of stock (the product stays visible) | no | no |
 
-The user decided on 2026-12-28 that stock we can't confirm reads "Out of stock". A failed, late or unmatched check is `unknown`; only the team sees that word, on `/admin/stock`. A refused order names the item and keeps the bag. A missing `stock` field reads as unknown.
+The user decided on 2026-12-28 that stock we can't confirm reads "Out of stock". After a check fails, shoppers keep the last good reading until it is 2 hours old (the user's choice); after that, or if the menu refuses us or has no match, stock is `unknown`. Orders always need a fresh recheck; only the team sees that word, on `/admin/stock`. A refused order names the item and keeps the bag. A missing `stock` field reads as unknown.
 Source: Sol Flower University's menu on the live site (the user has permission from Copperstate Farms' CEO), checked every 30 minutes, until there is an inventory API. `STOCK_SOURCE=off` stops it; `STOCK_SOURCE=catalog` is for local runs and tests. Everywhere but the live site the default is off, so everything reads "Out of stock".
 
 ## 4. Cart codes and remote add (`app/channels/support.py`, owner: Stock and Concierge)
