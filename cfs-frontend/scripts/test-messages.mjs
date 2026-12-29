@@ -42,7 +42,7 @@ const run = async (size, viewport, name) => {
   const mine = (await call(`/driver/${courier.id}/board`, "GET", undefined, courier)).active.find((x) => x.id === o.id);
   say(mine.unread === 1 && mine.last_message === "Gate code is 4412", "the driver's app is told");
   const began = Date.now();
-  await call(`${path}/messages`, "POST", { text: "Thanks, 5 minutes away." });
+  await call(`${path}/messages`, "POST", { text: "Thanks, 5 minutes away." }, courier);
   const came = await sees(p.getByText("Thanks, 5 minutes away.")), took = Date.now() - began;
   say(came && took < 1500, `the driver's answer appears at once (${took} ms, sending included)`);
   say(sockets.length > 0 && polls.length === 0, `over a WebSocket, without asking again and again (${sockets.length} connection, ${polls.length} requests)`);
@@ -52,7 +52,7 @@ const run = async (size, viewport, name) => {
   if (OUT) await p.screenshot({ path: `${OUT}/chat-${size}.png`, fullPage: true });
   await p.goto("about:blank");
   await p.waitForTimeout(1500);
-  await call(`${path}/messages`, "POST", { text: "I'm outside." });
+  await call(`${path}/messages`, "POST", { text: "I'm outside." }, courier);
   const t = (await texts()).at(-1)?.text ?? "";
   say(/I'm outside\./.test(t) && t.includes(`/orders/${o.id}?k=`) && t.includes("#messages"), `texted once they've left: ${t.replace(/k=[^#]+/, "k=…")}`);
   const phone = await (await b.newContext({ viewport })).newPage(); // the texted link, not signed in
@@ -66,7 +66,7 @@ const run = async (size, viewport, name) => {
   for (let i = 0; i < 40 && joined < 2; i++) await phone.waitForTimeout(100);
   await phone.waitForTimeout(500);
   const again = Date.now();
-  await call(`${path}/messages`, "POST", { text: "By the blue door." });
+  await call(`${path}/messages`, "POST", { text: "By the blue door." }, courier);
   say(await sees(phone.getByText("By the blue door.")) && Date.now() - again < 1500, `connects again after a dropped connection (${joined} connections)`);
   for (const action of ["at_store", "picked_up", "arrived"]) await call(path, "POST", { action }, courier);
   await call(path, "POST", { action: "delivered", id_check: { valid_id: true, name_match: true, age_21: true, dob: "1990-01-01" } }, courier);

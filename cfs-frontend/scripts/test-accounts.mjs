@@ -107,6 +107,7 @@ async function drivers() {
   await add("Rosa Lindqvist", username, PASSWORD);
   const line = t.locator(`[data-driver="${username}"]`);
   ok(await sees(line), "admin: the driver is on the list");
+  await t.getByText("can sign in to Val Driver now").waitFor();
   await add("Someone Else", username.toUpperCase(), PASSWORD);
   ok(/has that username/.test(await error(t, "d-new-username")), "admin: a taken username is refused");
   await shot(t, "admin-drivers");

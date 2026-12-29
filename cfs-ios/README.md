@@ -14,8 +14,8 @@ The app uses these routes:
 
 | Call | Route |
 |---|---|
-| Sign in / out | `POST /api/driver/login/code`, `POST /api/driver/login/verify` (a texted code, cookie), `POST /api/admin/logout` |
-| Drivers | `GET /api/driver/roster` |
+| Sign in / out | `POST /api/driver/login` (username and password, cookie), `POST /api/driver/login/out` |
+| Who I am | `GET /api/driver/roster` (only the signed-in driver) |
 | Board | `GET /api/driver/{driver}/board` (polled every 2.5 s) |
 | Steps | `POST /api/driver/{driver}/orders/{order}` with `action` |
 | Location | `POST /api/driver/{driver}/location` while online (every 5 s on a delivery, 30 s between orders) |
@@ -25,6 +25,13 @@ On a server without the last two (or the board's `week`), everything else still 
 
 The site passes these on to the backend's `/driver` API with the backend secret, which never
 goes in the app.
+
+## Light and dark
+
+The button at the top of the sign-in page and of every tab, and the same choice on the Account tab: Automatic (the
+iPhone's setting), Light or Dark, remembered on the phone. `Appearance.swift` puts it on the window, so sheets and
+alerts follow. The launch screen is one fixed color in both. Colors are in `Theme.swift`; after changing one, run
+`python3 tools/contrast.py`.
 
 ## Location
 

@@ -13,7 +13,7 @@ happens, repeat steps 6 to 8.
 - An iPhone on iOS 17 or later, and its cable
 - A Mac with Xcode (free in the Mac App Store; 26.2 is the version this was checked with)
 - An Apple Account (the one you use for the App Store is fine)
-- From the Val team: your mobile number added as a driver, which driver to choose, and your test order number
+- From the Val team: a username and password (they add you at `/admin/drivers`), and your test order number
 
 ## Get the app onto the iPhone
 
@@ -48,8 +48,8 @@ happens, repeat steps 6 to 8.
 
 ## Sign in
 
-1. Enter your mobile number, tap **Text me a code**, then enter the 6-digit code Val texts you.
-2. Under "Who's driving today?" choose the driver the Val team gave you.
+1. Enter the username and password the Val team gave you, then tap **Sign in**. The eye shows what you typed.
+2. Choose light or dark with the button at the top right, or leave it on Automatic to follow the iPhone.
 3. You're in when you see the driver's screen. Go online only when the team says your test order is
    ready.
 4. The first time you go online, tap **Continue**, then **Allow While Using App** for location and
@@ -64,8 +64,9 @@ happens, repeat steps 6 to 8.
 | "Developer Mode disabled" | Step 5 |
 | "Maximum number of apps for free development profiles" | A free account allows 3 such apps on an iPhone. Delete one, then Run again |
 | "Val Driver is no longer available", or it closes at once | The 7 days are up: steps 6 to 8 |
-| No code arrives | Check the number. If it's right, ask the Val team whether it's on the driver list. Val sends up to 5 codes an hour |
-| "That code didn't work" | Check it, or tap Send a new code. Codes last 10 minutes |
+| "That username and password don't match" | Tap the eye and check the password. If it's right, ask the Val team to set a new one |
+| "You were signed out" | The Val team set a new password or turned your account off. Ask them |
+| It asks for a mobile number | That's the old app, which can't sign in any more. Do steps 1 and 6 to 8 again |
 | "Going online needs your location" | Tap Open Settings > Location > While Using the App, with Precise Location on |
 | "No connection" | Check that the iPhone is online |
 

@@ -110,11 +110,10 @@ export function Drivers() {
               key={added}
               workers={workers}
               busy={busy}
-              onSave={async (v) => {
-                const failed = await change("", "POST", v, () => `${v.name} can sign in to Val Driver now, as ${v.username}.`);
-                if (!failed) setAdded((n) => n + 1);
-                return failed;
-              }}
+              onSave={(v) => change("", "POST", v, () => {
+                setAdded((n) => n + 1); // with the message, not after the list reloads: they may be typing the next one
+                return `${v.name} can sign in to Val Driver now, as ${v.username}.`;
+              })}
             />
           </Panel>
         )}
