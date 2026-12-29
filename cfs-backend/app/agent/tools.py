@@ -4,10 +4,11 @@ from typing import Any, Callable
 
 from pydantic import BaseModel, Field, ValidationError
 
+from app import stock
 from app.core import config
 from app.channels import rep_call
 from app.agent import shop
-from app.store import accounts, guests, orders
+from app.store import accounts, cart_codes, guests, orders
 
 SLOTS: dict[str, list[str]] = config.load("settings.json")["delivery_slots"]
 CATEGORIES = ["Flower", "Pre-rolls", "Vapes", "Edibles", "Concentrates", "Topicals", "Accessories"]
@@ -273,14 +274,14 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
             emit({"t": "products", "picks": picks})
             return Outcome(content=f"Showing {len(picks)} card(s) in the chat, each with an Add button.")
         case "add_to_cart":
-            added, problems = [], []
+            added, problems, unconfirmed = [], [], []
             for it in a["items"]:
                 p = shop.BY_ID.get(it["id"])
                 if not p:
                     problems.append(f"No product with id {it['id']}.")
                     continue
-                if not p["in_stock"]:
-                    problems.append(f"{p['name']} is out of stock; offer the closest match instead.")
+                if why := stock.problem(p["id"], p["name"], it["qty"], ordering=False):
+                    problems.append(f"{why} Offer the closest match instead.")
                     continue
                 line = next((l for l in cart if l["id"] == it["id"]), None)
                 if line:
@@ -289,7 +290,9 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
                     cart.append({"id": it["id"], "qty": it["qty"]})
                 emit({"t": "cart", "op": "add", "id": it["id"], "qty": it["qty"]})
                 added.append(f"{p['name']} × {it['qty']}")
-            return Outcome(content=json.dumps({"added": added, "problems": problems, "cart": shop.cart_view(cart)}),
+                if not stock.is_in(p["id"]):
+                    unconfirmed.append(p["name"])
+            return Outcome(content=json.dumps({"added": added, "problems": problems, **({"stock_not_confirmed": unconfirmed, "note": "Tell them these aren't confirmed in stock yet, so they may not be able to order them."} if unconfirmed else {}), "cart": shop.cart_view(cart)}),
                            is_error=not added)
         case "remove_from_cart":
             line = next((l for l in cart if l["id"] == a["id"]), None)
@@ -371,7 +374,7 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
                 return Outcome(content="No call placed: the shopper is a guest with no number on file. Ask for the 10-digit US number to call them on, then call this again with it.", is_error=True)
             g = None if m else guests.get(guest)
             r = rep_call.place(phone=m.get("phone", "") if m else a["phone"], member=m["id"] if m else None,
-                               guest=g["code"] if g else None, via="nora", visitor=visitor, origin=origin, later=a["later"])
+                               guest=cart_codes.issue(g["id"])["code"] if g else None, via="nora", visitor=visitor, origin=origin, later=a["later"])
             if r["call"]:
                 emit({"t": "call", "id": r["call"], "status": r["status"], "text": r["message"]})  # the page shows how it goes, live
             if not r["ok"]:

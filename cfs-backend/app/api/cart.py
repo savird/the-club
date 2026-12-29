@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from app.agent.turn import CartLine
 from app.channels import sms_bridge
 from app.core import member_auth
-from app.store import cart_store, guests
+from app.store import cart_codes, cart_store, guests
 
 router = APIRouter()
 
@@ -64,3 +64,12 @@ def cart_put(req: CartPut, guest: str = "", member: str = "", me: dict | None = 
     except cart_store.Moved as ex:
         return JSONResponse(ex.cart, status_code=409)
     return {"v": v}
+
+
+@router.post("/cart/code")
+def cart_code(guest: str = "", member: str = "", me: dict | None = Depends(member_auth.maybe)):
+    """The short code this shopper reads out so the team can open their cart: {"code", "expires"}."""
+    if guest:
+        g = _guest(guest)
+        return cart_codes.issue(g["id"]) if g else GONE
+    return cart_codes.issue(me["id"]) if me and _still(me, member) else SIGN_IN

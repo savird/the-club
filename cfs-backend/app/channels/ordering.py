@@ -1,8 +1,10 @@
 """Placing an order. The website, a text to Val and the team's checkout all come through place(), so the
 price, the promo code, the limits and the order hours are the same however an order is placed.
 """
+import asyncio
 from typing import Any
 
+from app import stock
 from app.agent import shop
 from app.channels import delivery
 from app.store import cart_store, pilot
@@ -22,8 +24,9 @@ def refusal(cart: list[shop.Line], code: str, subscribed: bool = False) -> str |
     """Why this cart can't be ordered, as a sentence for the customer, or None."""
     if not any(l["id"] in shop.BY_ID for l in cart):
         return "Your cart is empty."
-    if gone := [shop.BY_ID[l["id"]]["name"] for l in cart if l["id"] in shop.BY_ID and not shop.BY_ID[l["id"]]["in_stock"]]:
-        return f"{gone[0]} is out of stock."
+    for l in cart:
+        if l["id"] in shop.BY_ID and (why := stock.problem(l["id"], shop.BY_ID[l["id"]]["name"], l["qty"])):
+            return why
     if code and not shop.promo(code):
         return "That promo code isn't valid."
     if not code and not shop.SETTINGS["payments"]["bank_connected"]:
@@ -34,6 +37,7 @@ def refusal(cart: list[shop.Line], code: str, subscribed: bool = False) -> str |
 async def place(account: dict[str, Any], cart: list[shop.Line], *, source: str, day: str, slot: str, address: dict[str, Any],
                 code: str = "", tip: float = 0, subscribed: bool = False, key: str = "") -> dict[str, Any]:
     """Place an order for a customer and start its delivery. Raises Refused."""
+    await asyncio.to_thread(stock.recheck, [l["id"] for l in cart])  # the store may have sold the last one since
     if why := refusal(cart, code, subscribed):
         raise Refused(why)
     if slot not in SLOTS.get(day, []):

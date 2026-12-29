@@ -3,11 +3,11 @@
 import { useSyncExternalStore } from "react";
 
 /*
- * Who a signed-out shopper is to the server. `id` opens their cart and never leaves this browser;
- * `code` is four characters they can read to the team on the phone, so staff find the right cart.
+ * Who a signed-out shopper is to the server. `id` opens their cart and never leaves this browser; what
+ * they read to the team on the phone is a short code that expires (cartCode() below).
  * Made the first time it's needed (something in the cart, or a call), not on every visit.
  */
-export type Guest = { id: string; code: string };
+export type Guest = { id: string };
 
 const KEY = "club-guest";
 let guest: Guest | null = null;
@@ -20,7 +20,7 @@ function read(): Guest | null {
     loaded = true;
     try {
       const g = JSON.parse(localStorage.getItem(KEY) ?? "null") as Guest | null;
-      if (g?.id && g.code) guest = g;
+      if (g?.id) guest = { id: g.id };
     } catch {}
   }
   return guest;
@@ -76,4 +76,27 @@ export function useGuest(): Guest | null {
     read,
     () => null,
   );
+}
+
+export type CartCode = { code: string; expires: number /* seconds */ };
+
+/** The code this shopper reads out so the team can open their cart: a member's own, or this browser's guest's. */
+export async function cartCode(memberId?: string): Promise<CartCode | null> {
+  const ask = (who: string) => fetch(`/api/val/cart-code?${who}`, { method: "POST", cache: "no-store" });
+  try {
+    if (memberId) {
+      const r = await ask(`member=${encodeURIComponent(memberId)}`);
+      return r.ok ? await r.json() : null;
+    }
+    for (let again = false; ; again = true) {
+      const g = await ensureGuest();
+      if (!g) return null;
+      const r = await ask(`guest=${encodeURIComponent(g.id)}`);
+      if (r.ok) return await r.json();
+      if (r.status !== 404 || again) return null;
+      clearGuest(); // the server no longer has that cart: start a new one, which the page fills with what's here
+    }
+  } catch {
+    return null;
+  }
 }

@@ -3,6 +3,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import TypedDict
 
+from app import stock
 from app.core.config import load
 
 _ALL: list[dict] = load("catalog.json")
@@ -43,6 +44,8 @@ def product_view(p: dict) -> dict:
     keep = ("id", "brand", "house_brand", "name", "category", "strain_type", "format", "potency",
             "effects", "flavor", "retail_price", "member_price", "in_stock", "description")
     view = {k: p[k] for k in keep}
+    s = stock.get_stock(p["id"])
+    view["in_stock"], view["stock"] = s["status"] == "in_stock", s["status"]  # "unknown": not confirmed, so never called in stock
     view["bundle"] = {"min_qty": b["min_qty"], "price_each": b["price_each"]} if b else None
     return view
 
@@ -51,6 +54,8 @@ def search_catalog(query=None, category=None, effects=None, strain_type=None, br
                    format=None, max_price=None, in_stock_only=None) -> list[dict]:
     needle = (query or "").strip().lower()
     wanted = [e.lower() for e in (effects or [])]
+
+    have = {pid for pid, s in stock.get_many([p["id"] for p in CATALOG]).items() if s["status"] == "in_stock"}
 
     def match(p: dict) -> bool:
         haystack = " ".join([p["name"], p["brand"], p["category"], p["strain_type"], p["format"],
@@ -61,13 +66,13 @@ def search_catalog(query=None, category=None, effects=None, strain_type=None, br
             not brand or brand.strip().lower() in p["brand"].lower(),
             not format or format.lower() in p["format"].lower(),
             max_price is None or p["member_price"] <= max_price,
-            not in_stock_only or p["in_stock"],
+            not in_stock_only or p["id"] in have,
             not wanted or any(e in p["effects"] for e in wanted),
             not needle or all(word in haystack for word in needle.split()),
         ))
 
     hits = [p for p in CATALOG if match(p)]
-    hits.sort(key=lambda p: (not p["in_stock"], not p["house_brand"], -p.get("rating", 0)))  # in stock, then house brands
+    hits.sort(key=lambda p: (p["id"] not in have, not p["house_brand"], -p.get("rating", 0)))  # in stock, then house brands
     return [product_view(p) for p in hits]
 
 

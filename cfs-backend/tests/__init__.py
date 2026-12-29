@@ -10,6 +10,7 @@ for _k in ("KV_REST_API_URL", "KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_URL", "UP
            "ANTHROPIC_API_KEY", "ANTHROPIC_KEY", "OPENAI_API_KEY", "VERCEL"):
     os.environ[_k] = ""
 os.environ["NORA_SMS_DRY_RUN"] = "1"
+os.environ["STOCK_SOURCE"] = "catalog"  # no live menu: stock is what catalog.json says
 os.environ["VAL_OWNER_PHONES"] = "+1 602 555 0101"
 
 from app.core import passwords  # noqa: E402
