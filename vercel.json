@@ -38,6 +38,11 @@
       "schedule": "*/15 * * * *",
       "path": "/api/val/sms/poll",
       "requestMethod": "GET"
+    },
+    "stock-check": {
+      "schedule": "*/30 * * * *",
+      "path": "/api/val/stock/refresh",
+      "requestMethod": "GET"
     }
   }
 }

@@ -4,9 +4,9 @@ import re
 from app.channels import support
 from app.channels.admin_text import command
 from app.channels.team import TeamError
-from app.store import cart_store
+from app.store import cart_codes, cart_store
 
-CODE = r"\s+(?:to|from|in|on|for)\s+(?:cart\s+)?([a-z0-9]{4})\s*[.!]?$"
+CODE = rf"\s+(?:to|from|in|on|for)\s+(?:cart\s+)?([a-z0-9]{{{cart_codes.LENGTH}}})\s*[.!]?$"
 
 
 @command("working", action="calls.handle", help="I'm working: support calls ring this phone",
@@ -54,11 +54,11 @@ def _which(a, args: str) -> tuple[str, str, str]:
     """(the rest of the text, cart id, what to call the cart). No code means whoever they're on the
     phone with. A code that no cart has is an error, never a fall back to another cart."""
     if m := re.search(CODE, args, re.I):
-        return args[: m.start()], *support.cart_named(m[1])
+        return args[: m.start()], *support.cart_named(m[1], a)
     return args, *support.callers_cart(a)
 
 
-@command("add", action="carts.change", help="add 2 LA Baker to K7PM: change a caller's cart (no code needed while you're on the phone with them)")
+@command("add", action="carts.change", help="add 2 LA Baker to K7PMQ4: change a caller's cart (no code needed while you're on the phone with them)")
 async def _add(a, args, text):
     rest, cart, name = _which(a, args)
     m = re.match(r"(\d{1,2})\s*x?\s+(.+)", rest.strip(), re.I)
@@ -70,7 +70,7 @@ async def _add(a, args, text):
     return f"Added {qty} x {p['name']} to {name}. It has:\n{support.cart_text(cart)}"
 
 
-@command("remove", action="carts.change", help="remove LA Baker from K7PM")
+@command("remove", action="carts.change", help="remove LA Baker from K7PMQ4")
 async def _remove(a, args, text):
     rest, cart, name = _which(a, args)
     p = support.product(rest, among=[l["id"] for l in cart_store.lines(cart)])
@@ -78,7 +78,7 @@ async def _remove(a, args, text):
     return f"Removed {p['name']} from {name}. It has:\n{support.cart_text(cart)}"
 
 
-@command("cart", action="carts.view", help="cart K7PM: what's in it")
+@command("cart", action="carts.view", help="cart K7PMQ4: what's in it")
 async def _cart(a, args, text):
-    cart, name = support.cart_named(args) if args else support.callers_cart(a)
+    cart, name = support.cart_named(args, a) if args else support.callers_cart(a)
     return f"{name[0].upper()}{name[1:]} has:\n{support.cart_text(cart)}"
