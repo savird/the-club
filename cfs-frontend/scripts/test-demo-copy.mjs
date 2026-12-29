@@ -14,7 +14,7 @@ for (const [size, [width, height]] of Object.entries(sizes)) {
   await p.goto(`${U}/?nogate`); await p.waitForTimeout(1500);
   const sun = p.locator("[data-sun-grown]");
   const fit = await sun.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const t = r.getBoundingClientRect(), box = e.closest("a").getBoundingClientRect(); return { lines: r.getClientRects().length, inside: t.left >= box.left && t.right <= Math.min(box.right, innerWidth), next: e.closest("a").querySelector(".nav-link").getBoundingClientRect().left, right: t.right, bottom: t.bottom, top: e.closest("a").querySelector(".nav-link").getBoundingClientRect().top }; });
-  ok((await sun.innerText()) === "Sun Grown in Snowflake, Arizona" && fit.lines === 1 && fit.inside && (fit.right <= fit.next || fit.bottom <= fit.top + 2), `${size}: "Sun Grown in Snowflake, Arizona" is on one line, clear of the link`);
+  ok((await sun.innerText()) === "Sungrown in Snowflake, Arizona" && fit.lines === 1 && fit.inside && (fit.right <= fit.next || fit.bottom <= fit.top + 2), `${size}: "Sun Grown in Snowflake, Arizona" is on one line, clear of the link`);
   const name = p.getByText("Copperstate Farms", { exact: true });
   ok(Number(await name.evaluate((e) => getComputedStyle(e).fontWeight)) >= 700, `${size}: Copperstate Farms is bold`);
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${size}: nothing runs off the side`);

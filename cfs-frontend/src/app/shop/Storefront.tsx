@@ -196,7 +196,7 @@ function GuestStill() {
       >
         <span className="display block leading-tight">
           <span className="block text-[24px] font-bold sm:text-[28px]">Copperstate Farms</span>
-          <span className="block text-[21px] whitespace-nowrap sm:text-[26px] lg:text-[22px] xl:text-[26px]" data-sun-grown>Sun Grown in Snowflake, Arizona</span>
+          <span className="block text-[21px] whitespace-nowrap sm:text-[26px] lg:text-[22px] xl:text-[26px]" data-sun-grown>Sungrown in Snowflake, Arizona</span>
         </span>
         <span className="nav-link smallcaps shrink-0">Shop everything</span>
       </Link>
