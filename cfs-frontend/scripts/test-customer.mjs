@@ -69,9 +69,9 @@ async function whole() {
   ok(await until(async () => (await p.locator("main").innerText()).includes(id)), "account: the order is in their history");
   ok((await p.locator("main").innerText()).split(id).length === 2, "account: once, though it was sent twice");
   await shot(p, "account");
-  await p.goto(`${U}/shop`, { waitUntil: "load" });
+  await p.goto(`${U}/`, { waitUntil: "load" });
   await p.locator("[data-reorder]").click();
-  ok(await until(async () => (await p.locator("#cart-button").getAttribute("aria-label")).includes("1 item")), "shop: their usual is their real last order, and reorders");
+  ok(await until(async () => (await p.locator("#cart-button").getAttribute("aria-label")).includes("1 item")), "first page: their usual is their real last order, and reorders");
   await shot(p, "shop");
 
   // on their phone: not signed in, then in
