@@ -32,7 +32,7 @@ export type Product = {
   member_price: number;
   /** Confirmed in stock just now. False when it's unknown too: `stock` tells the two apart. */
   in_stock: boolean;
-  stock?: { status: "in_stock" | "out_of_stock" | "unknown"; checkedAt: string | null };
+  stock?: { status: "in_stock" | "out_of_stock" | "unknown"; checkedAt: string | null; left?: number };
   description: string;
   image: string;
   rating: number;

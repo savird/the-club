@@ -3,6 +3,7 @@ from fastapi import APIRouter
 
 from app import stock
 from app.core import config
+from app.store import cart_store
 
 router = APIRouter()
 
@@ -16,12 +17,18 @@ SHOP_DATA["compliance"] = {k: v for k, v in SHOP_DATA["compliance"].items() if k
 
 
 def _now(name: str):
-    """The catalog with each product's stock as it is now, never what the file says; everything else as it's kept."""
+    """The catalog with each product's stock as it is now, never what the file says; everything else as it's kept.
+    `left` is how many can be bought, when there's a count: the page shows it when few are left, and stops there."""
     if name != "catalog":
         return SHOP_DATA[name]
     s = stock.get_many([p["id"] for p in SHOP_DATA["catalog"]])
-    return [{**p, "in_stock": s[p["id"]]["status"] == "in_stock", "stock": {k: s[p["id"]][k] for k in ("status", "checkedAt")}}
+    return [{**p, "in_stock": s[p["id"]]["status"] == "in_stock", "stock": {**{k: s[p["id"]][k] for k in ("status", "checkedAt")}, **_left(s[p["id"]])}}
             for p in SHOP_DATA["catalog"]]
+
+
+def _left(s: dict) -> dict:
+    """No more is said than a cart can hold."""
+    return {"left": min(s["left"], cart_store.LINE_MAX)} if s["status"] == "in_stock" and s["left"] is not None else {}
 
 
 @router.get("/data")

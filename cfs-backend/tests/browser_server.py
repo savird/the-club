@@ -50,6 +50,12 @@ def sell_out(pid: str, state: str):
     return {"ok": True}
 
 
+@app.post("/test/left/{pid}/{n}")
+def leave(pid: str, n: int):
+    shop.BY_ID[pid]["left"] = n
+    return {"ok": True}
+
+
 @app.post("/test/age-switches")
 def age_switches():
     kv.change(service.MANUAL, lambda all_: {k: {**v, "at": v["at"] - service.MANUAL_IN_S} for k, v in (all_ or {}).items()})

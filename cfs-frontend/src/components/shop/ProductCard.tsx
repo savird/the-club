@@ -4,7 +4,7 @@ import { useRef } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { cardBrand, facts, plateCutout, type Product } from "@/lib/data";
-import { canAdd, stockLabel, stockOf } from "@/lib/stock";
+import { canAdd, mostOf, stockLabel, stockOf } from "@/lib/stock";
 import { ProductArt } from "@/components/ProductArt";
 import { useShop } from "./ShopState";
 import { ProductPrice } from "./Price";
@@ -18,6 +18,7 @@ export function ProductCard({ p, compact = false }: { p: Product; compact?: bool
   const { lines, add } = useShop();
   const available = canAdd(p);
   const inCart = lines.some((l) => l.id === p.id);
+  const allInCart = (lines.find((l) => l.id === p.id)?.qty ?? 0) >= mostOf(p); // no more to add
   const art = useRef<HTMLAnchorElement>(null);
   // Adding from a card keeps you browsing: the photo flies into the cart instead of opening it.
   const addHere = () => {
@@ -42,9 +43,9 @@ export function ProductCard({ p, compact = false }: { p: Product; compact?: bool
           <div className="plate-reveal px-3.5">
             <div className="flex w-full bg-[#FAF9F6]/92 text-[#111111] backdrop-blur-[6px]">
               {available ? (
-                <button onClick={addHere} className="smallcaps flex h-11 flex-1 items-center justify-center gap-2 transition-colors hover:bg-[#111111] hover:text-[#FAF9F6]" aria-label={`${addLabel}, ${p.name}`}>
+                <button onClick={addHere} disabled={allInCart} className="smallcaps flex h-11 flex-1 items-center justify-center gap-2 transition-colors enabled:hover:bg-[#111111] enabled:hover:text-[#FAF9F6] disabled:opacity-50" aria-label={`${addLabel}, ${p.name}`}>
                   {inCart && <Check size={13} strokeWidth={1.5} aria-hidden />}
-                  {inCart ? "Add another" : "Quick add"}
+                  {allInCart ? "No more left" : inCart ? "Add another" : "Quick add"}
                 </button>
               ) : (
                 <span className="smallcaps flex h-11 flex-1 items-center justify-center text-[#111111]/50">Out of stock</span>
@@ -77,13 +78,13 @@ export function ProductCard({ p, compact = false }: { p: Product; compact?: bool
         {/* Touch screens: no hover, so the add action is always here */}
         {!compact && available && (
           <div className="mt-auto pt-4 [@media(hover:hover)_and_(pointer:fine)]:hidden">
-              <button onClick={addHere} className="btn-text smallcaps inline-flex items-center gap-1.5" aria-label={`${addLabel}, ${p.name}`}>
+              <button onClick={addHere} disabled={allInCart} className="btn-text smallcaps inline-flex items-center gap-1.5" aria-label={`${addLabel}, ${p.name}`}>
                 {inCart && (
                   <span className="added-in inline-flex">
                     <Check size={13} strokeWidth={1.5} aria-hidden />
                   </span>
                 )}
-                {inCart ? "In cart · add one" : "Add to cart"}
+                {allInCart ? "In cart · no more left" : inCart ? "In cart · add one" : "Add to cart"}
               </button>
           </div>
         )}

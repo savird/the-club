@@ -7,7 +7,7 @@ import { Check, IdCard, MapPin, MessageCircle, Repeat, Truck } from "lucide-reac
 import { BoxMeter } from "@/components/cart";
 import { PERSONA, PRODUCTS, SERVICE_FEE_PCT, SUBSCRIBE, byId, everyLabel, facts, money, plateAlt, plateImage, subscribePrice, type LabProfile as Lab, type Product } from "@/lib/data";
 import { arrives, isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
-import { canAdd, stockLabel } from "@/lib/stock";
+import { canAdd, fewLeft, mostOf, stockLabel } from "@/lib/stock";
 import { DeliveryNote } from "@/components/DeliveryNote";
 import { LabProfile } from "@/components/shop/LabProfile";
 import { ProductArt } from "@/components/ProductArt";
@@ -134,8 +134,10 @@ function Row({ k, v }: { k: string; v: string }) {
 
 /** Amazon-style purchase options: buy once, or Subscribe & Save on a repeat schedule. */
 function BuyOptions({
-  p, qty, setQty, member, onAdd, onBuyNow,
+  p, qty, room, setQty, member, onAdd, onBuyNow,
 }: {
+  /** How many more they can add: what's left, less what's in their cart. */
+  room: number;
   p: Product; qty: number; setQty: (n: number) => void; member: boolean; onAdd: () => void; onBuyNow: (subscribeWeeks?: number) => void;
 }) {
   const subs = useSubscriptions();
@@ -208,8 +210,8 @@ function BuyOptions({
 
       <label htmlFor="qty" className="mt-5 flex items-center gap-4 text-[13px] text-[var(--color-muted)]">
         Quantity
-        <select id="qty" value={qty} onChange={(e) => { setQty(+e.target.value); setDone(false); }} className="field h-10 w-20 px-3 text-[14px] text-[var(--color-ivory)]">
-          {Array.from({ length: 10 }, (_, i) => (
+        <select id="qty" value={qty} disabled={room < 1} onChange={(e) => { setQty(+e.target.value); setDone(false); }} className="field h-10 w-20 px-3 text-[14px] text-[var(--color-ivory)]">
+          {Array.from({ length: Math.max(1, Math.min(10, room)) }, (_, i) => (
             <option key={i + 1} value={i + 1}>{i + 1}</option>
           ))}
         </select>
@@ -218,7 +220,7 @@ function BuyOptions({
       <div className="mt-5 grid gap-2.5">
         {mode === "once" ? (
           <>
-            <button className="btn btn-lg btn-primary w-full" onClick={onAdd}>Add to cart</button>
+            <button className="btn btn-lg btn-primary w-full" disabled={room < 1} onClick={onAdd}>Add to cart</button>
             <button className="btn btn-lg btn-outline w-full" onClick={() => onBuyNow()}>Buy now</button>
           </>
         ) : member ? (
@@ -257,10 +259,13 @@ export function ProductDetail({ id, description, lab }: { id: string; descriptio
   const p = byId(id);
   const router = useRouter();
   const { add, lines, setChatOpen } = useShop();
-  const [qty, setQty] = useState(1);
+  const [picked, setQty] = useState(1);
   const { member } = useSession();
   const available = canAdd(p);
   const inCart = lines.find((l) => l.id === p.id)?.qty ?? 0;
+  const few = fewLeft(p);
+  const room = mostOf(p) - inCart;
+  const qty = Math.max(1, Math.min(picked, room)); // what they picked may be more than is left by now
   const dist = distribution(p.rating);
   const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -313,12 +318,12 @@ export function ProductDetail({ id, description, lab }: { id: string; descriptio
 
           <p className={`mt-6 text-[13px] ${available ? "text-[var(--color-ivory)]" : "text-[var(--color-clay)]"}`}>
             <span className={`mr-2 inline-block size-1.5 rounded-full align-middle ${available ? "bg-[var(--color-sage)]" : "bg-[var(--color-clay)]"}`} aria-hidden />
-            {stockLabel(p)}
+            {stockLabel(p)}{few !== null && ` · ${few} left`}
           </p>
-          {inCart > 0 && <p className="mt-1.5 text-[13px] text-[var(--color-muted)]">{inCart} already in your cart</p>}
+          {inCart > 0 && <p className="mt-1.5 text-[13px] text-[var(--color-muted)]">{inCart} already in your cart{available && room < 1 && p.stock?.left !== undefined && ", and that’s all there is"}</p>}
 
           {available ? (
-            <BuyOptions p={p} qty={qty} setQty={setQty} member={member} onAdd={() => add(p.id, qty)} onBuyNow={(subscribeWeeks) => {
+            <BuyOptions p={p} qty={qty} room={room} setQty={setQty} member={member} onAdd={() => add(p.id, qty)} onBuyNow={(subscribeWeeks) => {
               add(p.id, qty);
               router.push(subscribeWeeks ? `/checkout?subscribe=${subscribeWeeks}` : "/checkout");
             }} />

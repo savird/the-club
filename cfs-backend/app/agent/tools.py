@@ -280,10 +280,11 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
                 if not p:
                     problems.append(f"No product with id {it['id']}.")
                     continue
-                if why := stock.problem(p["id"], p["name"], it["qty"]):
-                    problems.append(f"{why} Offer the closest match instead.")
-                    continue
                 line = next((l for l in cart if l["id"] == it["id"]), None)
+                had = line["qty"] if line else 0
+                if why := stock.problem(p["id"], p["name"], had + it["qty"]):
+                    problems.append(f"{why} {had} already in the cart." if had else f"{why} Offer the closest match instead.")
+                    continue
                 if line:
                     line["qty"] += it["qty"]
                 else:

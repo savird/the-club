@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { Minus, Plus, X } from "lucide-react";
 import { BOX, bundleFor, byId, cardBrand, facts, MEMBER_SAVE_PCT, money, SERVICE_FEE_PCT, unitPrice, type Product } from "@/lib/data";
-import { canAdd, stockLabel, stockOf } from "@/lib/stock";
+import { canAdd, mostOf, stockOf, stockProblem } from "@/lib/stock";
 import { itemTotals } from "@/lib/pricing";
 import { ProductArt } from "./ProductArt";
 import { useSession } from "@/lib/session";
@@ -61,7 +61,7 @@ export function Stepper({
   label,
   noMore = false,
 }: {
-  /** Out of stock: it can go down or be removed, not up. */
+  /** Out of stock, or this is all there is: it can go down or be removed, not up. */
   noMore?: boolean;
   qty: number;
   onChange: (q: number) => void;
@@ -149,7 +149,7 @@ export function CartLine({
             <p className="text-[12px] text-[var(--color-muted)]">
               {facts(cardBrand(p), p.format)}
             </p>
-            {!canAdd(p) && <p className="mt-0.5 text-[12px] text-[var(--color-clay)]" data-stock={stockOf(p)}>{stockLabel(p)}</p>}
+            {stockProblem(p, line.qty) && <p className="mt-0.5 text-[12px] text-[var(--color-clay)]" data-stock={stockOf(p)}>{stockProblem(p, line.qty)}</p>}
           </div>
           <button
             onClick={removeSoftly}
@@ -160,7 +160,7 @@ export function CartLine({
           </button>
         </div>
         <div className="mt-2 flex items-end justify-between">
-          <Stepper qty={line.qty} onChange={onQty} label={p.name} noMore={!canAdd(p)} />
+          <Stepper qty={line.qty} onChange={onQty} label={p.name} noMore={!canAdd(p) || line.qty >= mostOf(p)} />
           <LinePrice p={p} qty={line.qty} />
         </div>
       </div>

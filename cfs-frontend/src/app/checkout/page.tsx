@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, Lock, MapPin, Plus, Repeat } from "lucide-react";
 import { BOX, DELIVERY_SLOTS, MEMBER_SAVE_PCT, PERSONA, SERVICE_FEE_PCT, SUBSCRIBE, byId, cardBrand, everyLabel, facts, limitProblem, money } from "@/lib/data";
-import { canAdd, stockLabel, stockOf } from "@/lib/stock";
+import { canAdd, mostOf, stockOf, stockProblem } from "@/lib/stock";
 import { orderTotals } from "@/lib/pricing";
 import { isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
 import { saveAddress } from "@/lib/account";
@@ -287,6 +287,8 @@ export default function Checkout() {
   const amount = (v: number) => (cartUnknown ? "–" : money(v)); // not $0.00 for a cart we haven't seen
   // Out of stock, or not confirmed: it stays in the bag, and the order waits until it's removed.
   const gone = lines.map((l) => byId(l.id)).filter((p) => !canAdd(p)).map((p) => p.name);
+  // More than the store has left: the order waits until it's fewer.
+  const short = lines.map((l) => ({ p: byId(l.id), qty: l.qty })).filter(({ p, qty }) => canAdd(p) && qty > mostOf(p)).map(({ p }) => `${mostOf(p)} of ${p.name}`);
   const limit = lines.length ? limitProblem(lines, o.items) : null;
 
   const placeOrder = async () => {
@@ -565,9 +567,9 @@ export default function Checkout() {
                       <div>
                         <p className="font-medium">{p.name}</p>
                         <p className="text-[13px] text-[var(--color-muted)]">{facts(cardBrand(p), p.format)}</p>
-                        {!canAdd(p) && <p className="mt-0.5 text-[12px] text-[var(--color-clay)]" data-stock={stockOf(p)}>{stockLabel(p)}</p>}
+                        {stockProblem(p, l.qty) && <p className="mt-0.5 text-[12px] text-[var(--color-clay)]" data-stock={stockOf(p)}>{stockProblem(p, l.qty)}</p>}
                         <div className="mt-2 flex items-center gap-4">
-                          <Stepper qty={l.qty} label={p.name} onChange={(q) => setLineQty(l.id, q)} noMore={!canAdd(p)} />
+                          <Stepper qty={l.qty} label={p.name} onChange={(q) => setLineQty(l.id, q)} noMore={!canAdd(p) || l.qty >= mostOf(p)} />
                           <RemoveButton name={p.name} onClick={() => remove(l.id)} />
                         </div>
                       </div>
@@ -728,6 +730,11 @@ export default function Checkout() {
                   {new Intl.ListFormat("en-US").format(gone)} {gone.length > 1 ? "are" : "is"} out of stock. Remove {gone.length > 1 ? "them" : "it"} from your cart to order.
                 </p>
               )}
+              {short.length > 0 && (
+                <p role="status" data-short className="mt-3 border border-[var(--color-clay)]/35 bg-[var(--color-clay)]/[0.06] px-4 py-3 text-[14px] leading-snug text-[var(--color-clay)]">
+                  Only {new Intl.ListFormat("en-US").format(short)} left. Lower the quantity to order.
+                </p>
+              )}
               {limit && (
                 <p role="status" data-limit className="mt-3 border border-[var(--color-clay)]/35 bg-[var(--color-clay)]/[0.06] px-4 py-3 text-[14px] leading-snug text-[var(--color-clay)]">
                   {limit} Remove something from your cart to order.
@@ -737,7 +744,7 @@ export default function Checkout() {
               <button
                 data-val="place-order"
                 className="btn btn-lg btn-primary mt-4 w-full"
-                disabled={placing || lines.length === 0 || !promo || !!limit || gone.length > 0 || !chosen}
+                disabled={placing || lines.length === 0 || !promo || !!limit || gone.length > 0 || short.length > 0 || !chosen}
                 onClick={() => void placeOrder()}
               >
                 {placing ? (

@@ -347,6 +347,32 @@ class Checkout(Base):
         with self.assertRaisesRegex(support.TeamError, "out of stock"):
             support.change_cart("scott", "add", B, 1)
 
+    async def test_no_more_than_is_left(self):
+        from app.agent.tools import run_tool
+        from app.channels import support
+        from app.store import cart_store
+        self.check()
+        name = shop.BY_ID[A]["name"]
+        shown = {p["id"]: p["stock"] for p in self.http.get("/data").json()["catalog"]}
+        self.assertEqual((shown[A]["left"], "left" in shown[B]), (5, False))  # B is sold out
+        cart = [{"id": A, "qty": 4}]
+        r = run_tool("add_to_cart", {"items": [{"id": A, "qty": 2}]}, cart, lambda e: None)  # with what's already there
+        self.assertTrue(r.is_error)
+        self.assertIn(f"Only 5 of {name} left.", r.content)
+        self.assertEqual(cart, [{"id": A, "qty": 4}])
+        self.assertFalse(run_tool("add_to_cart", {"items": [{"id": A, "qty": 1}]}, cart, lambda e: None).is_error)
+        support.change_cart("scott", "add", A, 5)
+        with self.assertRaisesRegex(support.TeamError, "Only 5"):
+            support.change_cart("scott", "add", A, 1)
+        self.assertEqual(cart_store.lines("scott"), [{"id": A, "qty": 5}])
+        with self.assertRaisesRegex(ordering.Refused, "Only 5"):
+            await self.order((A, 6))
+        self.menu.products = [listed(A, 400)]
+        self.check()
+        self.assertEqual(next(p["stock"]["left"] for p in self.http.get("/data").json()["catalog"] if p["id"] == A), 50)  # not the store's whole count
+        stock.set_manual(A, "in_stock", "+16025550101")  # by hand there's no count, so nothing to stop at
+        self.assertNotIn("left", next(p["stock"] for p in self.http.get("/data").json()["catalog"] if p["id"] == A))
+
     async def test_sold_out_since(self):
         self.check()
         self.later(service.RECHECK_S + 1)

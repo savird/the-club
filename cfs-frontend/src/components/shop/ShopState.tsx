@@ -5,6 +5,8 @@ import type { Line } from "@/components/cart";
 import { listen, type Live } from "@/lib/changes";
 import { clearGuest, currentGuest, ensureGuest, hasExpired, useGuest } from "@/lib/guest";
 import { useSession } from "@/lib/session";
+import { findProduct } from "@/lib/data";
+import { mostOf } from "@/lib/stock";
 import { TextNotices } from "./TextNotices";
 
 type ShopState = {
@@ -98,6 +100,11 @@ const saveLines = (ls: Line[]) => {
   try {
     sessionStorage.setItem(KEY, JSON.stringify(plain(ls)));
   } catch {}
+};
+/** The most of a product this cart can have: no more than the store has left. */
+const most = (id: string) => {
+  const p = findProduct(id);
+  return p ? mostOf(p) : LINE_MAX;
 };
 const LINE_MAX = 50; // the most of one product the agent takes in a cart
 
@@ -442,8 +449,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     mine.current = { ...mine.current, done: { ...mine.current.done, [id]: now } };
     saveMine(mine.current);
   }, []);
-  const add = useCallback((id: string, qty = 1, openCart = true) => {
+  const add = useCallback((id: string, wanted = 1, openCart = true) => {
     const ls = linesRef.current;
+    const qty = Math.min(wanted, most(id) - (ls.find((l) => l.id === id)?.qty ?? 0));
+    if (qty <= 0) return void (openCart && setCartOpen(true)); // the cart already has all there is
     note(id, { add: qty });
     change(
       ls.some((l) => l.id === id)
@@ -453,7 +462,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     if (openCart) setCartOpen(true);
   }, [change, note]);
   const setQty = useCallback(
-    (id: string, qty: number) => {
+    (id: string, wanted: number) => {
+      const had = linesRef.current.find((l) => l.id === id)?.qty ?? 0;
+      const qty = wanted > had ? Math.min(wanted, Math.max(had, most(id))) : wanted; // fewer is always fine
       note(id, { set: qty });
       change(linesRef.current.map((l) => (l.id === id ? { ...l, qty, fresh: false } : l)));
     },

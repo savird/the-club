@@ -73,7 +73,7 @@ def _look(pid: str, t: dict[str, Any], now: float) -> dict[str, Any]:
         from app.agent import shop  # it asks this module about stock
 
         p = shop.BY_ID.get(pid)
-        return _answer(IN if p and p["in_stock"] else OUT, now, "catalog")
+        return _answer(IN if p and p["in_stock"] else OUT, now, "catalog", p.get("left") if p else None)  # a test may set how many are left
     if name == "off":
         return _answer(UNKNOWN, None, "off")
     menu, state = t["menu"], t["state"]
