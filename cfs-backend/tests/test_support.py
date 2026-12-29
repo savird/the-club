@@ -30,7 +30,7 @@ class Base(test_admin_access.Base):
 
     async def staff_text(self, who, *texts):
         """Texts from someone already in admin mode; what the last one got back."""
-        await self.text(who, "admin")
+        await self.enter(who)
         return "\n".join(await self.text(who, *texts))
 
     def rang(self):
@@ -177,7 +177,7 @@ class Carts(Base):
         self.assertEqual(shown, self.lines(self.one))
         text = await self.staff_text(ALEX, f"cart {self.one['code']}")
         self.assertTrue(name in text and shop.BY_ID[GUMMY]["name"] in text)
-        await self.staff_text(ALEX, f"remove la baker from {self.one['code']}")
+        await self.staff_text(ALEX, f"remove la baker from {self.one['code']}", "YES")
         self.assertEqual((self.lines(self.one), self.lines(self.two)), ({GUMMY: 1}, {}))
         self.assertEqual(cart_store.lines("scott"), [])
 

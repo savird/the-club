@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from app.agent import shop
 from app.channels import onfleet, support, team
 from app.core import admin_auth, trip_report
-from app.store import accounts, admins, call_log, cart_codes, cart_store, guests, kv, orders, pilot
+from app.store import accounts, admin_log, admin_pins, admins, call_log, cart_codes, cart_store, guests, kv, orders, pilot
 
 router = APIRouter(prefix="/admin")
 
@@ -282,3 +282,30 @@ def pilot_put(req: PilotSettings, _me: dict = Depends(admin_auth.require("pilot.
         return JSONResponse({"message": str(e)}, status_code=400)
     except OSError:
         return JSONResponse({"message": "Couldn't save the order hours. Nothing changed. Try again."}, status_code=503)
+
+
+# ---------- your own PIN for admin by text ----------
+
+
+@router.get("/pin")
+def pin_get(me: dict = Depends(admin_auth.signed_in)):
+    return {"set": admin_pins.is_set(me)}
+
+
+class Pin(BaseModel):
+    pin: str = Field(max_length=20)
+
+
+@router.put("/pin")
+def pin_put(req: Pin, me: dict = Depends(admin_auth.signed_in)):
+    """Your own PIN only. It ends admin mode on your phone, and your phone is told, in case it wasn't you."""
+    from app.channels import admin_text, support
+
+    try:
+        admin_pins.save(me, req.pin.strip())
+    except ValueError as e:
+        return JSONResponse({"message": str(e)}, status_code=400)
+    admin_text.end(me)
+    admin_log.done(admin_log.start(me, "set text PIN", via="dashboard"), "done")
+    support.text(me, "Your Val text PIN was just set on the dashboard. If that wasn't you, tell an owner now.")
+    return {"set": True}

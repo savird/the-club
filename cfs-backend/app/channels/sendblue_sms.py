@@ -4,7 +4,7 @@ so it works without Messages on this Mac and needs no 10DLC or toll-free registr
 Out: each bubble is one Sendblue message from SENDBLUE_FROM_NUMBER, with a typing indicator first.
 In:  Sendblue posts each incoming message to the shop's public address,
      /api/nora/sms/sendblue?key=..., which passes it here. The key is derived from the API secret,
-     so only Sendblue (which we told the URL) can reach Val this way.
+     so only Sendblue (which we told the URL) can reach Val this way. Never log that URL with its key.
 The webhook is registered with Sendblue automatically once the public address is known.
 
 Free Sendblue accounts can only message contacts verified in the Sendblue dashboard.
@@ -42,7 +42,7 @@ def webhook_key() -> str:
 
 
 def key_ok(key: str) -> bool:
-    return bool(SECRET and key) and hmac.compare_digest(webhook_key(), key)
+    return bool(SECRET and key) and hmac.compare_digest(webhook_key().encode(), key.encode())
 
 
 def _call(path: str, body: dict | None = None, method: str = "GET") -> dict:

@@ -68,7 +68,48 @@ def needs_call_back(call: dict[str, Any]) -> None:
         call_log.update(call["id"], told=told)
 
 
+def call_back(member: str | None = None, call: str | None = None, origin: str = "") -> dict[str, Any]:
+    """Ring a member, or whoever a call in the queue came from, then someone on support. Following up on a call handles it."""
+    from app.channels import rep_call  # it imports this module
+
+    prev = call_log.get(call) if call else None
+    m = accounts.get(member or (prev or {}).get("member"))
+    phone = m["phone"] if m else (prev or {}).get("phone", "")
+    if not phone:
+        raise TeamError(400, "There's no phone number to call.")
+    r = rep_call.place(phone=phone, member=m["id"] if m else None, guest=(prev or {}).get("guest"), via="callback", origin=origin)
+    if not r["ok"]:
+        if r["call"]:  # the original is still waiting in the queue; one entry is enough
+            call_log.update(r["call"], resolved=True)
+            raise TeamError(502, "The call couldn't be placed.")
+        raise TeamError(409, r["message"])
+    if prev:
+        call_log.update(prev["id"], resolved=True)
+    return r
+
+
+def set_handled(cid: str, resolved: bool) -> dict[str, Any]:
+    """Mark a call handled, or put it back in the queue."""
+    if not (c := call_log.update(cid, resolved=resolved)):
+        raise TeamError(404, "No such call.")
+    return c
+
+
 # ------------------------------------------------------------ shifts
+
+def change_shift(by: dict[str, Any], on: str | None = None, off: str | None = None) -> None:
+    """Turn someone's support calls on or off, by number. Both together is a hand-off: `on` takes `off`'s place."""
+    a_on, a_off = (admins.get(p) if p else None for p in (on, off))
+    if (on and not admins.can(a_on, "calls.handle")) or (off and not a_off) or not (a_on or a_off):
+        raise TeamError(400, "That person isn't on the team list.")
+    if a_on and a_off:
+        hand_off(a_off, a_on, by=by)
+        return
+    shifts.change(on=a_on, off=a_off)
+    other = a_on or a_off
+    if other["phone"] != by["phone"]:
+        text(other, f"{by['name']} {'put you on support. Support calls ring this phone now; press 1 to take one.' if a_on else 'took you off support. Support calls will not ring this phone.'}")
+
 
 def go_on(admin: dict[str, Any]) -> str:
     already = shifts.is_on(admin)
@@ -186,15 +227,20 @@ def cart_text(cart: str) -> str:
     return "\n".join(lines) or "The cart is empty."
 
 
-def product(ref: str, among: list[str] | None = None) -> dict[str, Any]:
-    """The one product a text names. Never a guess: if more than one fits, it asks."""
+def products(ref: str, among: list[str] | None = None) -> list[dict[str, Any]]:
+    """Every product a text could mean, or the one it names exactly."""
     words = re.findall(r"[a-z0-9.]+", ref.lower())
     if not words:
         raise TeamError(400, "Which product?")
     pool = [shop.BY_ID[i] for i in among if i in shop.BY_ID] if among is not None else shop.CATALOG
     singular = [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words]
     hits = [p for p in pool if all(w in f"{p['name']} {p['brand']} {p['category']} {p['format']}".lower() for w in singular)]
-    hits = [p for p in hits if p["name"].lower() == ref.strip().lower()] or hits
+    return [p for p in hits if p["name"].lower() == ref.strip().lower()] or hits
+
+
+def product(ref: str, among: list[str] | None = None) -> dict[str, Any]:
+    """The one product a text names. Never a guess: if more than one fits, it asks."""
+    hits = products(ref, among)
     if len(hits) == 1:
         return hits[0]
     if not hits:

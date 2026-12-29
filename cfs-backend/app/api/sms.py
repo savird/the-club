@@ -79,15 +79,16 @@ async def sms_twilio(request: Request):
         log.warning("rejected a Twilio webhook with a bad signature (url %s)", url)
         return JSONResponse({"message": "Bad signature."}, status_code=403)
     sms_bridge.learn_public_url(request.headers.get("x-club-origin", ""))
-    sms_bridge.receive_webhook("twilio", params.get("From", ""), params.get("Body", ""))
+    sms_bridge.receive_webhook("twilio", params.get("From", ""), params.get("Body", ""), params.get("MessageSid", ""))
     return Response(EMPTY_TWIML, media_type="text/xml")  # Val replies separately, bubble by bubble
 
 
 @router.post("/sms/sendblue")
 async def sms_sendblue(request: Request, key: str = ""):
     """Sendblue's webhook for incoming messages (NORA_SMS_PROVIDER=sendblue), passed on by the shop.
-    The ?key= in the URL we registered proves it was Sendblue."""
-    if not sendblue_sms.key_ok(key):
+    The ?key= in the URL we registered proves it was Sendblue. The shop passes it on in a header, so it isn't in
+    this service's address logs; ?key= still works here too."""
+    if not sendblue_sms.key_ok(request.headers.get("x-sendblue-key") or key):
         log.warning("rejected a Sendblue webhook with a bad key")
         return JSONResponse({"message": "Bad key."}, status_code=403)
     try:

@@ -8,9 +8,8 @@ Two ways to carry the texts (NORA_SMS_PROVIDER):
 Run on the Mac that plays Val (Messages signed in, Full Disk Access for the terminal):
     npm run val-sms
 
-Who can text: anyone with a Val account, from the mobile number they confirmed when they joined. They
-shop as themselves and share their cart with the website in real time. Numbers in NORA_SMS_ALLOW may
-text too, but without an account they're only told how to join. Everyone else is ignored.
+Who can text: anyone with a Val account, from the mobile number on it. They shop as themselves
+and share their cart with the website in real time. Numbers in NORA_SMS_ALLOW may text too, but without an account they're only told how to join. Everyone else is ignored.
 
 What it reads: only messages that arrive after the bridge starts, only from allowed numbers, and
 only in one-to-one threads (group chats are skipped). Nothing else in Messages is read.
@@ -442,6 +441,12 @@ async def _handle(handle: str, texts: list[str]) -> None:
     await _reply(handle, "\n".join(texts))
 
 
+def _log_in(handle: str, texts: list[str]) -> None:
+    from app.channels import admin_text
+
+    log.info("from %s: %s", handle, "(from the team)" if admin_text.is_staff(handle) else " / ".join(texts))  # theirs can hold a PIN
+
+
 async def _loop() -> None:
     try:
         while state["active"]:
@@ -469,7 +474,7 @@ async def _loop() -> None:
                 batch.setdefault(handle, []).append(msg)
             # Several texts that arrive while Val is thinking get one answer, not one each.
             for handle, texts in batch.items():
-                log.info("from %s: %s", handle, " / ".join(texts))
+                _log_in(handle, texts)
                 try:
                     await _handle(handle, texts)
                 except Exception as ex:
@@ -695,7 +700,7 @@ async def handle_incoming(turn: TurnFn, handle: str, text: str, message_id: str 
     while kv.claim(lock, 240):
         try:
             while texts := kv.pop_all(inbox):
-                log.info("from %s: %s", handle, " / ".join(texts))
+                _log_in(handle, texts)
                 try:
                     await _handle(handle, texts)
                 except Exception as ex:
@@ -736,8 +741,8 @@ def receive_webhook(provider: str, handle: str, text: str, message_id: str = "")
     if PROVIDER != provider or not state["active"] or not _inbox or not text.strip():
         return False
     if message_id:
-        if message_id in _seen:
-            return False
+        if message_id in _seen or not kv.claim(f"club:sms:seen:{message_id}", 60 * 60 * 24 * 3):
+            return False  # the service sent it twice
         _seen.add(message_id)
     if not _allowed(handle):
         log.info("ignored a text from %s (no account has that number)", handle)
