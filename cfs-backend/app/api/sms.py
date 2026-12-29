@@ -79,7 +79,7 @@ async def sms_twilio(request: Request):
         log.warning("rejected a Twilio webhook with a bad signature (url %s)", url)
         return JSONResponse({"message": "Bad signature."}, status_code=403)
     sms_bridge.learn_public_url(request.headers.get("x-club-origin", ""))
-    sms_bridge.receive_webhook("twilio", params.get("From", ""), params.get("Body", ""))
+    sms_bridge.receive_webhook("twilio", params.get("From", ""), params.get("Body", ""), params.get("MessageSid", ""))
     return Response(EMPTY_TWIML, media_type="text/xml")  # Val replies separately, bubble by bubble
 
 

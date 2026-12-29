@@ -1,212 +1,360 @@
 """Admin controls by text, on the same number customers use.
 
-An approved number (app/store/admins.py) starts as a customer. Texting "admin" switches it to admin
-mode, "exit" switches back, and so do 30 minutes without a text. Anyone else who texts "admin" is
-just a customer talking to Val: route() returns None and Val answers as usual.
+Getting in takes two things: an approved number (app/store/admins.py) and that person's PIN
+(app/store/admin_pins.py). They text "admin", then the PIN. "exit" goes back to shopping, and so do 15 minutes
+without a text. Anyone else who texts "admin" is a customer talking to Val: route() returns None and Val
+answers as usual, with nothing to show that there's anything else.
 
-To add a command, add it to this file, or to a module this file imports at the bottom:
+Each text goes one of two ways, and both end in the same place, a command with its parts filled in:
+  - the phrasings listed with each command (admin_commands.py, support_text.py), then
+  - for anything else, Claude picks a command (admin_ai.py). It sees the text and the list of commands, never
+    orders, names or notes, and it can't run anything: this file checks the role, finds the records and asks
+    for a YES, the same as for a typed command.
 
-    @command("packed", action="orders.pack", help="packed 20612: mark an order packed")
-    async def packed(admin, args, text): return "Order VL-20612 is packed."
+To add a command:
 
-admin is their entry in the list ({"phone", "name", "role"}), args is what follows the command word and
-text is the whole message. match= adds other phrasings: a pattern the whole message has to fit.
-anywhere=True lets a listed number use the command without texting "admin" first; leave it off unless
-the text can't be mistaken for shopping. Return one text or a list of them. The role is checked before
-the command runs. Raise team.TeamError(status, message) to answer with a problem.
+    @command("packed", action="orders.pack", topic="orders", help="packed 20612: mark it packed",
+             fields={"order": "the order number"}, say=[r"packed (?P<order>.+)"])
+    async def packed(ctx, order=None): ...
+
+`say` are patterns the whole text has to fit. A command calls the same function the dashboard does, and returns
+a text or a list of lines (long lists are sent a page at a time). It can raise team.TeamError to answer with a
+problem, ctx.pick() to ask which record was meant, and ctx.confirm() to wait for a YES. After either, it runs
+again from the start with the answer, so do both before changing anything.
 """
 import logging
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
-from app.agent import shop
 from app.channels import team
-from app.store import accounts, admins, kv, orders
+from app.store import admin_log, admin_pins, admins, kv
 
 log = logging.getLogger("val.admin")
 
-IDLE_S = 30 * 60
+IDLE_S = 15 * 60
+PIN_S = 5 * 60  # how long "admin" waits for the PIN
+YES_S = 5 * 60  # how long a question or a summary waits for its answer
 MODE = "club:admin:mode:"
-EXIT = ("exit", "customer")
+KEEP_S = 12 * 60 * 60  # an ended session is remembered this long, to say so instead of passing a staff text to Val
+PAGE_LINES, PAGE_CHARS = 8, 700
 
-Run = Callable[[dict[str, Any], str, str], Awaitable[str | list[str]]]
+Reply = str | list[str]
 
 
 @dataclass
 class Command:
     name: str
     action: str
+    topic: str
     help: str
-    run: Run
-    match: re.Pattern | None = None
-    anywhere: bool = False
+    run: Callable[..., Awaitable[Reply]]
+    fields: dict[str, str] = field(default_factory=dict)
+    say: list[re.Pattern] = field(default_factory=list)
+    ready: Callable[[], bool] = lambda: True  # False: the function it needs isn't in this build
 
 
 COMMANDS: dict[str, Command] = {}
+TOPICS = ("dashboard", "orders", "carts", "clients", "drivers", "calls", "payments", "products", "hours", "team")
 
 
-def command(name: str, *, action: str, help: str, match: str | None = None, anywhere: bool = False):
+def command(name: str, *, action: str, topic: str, help: str = "", fields: dict[str, str] | None = None, say: list[str],
+            ready: Callable[[], bool] = lambda: True):
     assert action in admins.ACTIONS, f"unknown action {action}"
-    assert name not in COMMANDS and name not in (*EXIT, "admin", "help"), f"{name} is taken"
+    assert name not in COMMANDS, f"{name} is taken"
+    assert topic in TOPICS, topic
 
-    def add(run: Run) -> Run:
-        COMMANDS[name] = Command(name, action, help, run, re.compile(match, re.I) if match else None, anywhere)
+    def add(run):
+        COMMANDS[name] = Command(name, action, topic, help, run, fields or {}, [re.compile(p, re.I | re.S) for p in say], ready)
         return run
 
     return add
 
 
-def _find(word: str, text: str) -> Command | None:
-    bare = text.strip().rstrip(".!? ").replace("\u2019", "'")  # phones type a curly apostrophe
-    return COMMANDS.get(word) or next((c for c in COMMANDS.values() if c.match and c.match.fullmatch(bare)), None)
+class Pick(Exception):
+    """More than one record fits (options), or a part is missing (no options)."""
+
+    def __init__(self, field: str, question: str, options: list[tuple[str, str]] | None = None):
+        super().__init__(question)
+        self.field, self.question, self.options = field, question, options or []
 
 
-def _mode_on(a: dict[str, Any]) -> bool:
-    m = kv.fetch(MODE + a["phone"])
-    return bool(m) and m["id"] == a["id"] and m["until"] > time.time()
+class NeedsYes(Exception):
+    def __init__(self, summary: str):
+        super().__init__(summary)
+        self.summary = summary
 
 
-def _stay_on(a: dict[str, Any]) -> None:
-    kv.save(MODE + a["phone"], {"id": a["id"], "until": time.time() + IDLE_S}, IDLE_S)
+@dataclass
+class Ctx:
+    """One run of one command: who asked, what they've confirmed, and its entry in the log."""
+    admin: dict[str, Any]
+    entry: str
+    parts: dict[str, Any]
+    confirmed: str | None = None
+
+    def pick(self, field: str, question: str, options: list[tuple[str, str]]) -> str:
+        """The id of the one record that fits, asking when there's more than one. Never a guess."""
+        if len(options) != 1:
+            raise Pick(field, question, options)
+        self.parts[field] = {"id": options[0][0], "label": options[0][1]}
+        return options[0][0]
+
+    def chosen(self, field: str) -> str | None:
+        """The id already settled for this part, by an earlier answer."""
+        v = self.parts.get(field)
+        return v["id"] if isinstance(v, dict) else None
+
+    def confirm(self, summary: str) -> None:
+        """Go on only after a YES to exactly this summary. If anything in it has changed since, it's asked again."""
+        if self.confirmed != summary:
+            raise NeedsYes(summary)
+        self.confirmed = None
+
+    def before(self, target: str, state: Any) -> None:
+        """Call right before a change; if the log can't be written, the change isn't made."""
+        admin_log.before(self.entry, target, state)
+
+    def after(self, state: Any) -> None:
+        try:
+            admin_log.after(self.entry, state)
+        except Exception:  # the change is made; saying it failed would be wrong
+            log.exception("couldn't log how %s ended", self.entry)
 
 
-def _help(a: dict[str, Any]) -> str:
-    return "\n".join([*(c.help for c in COMMANDS.values() if admins.can(a, c.action)), "exit: back to shopping with Val"])
+# ------------------------------------------------------------ the session
+
+def _load(a: dict[str, Any]) -> dict[str, Any] | None:
+    s = kv.fetch(MODE + a["phone"])
+    return s if s and s["id"] == a["id"] and s["stage"] != "off" else None
+
+
+def _save(a: dict[str, Any], s: dict[str, Any]) -> None:
+    kv.save(MODE + a["phone"], {**s, "id": a["id"]}, KEEP_S)
+
+
+def end(a: dict[str, Any]) -> None:
+    """End their admin mode. Saved, not deleted: a store error has to be heard."""
+    _save(a, {"stage": "off"})
+
+
+def _start_on(a: dict[str, Any]) -> dict[str, Any]:
+    s = {"stage": "on", "until": time.time() + IDLE_S}
+    _save(a, s)
+    return s
+
+
+def _note(a: dict[str, Any], what: str, outcome: str, note: str = "") -> None:
+    admin_log.done(admin_log.start(a, what), outcome, note)
+
+
+# ------------------------------------------------------------ getting in
+
+LOOKS_LIKE_PIN = re.compile(r"(?=(?:\D*\d){4})[\w\s.\-#*]{4,14}")
+
+
+def _ask_pin(a: dict[str, Any]) -> list[str]:
+    if m := admin_pins.locked_for(a):
+        return [f"Too many wrong PINs. Try again in {m} minutes."]
+    if not admin_pins.is_set(a):
+        from app.channels import sms_bridge
+
+        return [f"Set your text PIN on the dashboard first: {sms_bridge._link_base()}/admin/pin"]
+    _save(a, {"stage": "pin", "until": time.time() + PIN_S})
+    return ["PIN?"]
+
+
+def _try_pin(a: dict[str, Any], text: str) -> list[str]:
+    if m := admin_pins.locked_for(a):
+        end(a)
+        return [f"Too many wrong PINs. Try again in {m} minutes."]
+    left = admin_pins.check(a, re.sub(r"\D", "", text) if re.fullmatch(r"[\d\s.\-]+", text) else "")
+    if left is None:
+        _note(a, "sign in", "done")
+        _start_on(a)
+        return [f"Admin mode is on, {a['name']}. Text help for what you can do, or exit to shop. It ends after 15 minutes without a text."]
+    _note(a, "sign in", "refused", f"wrong PIN, {left} tries left")
+    if not left:
+        log.warning("admin texts locked for %s: too many wrong PINs", a["name"])
+        end(a)
+        return [f"Wrong PIN. Admin texts are locked for {admin_pins.LOCK_S // 60} minutes."]
+    return [f"Wrong PIN. {left} {'try' if left == 1 else 'tries'} left."]
+
+
+# ------------------------------------------------------------ one text
+
+def is_staff(handle: str) -> bool:
+    """For logs: a listed number's texts can hold a PIN, so they're never written out."""
+    try:
+        return admins.get(handle, strict=True) is not None
+    except kv.Unavailable:
+        return True
+
+
+def _plain(text: str) -> str:
+    text = text.replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
+    text = re.sub(r"[^\S\n]+", " ", text).strip().rstrip(".!? ").strip()
+    return re.sub(r"^(?:(?:hey|hi|ok|okay|please|pls|can you|could you|will you|val),? )+|,? (?:please|pls|thanks|thank you)$", "", text, flags=re.I).strip()
+
+
+def read(a: dict[str, Any], text: str) -> tuple[Command, dict[str, Any]] | None:
+    """The command a text spells out, with its parts. An exact phrasing only; admin_ai reads the rest."""
+    said = _plain(text)
+    for c in COMMANDS.values():
+        if c.ready():
+            for p in c.say:
+                if m := p.fullmatch(said):
+                    return c, {k: v.strip() for k, v in m.groupdict().items() if v and v.strip()}
+    return None
+
+
+def _page(s: dict[str, Any], lines: list[str]) -> str:
+    """As much as fits in one short text; the rest waits for "more"."""
+    lines = [x for x in "\n".join(lines).split("\n") if x.strip()]
+    n, size = 0, 0
+    while n < len(lines) and n < PAGE_LINES and (n == 0 or size + len(lines[n]) < PAGE_CHARS):
+        size += len(lines[n]) + 1
+        n += 1
+    s["more"] = lines[n:]
+    return "\n".join([line[:PAGE_CHARS] for line in lines[:n]] + ([f"{len(s['more'])} more lines. Text more."] if s["more"] else []))
+
+
+def _help(a: dict[str, Any], topic: str = "") -> list[str]:
+    mine = [c for c in COMMANDS.values() if c.help and c.ready() and admins.can(a, c.action)]
+    topics = [t for t in TOPICS if any(c.topic == t for c in mine)]
+    if topic in topics:
+        return [c.help for c in mine if c.topic == topic]
+    return ["Ask in your own words, like: show open carts. For examples, text help and a topic:", ", ".join(topics), "exit: back to shopping with Val"]
 
 
 async def route(handle: str, text: str) -> list[str] | None:
-    """Val's answer to an admin's text, or None when the text is a customer's and Val should take it."""
+    """The answer to an admin's text, or None when the text is a customer's and Val should take it."""
     a = admins.get(handle, strict=True)  # a store error is raised: a staff text must never go to Val as a shopper's
     if not a:
         return None
-    word, _, args = text.strip().partition(" ")
-    word = word.lower().strip("/.,!?:")
-    if word == "admin" and not args.strip():
-        _stay_on(a)
-        return [f"Admin mode is on, {a['name']}. Text help for commands, or exit to shop. It turns off after 30 minutes without a text."]
-    c = _find(word, text)
-    if not _mode_on(a):
-        return await _run(a, c, args, text) if c and c.anywhere else None
-    if word in EXIT and not args.strip():
-        kv.delete(MODE + a["phone"])
+    said = _plain(text)
+    word = said.lower().strip("/.,!?:")
+    s = _load(a)
+    now = time.time()
+
+    if not s or s["until"] < now or s["stage"] == "pin":
+        if m := re.fullmatch(r"admin(?:[ :,]+([\d\s.\-]{4,14}))?", word):
+            asked = _ask_pin(a)
+            return _try_pin(a, m[1]) if m[1] and asked == ["PIN?"] else asked
+        if s and s["stage"] == "pin" and s["until"] >= now:
+            if word in ("exit", "cancel"):
+                end(a)
+                return ["OK. You're shopping with Val."]
+            if LOOKS_LIKE_PIN.fullmatch(text.strip()):
+                return _try_pin(a, text.strip())
+            end(a)  # they've moved on to shopping
+            return None
+        if s and s["stage"] == "on":  # said once, so a staff text doesn't quietly become a shopper's
+            end(a)
+            return ["Admin mode ended after 15 minutes without a text, so nothing was done with that. Text admin to go back in, or send it again to shop with Val."]
+        if re.fullmatch(r"\d{6,8}", text.strip()) and (s or admin_pins.locked_for(a)):  # a late PIN must not reach Val's chat
+            return ["That wasn't read. Text admin first, then your PIN."]
+        return None
+
+    # Whatever was waiting for an answer is used up by this text, whatever it says.
+    yes, ask, more = s.pop("yes", None), s.pop("ask", None), s.pop("more", [])
+    s["until"] = now + IDLE_S
+    _save(a, s)
+    if word in ("exit", "quit", "log out", "logout", "sign out", "customer"):
+        _note(a, "sign out", "done")
+        end(a)
         return ["Admin mode is off. You're shopping with Val again."]
-    _stay_on(a)
-    if word == "help":
-        return [_help(a)]
-    if not c:
-        return ["That isn't an admin command. Text help for the list, or exit to shop with Val."]
-    return await _run(a, c, args, text)
+    if word == "admin":
+        return ["Admin mode is already on. Text help for what you can do, or exit to shop."]
+    if m := re.fullmatch(r"(?:help|menu|commands|what can (?:i|you) do)(?: (?:with |on |for )?(\w+))?", word):
+        out = _page(s, _help(a, m[1] or ""))
+        _save(a, s)
+        return [out]
+    if word == "more":
+        out = _page(s, more) if more else "That's everything."
+        _save(a, s)
+        return [out]
+    if word == "yes":
+        if not yes or yes["until"] < now:
+            return ["Nothing is waiting for a YES." if not yes else "That took too long, so nothing was changed. Ask again."]
+        return await _run(a, s, COMMANDS[yes["command"]], yes["parts"], text, confirmed=yes["summary"])
+    if word in ("no", "cancel", "stop", "never mind", "nevermind", "nope"):
+        return ["OK, nothing was changed." if yes or ask else "There's nothing to cancel. To cancel an order, add its number."]
+    if yes and re.match(r"(?:yes|yep|yeah|y|ok|okay|sure|confirm)\b", word) and not read(a, text):
+        return ["Nothing was changed. It takes just the word YES. Ask again to see the summary."]
+
+    found = read(a, text)
+    if ask and ask["until"] >= now and not found:
+        if parts := _answer(ask, said):
+            return await _run(a, s, COMMANDS[ask["command"]], parts, text)
+        if ask["options"]:
+            s["ask"] = ask
+            _save(a, s)
+            return [f"Reply with a number from 1 to {len(ask['options'])}, or cancel."]
+    if not found and re.search(r"pass\s?(?:word|code)|\bpin\b", said, re.I):  # it may hold one: not logged, and not sent anywhere
+        _note(a, "a text about a password", "refused")
+        return ["Never text a password or PIN. To get a driver a new password, text: reset password for, then their name."]
+    if not found:
+        from app.channels import admin_ai
+
+        found = await admin_ai.read(a, said)
+    if not found:
+        _note(a, "not understood", "refused")
+        return ["I didn't get that, and nothing was changed. Text help for examples, or exit to shop with Val."]
+    return await _run(a, s, found[0], found[1], text)
 
 
-async def _run(a: dict[str, Any], c: Command, args: str, text: str) -> list[str]:
+def _answer(ask: dict[str, Any], said: str) -> dict[str, Any] | None:
+    """Their answer to "which one?" or to a question about a missing part, put into the command's parts."""
+    opts = ask["options"]
+    if not opts:
+        return {**ask["parts"], ask["field"]: said}
+    if (m := re.fullmatch(r"(?:number |#)?(\d{1,2})", said, re.I)) and 1 <= int(m[1]) <= len(opts):
+        hit = opts[int(m[1]) - 1]
+    else:
+        hits = [o for o in opts if len(said) > 2 and said.lower() in o[1].lower()]
+        if len(hits) != 1:
+            return None
+        hit = hits[0]
+    return {**ask["parts"], ask["field"]: {"id": hit[0], "label": hit[1]}}
+
+
+async def _run(a: dict[str, Any], s: dict[str, Any], c: Command, parts: dict[str, Any], text: str, confirmed: str | None = None) -> list[str]:
+    entry = admin_log.start(a, c.name, "" if re.search(r"pass\s?(?:word|code)|\bpin\b", text, re.I) else text)
+    ctx = Ctx(a, entry, dict(parts), confirmed)
+    note = ""
     try:
-        admins.check(a, c.action)
-        out = await c.run(a, args.strip(), text.strip())
+        admins.check(a, c.action)  # in code, every time: also on the YES
+        out = await c.run(ctx, **{k: ctx.parts.get(k) for k in c.fields})
+        outcome, reply = "done", _page(s, [out] if isinstance(out, str) else out)
+    except Pick as p:
+        opts = [list(o) for o in p.options[:9]]
+        s["ask"] = {"command": c.name, "parts": ctx.parts, "field": p.field, "options": opts, "until": time.time() + YES_S}
+        extra = [f"{len(p.options) - 9} more fit. If it isn't here, use a fuller name."] if len(p.options) > 9 else []
+        reply = "\n".join([p.question, *(f"{i}. {o[1]}" for i, o in enumerate(opts, 1)), *extra])
+        outcome = "asked"
+    except NeedsYes as y:
+        s["yes"] = {"command": c.name, "parts": ctx.parts, "summary": y.summary, "until": time.time() + YES_S}
+        changed = "This has changed since you were asked. " if confirmed else ""
+        reply, outcome = f"{changed}{y.summary}\nReply YES to go ahead.", "asked"
     except (admins.Refused, team.TeamError) as e:
-        return [e.message]
+        reply, outcome = e.message, "refused"
+        note = e.message
+    except kv.Unavailable:
+        log.exception("admin command %s: store down", c.name)
+        reply, outcome = "Val couldn't reach its records, so that may not be done. Check before trying again.", "failed"
     except Exception:
         log.exception("admin command %s failed", c.name)
-        return ["Something went wrong with that. Check the dashboard before trying again."]
-    return [out] if isinstance(out, str) else out
+        reply, outcome = "Something went wrong part way. Check how it stands before trying again.", "failed"
+    try:
+        admin_log.done(entry, outcome, note)
+        _save(a, s)
+    except kv.Unavailable:
+        log.exception("couldn't finish the log for %s", c.name)
+        if outcome == "asked":
+            return ["Val couldn't reach its records, so nothing was changed. Try again in a minute."]
+    return [reply]
 
 
-# ---------- orders and deliveries ----------
-
-STATUS = {"confirmed": "to pack", "packed": "packed", "out": "out for delivery", "delivered": "delivered", "canceled": "canceled"}
-
-
-def find_order(ref: str) -> dict[str, Any]:
-    """The order a text names: VL-20612, vl20612 or just 20612."""
-    d = re.sub(r"\D", "", ref)
-    o = orders.get(f"VL-{d}") if d else None
-    if not o:
-        raise team.TeamError(404, f"I can't find order {ref}." if ref else "Which order? Add its number, like 20612.")
-    return o
-
-
-def _name(o: dict) -> str:
-    return accounts.name(o.get("customer")) or "Guest"
-
-
-def _line(o: dict) -> str:
-    paid = "" if orders.payable(o) else ", not paid"
-    driver = f", {o['driver']['name']}" if o.get("driver") else ""
-    return f"{o['id']} {_name(o)}: {STATUS[o['status']]}{paid}{driver}. {o['day']} {o['slot']}".strip()
-
-
-@command("orders", action="orders.view", help="orders: every active order")
-async def _orders(a, args, text):
-    active = [o for o in orders.all_orders() if o["status"] in ("confirmed", "packed", "out")]
-    if not active:
-        return "No active orders."
-    more = [f"And {len(active) - 15} more on the dashboard."] if len(active) > 15 else []
-    return "\n".join([*(_line(o) for o in active[:15]), *more])
-
-
-@command("order", action="orders.view", help="order 20612: one order's details")
-async def _order(a, args, text):
-    o = find_order(args)
-    items = [f"{l['qty']} x {shop.BY_ID[l['id']]['name']}" for l in o["lines"] if l["id"] in shop.BY_ID]
-    return "\n".join([_line(o), *items, f"Total ${o['total']:.2f}", o.get("address_line") or ""]).strip()
-
-
-async def _move(a: dict, args: str, status: str) -> str:
-    o = find_order(args)
-    if o["status"] == status:
-        return f"Order {o['id']} is already {STATUS[status]}."
-    if o["status"] in ("delivered", "canceled"):
-        return f"Order {o['id']} is already {STATUS[o['status']]}. Reopen it on the dashboard first."
-    o = await team.change_order(a, o["id"], status=status)
-    t = (o.get("texts") or [{}])[-1]
-    told = "The customer was texted." if t.get("status") == status and t.get("sent") else "The customer was not texted."
-    return f"Order {o['id']} is {STATUS[status]}. {told}"
-
-
-@command("packed", action="orders.pack", help="packed 20612: mark it packed")
-async def _packed(a, args, text):
-    return await _move(a, args, "packed")
-
-
-@command("out", action="orders.send_out", help="out 20612: mark it out for delivery")
-async def _out(a, args, text):
-    return await _move(a, args, "out")
-
-
-@command("delivered", action="orders.deliver", help="delivered 20612: mark it delivered")
-async def _delivered(a, args, text):
-    return await _move(a, args, "delivered")
-
-
-@command("cancel", action="orders.cancel", help="cancel 20612: cancel it (asks you to confirm)")
-async def _cancel(a, args, text):
-    ref, _, yes = args.partition(" ")
-    o = find_order(ref)
-    if yes.strip().lower() != "yes" and o["status"] not in ("delivered", "canceled"):
-        return f"Cancel {o['id']} for {_name(o)}, ${o['total']:.2f}? To confirm, text: cancel {o['id']} yes"
-    return await _move(a, ref, "canceled")
-
-
-@command("drivers", action="orders.view", help="drivers: who can deliver")
-async def _drivers(a, args, text):
-    return "\n".join(f"{d['name']}, {d.get('vehicle') or 'no vehicle listed'}" for d in team.drivers()) or "No drivers."
-
-
-@command("assign", action="orders.assign_driver", help="assign 20612 Marcus: give it to a driver (or none)")
-async def _assign(a, args, text):
-    ref, _, name = args.partition(" ")
-    o, name = find_order(ref), name.strip().lower()
-    if o["status"] in ("delivered", "canceled"):
-        return f"Order {o['id']} is already {STATUS[o['status']]}."
-    if name == "none":
-        await team.change_order(a, o["id"], set_driver=True)
-        return f"Order {o['id']} has no driver now."
-    hits = [d for d in team.drivers() if name and d["name"].lower().startswith(name)]
-    if len(hits) != 1:
-        return "Which driver? Text drivers for the list, then use the full name." if name else f"Who should take it? For example: assign {o['id']} Marcus"
-    await team.change_order(a, o["id"], driver_id=hits[0]["id"], set_driver=True)
-    return f"{hits[0]['name']} has order {o['id']}."
-
-
-from app.channels import support_text  # noqa: E402,F401  (support calls and callers' carts)
+from app.channels import admin_commands, support_text  # noqa: E402,F401  (they add the commands)

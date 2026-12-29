@@ -8,8 +8,9 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from app.channels import rep_call, support
+from app.channels.team import TeamError
 from app.core import admin_auth, member_auth
-from app.store import accounts, admins, call_log, guests, shifts
+from app.store import admins, guests, shifts
 
 router = APIRouter()
 team = APIRouter(prefix="/admin")
@@ -40,21 +41,10 @@ class CallBack(BaseModel):
 @team.post("/calls/callback")
 def calls_back(req: CallBack, request: Request, _me: dict = Depends(admin_auth.require("calls.handle"))):
     """The team calls someone back: a member, or whoever a call in the queue came from. Following up on a call handles it."""
-    prev = call_log.get(req.call) if req.call else None
-    m = accounts.get(req.member or (prev or {}).get("member"))
-    phone = m["phone"] if m else (prev or {}).get("phone", "")
-    if not phone:
-        return JSONResponse({"message": "There's no phone number to call."}, status_code=400)
-    r = rep_call.place(phone=phone, member=m["id"] if m else None, guest=(prev or {}).get("guest"), via="callback",
-                       origin=request.headers.get("x-club-origin", ""))
-    if not r["ok"]:
-        if r["call"]:  # the original is still waiting in the queue; one entry is enough
-            call_log.update(r["call"], resolved=True)
-            return JSONResponse({"message": "The call couldn't be placed."}, status_code=502)
-        return JSONResponse({"message": r["message"]}, status_code=409)
-    if prev:
-        call_log.update(prev["id"], resolved=True)
-    return r
+    try:
+        return support.call_back(req.member, req.call, request.headers.get("x-club-origin", ""))
+    except TeamError as e:
+        return JSONResponse({"message": e.message}, status_code=e.status)
 
 
 @router.get("/calls/{cid}/status")
@@ -93,7 +83,10 @@ class CallUpdate(BaseModel):
 @team.patch("/calls/{cid}")
 def calls_update(cid: str, req: CallUpdate, _me: dict = Depends(admin_auth.require("calls.handle"))):
     """The team marks a call handled, or reopens it."""
-    return call_log.update(cid, resolved=req.resolved) or JSONResponse({"message": "No such call."}, status_code=404)
+    try:
+        return support.set_handled(cid, req.resolved)
+    except TeamError as e:
+        return JSONResponse({"message": e.message}, status_code=e.status)
 
 
 # ------------------------------------------------------------ who support calls ring
@@ -122,14 +115,8 @@ class ShiftChange(BaseModel):
 @team.post("/shift")
 def shift_change(req: ShiftChange, me: dict = Depends(admin_auth.require("calls.handle"))):
     """Turn someone's support calls on or off. Both together is a hand-off: `on` takes `off`'s place."""
-    on, off = (admins.get(p) if p else None for p in (req.on, req.off))
-    if (req.on and not admins.can(on, "calls.handle")) or (req.off and not off) or not (on or off):
-        return JSONResponse({"message": "That person isn't on the team list."}, status_code=400)
-    if on and off:
-        support.hand_off(off, on, by=me)
-    else:
-        shifts.change(on=on, off=off)
-        other = on or off
-        if other["phone"] != me["phone"]:
-            support.text(other, f"{me['name']} {'put you on support. Support calls ring this phone now; press 1 to take one.' if on else 'took you off support. Support calls will not ring this phone.'}")
+    try:
+        support.change_shift(me, req.on, req.off)
+    except TeamError as e:
+        return JSONResponse({"message": e.message}, status_code=e.status)
     return _shift(me)
