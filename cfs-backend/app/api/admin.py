@@ -33,7 +33,7 @@ def overview(me: dict = Depends(admin_auth.require("orders.view"))):
         "calls": call_log.all_calls(),
         "orders": [{k: v for k, v in o.items() if k != "key"} for o in placed],
         "drivers": team.drivers(),
-        "shared": kv.SHARED,  # False: carts and orders live in this process only (no Upstash)
+        "shared": kv.SHARED,  # False: carts and orders live in this process only (no database)
         "onfleet": onfleet.ENABLED,
     }
 

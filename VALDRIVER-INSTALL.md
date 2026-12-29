@@ -46,7 +46,20 @@ happens, repeat steps 6 to 8.
 8. **Trust the app** the first time: on the iPhone, Settings > General > VPN & Device Management >
    your Apple Account > Trust. Then open **Val Driver** from the Home Screen. You can unplug it.
 
+## If the old app is already on the iPhone
+
+The old app (version 1.0) stops working when the new site goes live. It asks for a mobile number, and no code comes.
+Finish any delivery first, then:
+
+1. Get the new project. If the `the-club` folder is still on the Mac, run `git -C the-club pull` in the folder that holds it. Otherwise do step 1 above.
+2. Use the **same Team and Bundle Identifier** as before (step 3). The new app then takes the old one's place. With a
+   different one you'd have two Val Driver icons: delete the old one.
+3. Do steps 6 to 8. The sign-in page now asks for a **username and password**, and Account shows **Version 1.1**.
+
 ## Sign in
+
+The Val team adds each driver at `/admin/drivers` first, with a username and password. They can set a new password there but can't look up the current one.
+
 
 1. Enter the username and password the Val team gave you, then tap **Sign in**. The eye shows what you typed.
 2. Choose light or dark with the button at the top right, or leave it on Automatic to follow the iPhone.

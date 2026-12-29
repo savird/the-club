@@ -4,17 +4,13 @@ Carts are kept by id: a member's account id, or a guest's (guests.py, "g_..."). 
 version and appends an event, so the site can show what changed and where it came from
 ("Added by text: ...").
 
-Where carts live:
-  - Upstash Redis when KV_REST_API_URL / KV_REST_API_TOKEN (or UPSTASH_REDIS_REST_URL / _TOKEN)
-    are set. Then the Val on Vercel (which the website talks to) and the Val on this Mac (which
-    answers texts) see the same carts.
-  - Otherwise in memory, which only works when the website and the texting bridge are the same
-    process (the local demo). Restarting clears it.
+They're in the shared store (kv.py), so the Val on Vercel (which the website talks to) and the Val on this Mac
+(which answers texts) see the same carts. Every change also tells the pages showing that cart to look again.
 """
 import time
-from typing import Any
+from typing import Any, Callable
 
-from app.store import kv
+from app.store import kv, live
 from app.agent import shop
 
 MAX_EVENTS = 60
@@ -29,6 +25,19 @@ def _load(cart: str) -> dict[str, Any]:
 
 def _or_new(state: dict | None) -> dict[str, Any]:
     return state or {"v": 0, "lines": [], "events": []}
+
+
+def _change(cart: str, edit: Callable[[dict | None], dict | None]) -> dict[str, Any]:
+    before = [0]
+
+    def noted(state: dict | None) -> dict | None:
+        before[0] = _or_new(state)["v"]
+        return edit(state)
+
+    now = _or_new(kv.change(KEY + cart, noted, TTL_S))
+    if now["v"] != before[0]:
+        live.cart(cart)
+    return now
 
 
 def _event(state: dict, source: str, kind: str, **data: Any) -> None:
@@ -64,7 +73,7 @@ def replace(cart: str, new_lines: list[dict], source: str, base: int | None = No
         _event(state, source, "sync")
         return state
 
-    return _or_new(kv.change(KEY + cart, edit, TTL_S))["v"]
+    return _change(cart, edit)["v"]
 
 
 def apply(cart: str, op: str, pid: str, qty: int, source: str) -> None:
@@ -86,7 +95,7 @@ def apply(cart: str, op: str, pid: str, qty: int, source: str) -> None:
         _event(state, source, op, id=pid, qty=qty)
         return state
 
-    kv.change(KEY + cart, edit, TTL_S)
+    _change(cart, edit)
 
 
 def order_placed(cart: str, order: dict, source: str) -> None:
@@ -98,7 +107,7 @@ def order_placed(cart: str, order: dict, source: str) -> None:
         _event(state, source, "order", order=order)
         return state
 
-    kv.change(KEY + cart, edit, TTL_S)
+    _change(cart, edit)
 
 
 def _bought(state: dict, oid: str | None) -> bool:
@@ -134,7 +143,7 @@ def order_done(cart: str | None, oid: str, lines: list[dict], source: str = "sys
             _event(state, source, "sync")
         return state
 
-    kv.change(KEY + cart, edit, TTL_S)
+    _change(cart, edit)
     return did[0]
 
 

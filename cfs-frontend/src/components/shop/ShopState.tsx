@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Line } from "@/components/cart";
+import { listen, type Live } from "@/lib/changes";
 import { clearGuest, currentGuest, ensureGuest, useGuest } from "@/lib/guest";
 import { useSession } from "@/lib/session";
 import { TextNotices } from "./TextNotices";
@@ -31,7 +32,8 @@ const Ctx = createContext<ShopState | null>(null);
 // Shoppers arrive with an empty cart; it fills as they browse or ask Val.
 const START: Line[] = [];
 const KEY = "club-cart";
-const POLL_MS = 1200;
+const POLL_MS = 1200; // while nothing tells this page that the cart changed
+const CHECK_MS = 20_000; // while something does: only in case a signal was lost
 
 type CartEvent = {
   v: number;
@@ -114,7 +116,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   /*
    * Members share one cart with Val's text thread, the team and their other tabs and devices. Guests have
    * one too (so the team can help them on a call), made once there's something in it. The site
-   * sends its own changes to the agent and polls for everyone else's. `agreed` is the cart both sides
+   * sends its own changes to the agent. For everyone else's it's told when to look (lib/changes.ts), or polls. `agreed` is the cart both sides
    * last had in common, so what this tab changed since (and hasn't sent) can be told apart from what
    * changed elsewhere: a removed item stays removed, and nobody else's change is overwritten.
    * A guest who joins or signs in takes their cart with them.
@@ -148,6 +150,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     let timer: number | undefined;
     let busy = false;
     let again = false;
+    let told = false; // signals are arriving
+    let hearing: { topic: string; end: () => void } | null = null;
     const url = `/api/val/cart?${who}`;
 
     const agree = (v: number, ls: Line[]) => {
@@ -162,6 +166,20 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     };
     const put = (ls: Line[], base: number) =>
       fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: plain(ls), base }), keepalive: true });
+
+    /** Hear about changes from now on, but only while this tab is on screen. */
+    const hear = (live?: Live | null) => {
+      if (document.visibilityState !== "visible") live = null;
+      if (hearing?.topic === live?.topic) return;
+      hearing?.end();
+      told = false;
+      hearing = live
+        ? { topic: live.topic, end: listen(live, () => void tick(), (yes) => {
+            told = yes;
+            void tick(); // connected: catch up. Lost: back to asking often
+          }) }
+        : null;
+    };
 
     /** Sends this tab's changes. Not sent if the cart moved on meanwhile (409): pull() then combines the two. */
     const push = async (from: Agreed) => {
@@ -181,8 +199,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       }
       if (r.status === 401 && member) return recheck();
       if (!r.ok) return;
-      const d: { v: number; lines: Line[]; events: CartEvent[] } = await r.json();
+      const d: { v: number; lines: Line[]; events: CartEvent[]; live?: Live | null } = await r.json();
       if (stop) return;
+      hear(d.live);
       if (!from) {
         // First time this tab meets the shared cart. What's in this tab wins (a guest who just joined
         // keeps their basket); otherwise pick up the cart from the text thread.
@@ -253,7 +272,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       } catch {}
       busy = false;
       if (stop) return;
-      timer = window.setTimeout(tick, again ? 0 : POLL_MS);
+      timer = window.setTimeout(tick, again ? 0 : told || document.visibilityState !== "visible" ? CHECK_MS : POLL_MS);
       again = false;
     };
 
@@ -264,13 +283,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       if (agreed.current && unsent()) put(linesRef.current, agreed.current.v).catch(() => {});
     };
     // back from another app (a phone call with the team, say): catch up now
-    const onVisible = () => document.visibilityState === "visible" && void tick();
+    const onVisible = () => (document.visibilityState === "visible" ? void tick() : hear(null));
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", onVisible);
     tick();
 
     return () => {
       stop = true;
+      hearing?.end();
       nudge.current = null;
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onVisible);

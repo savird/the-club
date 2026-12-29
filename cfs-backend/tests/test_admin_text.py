@@ -287,7 +287,7 @@ class ProviderProof(Base):
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", ""), "NORA_SMS_DRY_RUN": "1", "SENDBLUE_API_SECRET": "test-only", "PYTHONDONTWRITEBYTECODE": "1",
-               **{k: "" for k in ("KV_REST_API_URL", "KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "ANTHROPIC_API_KEY")}}
+               **{k: "" for k in ("POSTGRES_URL", "SUPABASE_SECRET_KEY", "ANTHROPIC_API_KEY")}}
         with tempfile.TemporaryFile("w+") as out:
             p = subprocess.Popen([sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port)], env=env, stdout=out, stderr=subprocess.STDOUT,
                                  cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

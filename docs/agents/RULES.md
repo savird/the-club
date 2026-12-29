@@ -11,7 +11,7 @@
 
 ## How those apply in this repo
 
-- **Dev database.** The store is Upstash Redis when `KV_REST_API_URL` / `KV_REST_API_TOKEN` (or the `UPSTASH_REDIS_REST_*` pair) are set, otherwise memory. There are no SQL migrations; "additive" means new keys and new optional fields, and code that still reads records written before your change.
+- **Dev database.** The store is Supabase Postgres when `POSTGRES_URL` is set, otherwise memory. Its tables only hold keys and values, so "additive" means new keys and new optional fields, and code that still reads records written before your change. `VAL_TEST_STORE=postgres` runs the backend tests on a throwaway Postgres on this machine. A new kind of key goes in the list in `cfs-backend/scripts/store.py`.
 - **`club/.env.local` is off limits.** It holds the shared store and live texting, calling and AI keys. Don't copy, link or source it. Start the backend with a clean environment: `env -i PATH="$PATH" HOME="$HOME" .venv/bin/uvicorn main:app --port <yours>`, adding only the variables you need.
 - **Texts and calls.** Use the stand-ins in `cfs-backend/tests` (`fake_phone.py`, `people.py`) or `NORA_SMS_DRY_RUN=1`.
 - **This repo has been infected with malware three times.** Install with `npm ci --ignore-scripts`. Never check out older commits of `address-autocomplete`, `ezepay-mock`, `fix/call-dialog-iphone`, `rebrand-val-trip-reports` or `val-live-voice`. Stop and tell the orchestrator if you see a file called `init`, very long lines in a config file, or `.env*` missing from `.gitignore`.

@@ -1,12 +1,10 @@
-"""Messages arriving over a WebSocket. Nothing is really texted; Redis is a small stand-in on this machine."""
+"""Messages arriving over a WebSocket. Nothing is really texted."""
 import asyncio
 import contextlib
-import queue
 import threading
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 from fastapi.testclient import TestClient
@@ -16,8 +14,9 @@ from app.agent import shop
 from app.api import live as api_live
 from app.channels import sms_bridge
 from app.main import app
-from app.store import kv, live, messages, orders
+from app.store import cart_store, kv, live, messages, orders, realtime
 from tests import people
+from tests.fake_realtime import PUBLIC, SECRET, Realtime
 
 
 class Socket(unittest.TestCase):
@@ -143,46 +142,90 @@ class Socket(unittest.TestCase):
             self.assertEqual(self.code(self.member()), 1000)
 
 
-class BetweenCopies(unittest.TestCase):
-    """Another copy of the backend publishes; the listener here is woken through the subscription."""
+class Signals(unittest.TestCase):
+    """What goes through Supabase Realtime, against a stand-in on this machine."""
 
-    def test_signal(self):
-        said: queue.Queue = queue.Queue()
-        asked = []
+    def setUp(self):
+        self.rt = Realtime().start()
+        self.addCleanup(self.rt.stop)
+        p = mock.patch.multiple(realtime, URL=self.rt.url, SECRET=SECRET, PUBLIC=PUBLIC, ON=True, _rest_until=[0.0])
+        p.start(), self.addCleanup(p.stop)
+        people.fresh(), people.add("scott", "idris")
 
-        class Redis(BaseHTTPRequestHandler):
-            def do_POST(self):
-                asked.append((self.path, self.headers["Authorization"], self.headers["Accept"]))
-                self.send_response(200), self.send_header("Content-Type", "text/event-stream"), self.end_headers()
-                self.wfile.write(b"data: subscribe,club:live,1\n\n"), self.wfile.flush()
-                while (oid := said.get()) is not None:
-                    self.wfile.write(f"data: message,club:live,{oid}\n\n".encode()), self.wfile.flush()
+    def until(self, true):
+        end = time.monotonic() + 8
+        while not true():
+            self.assertLess(time.monotonic(), end)
+            time.sleep(0.02)
 
-            def log_message(self, *_):
-                pass
-
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Redis)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.shutdown)
-
+    def test_an_order_signal_from_another_copy_wakes_only_that_order(self):
         async def go():
             with live.listen("VL-1") as mine, live.listen("VL-2") as other:
-                await asyncio.wait_for(asyncio.gather(mine.wait(), other.wait()), 5)  # subscribed
-                await asyncio.sleep(0.1)
+                await asyncio.wait_for(asyncio.gather(mine.wait(), other.wait()), 8)  # connected
                 mine.clear(), other.clear()
-                said.put("VL-1")
+                await asyncio.to_thread(realtime.changed, realtime.topic("copies", ""), {"o": realtime.topic("order", "VL-1")})
                 await asyncio.wait_for(mine.wait(), 5)
                 self.assertFalse(other.is_set())
 
-        with mock.patch.multiple(kv, SHARED=True, URL=f"http://127.0.0.1:{server.server_port}", TOKEN="t"):
-            asyncio.run(go())
-            said.put("VL-3"), said.put(None)
-            for _ in range(100):
-                if live._reader is None:
-                    break
-                time.sleep(0.05)
-        self.assertIsNone(live._reader)  # nobody listening: the subscription is closed
-        self.assertEqual(asked, [("/subscribe/club:live", "Bearer t", "text/event-stream")])
+        asyncio.run(go())
+        self.until(lambda: live._reader is None and not self.rt.joined)  # nobody listening: disconnected
+
+    def test_a_lost_connection_is_made_again(self):
+        errors, connected = [OSError("gone"), KeyError("odd")], threading.Event()
+
+        def follow(_topic, _heard, wanted):
+            if errors:
+                raise errors.pop(0)
+            connected.set()
+            while wanted():
+                time.sleep(0.02)
+
+        async def go():
+            with mock.patch.object(realtime, "follow", follow):
+                with live.listen("VL-1"):
+                    self.assertTrue(await asyncio.to_thread(connected.wait, 12))
+                await asyncio.to_thread(self.until, lambda: live._reader is None)
+
+        with self.assertLogs("val.live", "WARNING"):
+            asyncio.run(asyncio.wait_for(go(), 25))
+
+    def test_every_cart_change_is_signalled_and_says_nothing_about_it(self):
+        a, b = list(shop.BY_ID)[:2]
+        mine = {"topic": realtime.topic("cart", "scott"), "event": "changed", "payload": {}}
+        for change in (lambda: cart_store.apply("scott", "add", a, 2, source="sms"), lambda: cart_store.apply("scott", "set", a, 1, source="admin"),
+                       lambda: cart_store.replace("scott", [{"id": b, "qty": 1}], source="web"),
+                       lambda: cart_store.order_placed("scott", {"id": "VL-1"}, source="sms")):
+            self.rt.sent.clear()
+            change()
+            self.assertEqual(self.rt.sent, [mine])
+        self.rt.sent.clear()
+        cart_store.apply("scott", "remove", a, 0, source="sms")  # wasn't there
+        cart_store.replace("scott", [], source="web")  # already empty
+        self.assertEqual(self.rt.sent, [])
+        live.tell("VL-77")
+        self.assertNotIn("VL-77", str(self.rt.sent))
+        self.assertNotIn("scott", str(self.rt.sent))
+
+    def test_a_page_is_told_only_its_own_topic(self):
+        api = TestClient(app)
+        got = {who: api.get("/cart", headers=people.session(who)).json()["live"] for who in ("scott", "idris")}
+        self.assertEqual(got["scott"], {"url": self.rt.url, "key": PUBLIC, "topic": realtime.topic("cart", "scott")})
+        self.assertNotEqual(got["scott"]["topic"], got["idris"]["topic"])
+        self.assertNotIn(SECRET, str(got))
+        self.assertEqual(api.get("/cart").status_code, 401)
+
+    def test_realtime_being_down_never_stops_a_cart_change(self):
+        with mock.patch.object(realtime, "URL", "http://127.0.0.1:1"), self.assertLogs("val.realtime", "WARNING") as said:
+            for _ in range(3):
+                cart_store.apply("scott", "add", next(iter(shop.BY_ID)), 1, source="sms")
+        self.assertEqual(cart_store.lines("scott")[0]["qty"], 3)
+        self.assertEqual(len(said.output), 1)  # it isn't tried again at once
+
+    def test_off_when_not_set_up(self):
+        with mock.patch.object(realtime, "ON", False):
+            cart_store.apply("scott", "add", next(iter(shop.BY_ID)), 1, source="sms")
+            self.assertIsNone(TestClient(app).get("/cart", headers=people.session("scott")).json()["live"])
+        self.assertEqual(self.rt.sent, [])
 
 
 if __name__ == "__main__":
