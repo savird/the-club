@@ -14,5 +14,8 @@ os.environ["STOCK_SOURCE"] = "catalog"  # no live menu: stock is what catalog.js
 os.environ["VAL_OWNER_PHONES"] = "+1 602 555 0101"
 
 from app.core import passwords  # noqa: E402
+from app.stock import sources  # noqa: E402
+
+sources.SolFlowerUniversity.SITE = "http://127.0.0.1:9"  # nothing answers there: no test can reach the real menu
 
 passwords.LOG2_N, passwords.P = 4, 1  # quick hashes; test_passwords.py checks the real settings

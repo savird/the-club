@@ -8,9 +8,13 @@ Sol Flower University, 2424 W University Dr, Tempe, and no other location. Its m
 software) loads products with a query called `FilteredProducts`. The answer has a count for every size (`quantityAvailable`)
 without signing in, so nothing is ever put in a cart to find out.
 
-**It's off by default.** The site's terms of service (updated October 13, 2025; the owner is Copperstate Farms Management II
-LLC) don't allow automated use or scraping. Turn it on only with their written permission, or better, a Dutchie menu API key
-from them. Then set `STOCK_SOURCE=solflower`. `CRON_SECRET` must be set too, or the schedule is refused.
+The site's terms of service (updated October 13, 2025; the owner is Copperstate Farms Management II LLC) don't allow
+automated use without permission. The user has permission to read it from Copperstate Farms' CEO (December 2026), until
+there's a key to their inventory.
+
+On the live site it's on by default. `STOCK_SOURCE=off` turns it off; `STOCK_SOURCE=solflower` turns it on elsewhere.
+`CRON_SECRET` must be set, or the 30-minute check is refused and everything reads "Out of stock". Requests carry no
+names or details of ours, and tests can't reach the site.
 
 - The whole menu is checked every 30 minutes: about 9 requests, one at a time, 2 seconds apart, and never twice in 10 minutes.
 - Placing an order asks again about just those products if the count is over 5 minutes old.

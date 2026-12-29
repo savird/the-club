@@ -1,10 +1,11 @@
 """Where stock counts come from. A Source lists what a store has; service.py does everything else.
 
 STOCK_SOURCE picks one:
-  off        (default) no live source. Stock is what the team sets at /admin/stock, and unknown otherwise.
-  solflower  Sol Flower University's online menu, 2424 W University Dr, Tempe. TEMPORARY. The site's terms of
-             use forbid automated access without permission, so turn it on only once Copperstate Farms
-             Management II LLC (who own the site) has agreed in writing.
+  solflower  (default on the live site) Sol Flower University's online menu, 2424 W University Dr, Tempe. TEMPORARY,
+             until Copperstate Farms gives us a key to their inventory. The site's terms forbid automated access
+             without permission; the user has it from Copperstate Farms' CEO (December 2026).
+  off        (default everywhere else) no live source. Stock is what the team sets at /admin/stock, and unknown
+             otherwise. Set it on the live site to stop the checks.
   catalog    local development and tests: whatever catalog.json says. Ignored on Vercel.
 """
 import json
@@ -58,6 +59,9 @@ class SolFlowerUniversity:
     name, label = "solflower", "Sol Flower University, 2424 W University Dr, Tempe"
     SITE = "https://www.livewithsol.com"
     STORE = "667decd2a2b819deccd5c5ea"
+    # The store's menu page. Named with each question, as the page and inventory_scraper do: without it the site
+    # answers "page not found" instead of passing the question to the menu.
+    MENU = "https://www.livewithsol.com/stores/sol-flower-dispensary-university/products/flower"
     # The page's saved query, named by its hash. If the menu software changes it, checks fail (stock goes
     # unknown) until the new hash is copied from the FilteredProducts request on the menu page.
     QUERY = "57f2b7b821bc592a91f174c608eb628e99c1918a3602cb673589c884b5adc9b8"
@@ -72,7 +76,8 @@ class SolFlowerUniversity:
             "removeProductsBelowOptionThresholds": True, "channel": "WEB", "platformType": "ONLINE_MENU", "preOrderType": None}}
         q = urllib.parse.urlencode({"operationName": "FilteredProducts", "variables": json.dumps(variables),
                                     "extensions": json.dumps({"persistedQuery": {"version": 1, "sha256Hash": self.QUERY}})})
-        req = urllib.request.Request(f"{self.SITE}/api-0/graphql?{q}", headers={"User-Agent": "stock-check/1.0", "Content-Type": "application/json"})
+        req = urllib.request.Request(f"{self.SITE}/api-0/graphql?{q}", headers={
+            "User-Agent": "stock-check/1.0", "Content-Type": "application/json", "Referer": self.MENU})
         try:
             with urllib.request.urlopen(req, timeout=20) as r:
                 raw = r.read()
@@ -136,7 +141,7 @@ SOURCES: dict[str, type] = {s.name: s for s in (SolFlowerUniversity,)}
 
 
 def setting() -> str:
-    s = os.getenv("STOCK_SOURCE", "off").strip().lower()
+    s = os.getenv("STOCK_SOURCE", "").strip().lower() or ("solflower" if os.getenv("VERCEL_ENV") == "production" else "off")
     if s == "catalog":
         return "off" if os.getenv("VERCEL") else s
     return s if s in SOURCES else "off"

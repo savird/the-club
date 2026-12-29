@@ -150,6 +150,21 @@ class Unknown(Base):
         with mock.patch.dict(os.environ, STOCK_SOURCE="catalog", VERCEL="1"):
             self.assertEqual(self.is_(A), ("unknown", "off"))  # the test setting never works on the live site
 
+    def test_the_live_site_uses_the_menu_unless_its_turned_off(self):
+        for env, want in (({"VERCEL_ENV": "production"}, "solflower"), ({"VERCEL_ENV": "preview"}, "off"), ({}, "off"),
+                          ({"VERCEL_ENV": "production", "STOCK_SOURCE": "off"}, "off"), ({"VERCEL_ENV": "production", "STOCK_SOURCE": "typo"}, "off")):
+            with mock.patch.dict(os.environ, {"STOCK_SOURCE": "", "VERCEL_ENV": "", **env}):
+                self.assertEqual(sources.setting(), want, env)
+
+    def test_names_the_menu_page_and_nothing_of_ours(self):
+        with mock.patch("app.stock.sources.urllib.request.urlopen", side_effect=self.menu) as net:
+            self.check()
+        sent = net.call_args.args[0]
+        self.assertEqual(sent.headers, {"User-agent": "stock-check/1.0", "Content-type": "application/json", "Referer": SF.MENU})
+
+    def test_tests_cant_reach_the_real_menu(self):
+        self.assertEqual(SF.SITE, "http://127.0.0.1:9")
+
     def test_shoppers_see_it_as_not_in_stock(self):
         p = next(x for x in self.http.get("/data").json()["catalog"] if x["id"] == A)
         self.assertEqual((p["in_stock"], p["stock"]), (False, {"status": "unknown", "checkedAt": None}))
