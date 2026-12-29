@@ -9,7 +9,7 @@ import os
 import unittest
 
 # Before anything of ours loads: no shared store, no Onfleet, texts are only recorded.
-for k in ("KV_REST_API_URL", "KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "ONFLEET_API_KEY", "NORA_AGENT_SECRET"):
+for k in ("POSTGRES_URL", "SUPABASE_SECRET_KEY", "ONFLEET_API_KEY", "NORA_AGENT_SECRET"):
     os.environ[k] = ""
 os.environ["NORA_SMS_DRY_RUN"] = "1"
 

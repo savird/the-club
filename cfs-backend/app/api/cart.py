@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from app.agent.turn import CartLine
 from app.channels import sms_bridge
 from app.core import member_auth
-from app.store import cart_codes, cart_store, guests
+from app.store import cart_codes, cart_store, guests, realtime
 
 router = APIRouter()
 
@@ -32,17 +32,21 @@ def _guest(gid: str) -> dict | None:
     return g if g and not g["member"] else None
 
 
+def _with_live(cart: str, since: int) -> dict:
+    return {**cart_store.since(cart, since), "live": realtime.page("cart", cart)}
+
+
 @router.get("/cart")
 def cart_get(request: Request, since: int = 0, guest: str = "", member: str = "", me: dict | None = Depends(member_auth.maybe)):
-    """The signed-in member's shared cart, or a guest's. The site polls this so changes made by text or by the team
-    appear right away."""
+    """The signed-in member's shared cart, or a guest's. `live` is where the page hears that it changed
+    (by text, by the team, in another tab), so it can ask here again; without it, the page asks often."""
     origin = request.headers.get("x-club-origin")
     if origin:
         sms_bridge.learn_public_url(origin)
     if guest:
         g = _guest(guest)
-        return cart_store.since(g["id"], since) if g else GONE
-    return cart_store.since(me["id"], since) if _still(me, member) else SIGN_IN
+        return _with_live(g["id"], since) if g else GONE
+    return _with_live(me["id"], since) if _still(me, member) else SIGN_IN
 
 
 @router.put("/cart")

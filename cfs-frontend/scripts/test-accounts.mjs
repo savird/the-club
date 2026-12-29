@@ -1,7 +1,8 @@
 // Usernames and passwords, in a real browser: a customer signs up, signs out and back in, and gets their own cart
 // and profile; then staff add a driver, who can be assigned, and loses access when disabled or given a new password.
-// Needs a dry-run backend with VAL_OWNER_PHONES=+16025550107, like test-delivery.mjs. With STORE set to the REST
-// address of a throwaway Redis (and STORE_TOKEN), it also reads the saved rows.  node scripts/test-accounts.mjs [screenshot folder]
+// Needs a dry-run backend with VAL_OWNER_PHONES=+16025550107, like test-delivery.mjs. With STORE set to the
+// address of the throwaway Postgres behind it (postgresql://...), it also reads the saved rows.  node scripts/test-accounts.mjs [screenshot folder]
+import { execFileSync } from "node:child_process";
 import { chromium } from "playwright";
 import { signIn as teamSignIn } from "./admin-sign-in.mjs";
 import { customer, lastCode, newPhone, newUsername, PASSWORD } from "./customer-sign-in.mjs";
@@ -10,7 +11,8 @@ const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok  " : "F
 const until = async (fn, ms = 10000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
 const sees = (l) => l.first().waitFor().then(() => true, () => false);
 if (!(await fetch(`${A}/sms/status`).then((r) => r.json())).dry_run) { console.log("This backend can send real texts. Use a throwaway one."); process.exit(1); }
-const row = async (...cmd) => (await fetch(STORE, { method: "POST", headers: { Authorization: `Bearer ${process.env.STORE_TOKEN ?? "t"}` }, body: JSON.stringify(cmd) }).then((r) => r.json())).result;
+const row = (sql, ...args) => execFileSync("psql", [STORE, "-qAtX", ...args.flatMap((a, i) => ["-v", `a${i}=${a}`])], { input: sql, encoding: "utf8" }).trimEnd();
+const saved = (key) => row("select value from val.kv where key = :'a0'", key);
 const b = await chromium.launch({ channel: "chrome" });
 const open = async (viewport = { width: 1280, height: 900 }) => {
   const p = await (await b.newContext({ viewport })).newPage();
@@ -63,7 +65,7 @@ async function customers() {
   const mine = await me(p);
   ok(mine.username === username && mine.first === "Dana", "the account is theirs");
   if (STORE) {
-    const login = JSON.parse(await row("GET", `club:account-login:${username}`)), acct = await row("GET", `club:account:${login.id}`);
+    const login = JSON.parse(saved(`club:account-login:${username}`)), acct = saved(`club:account:${login.id}`);
     ok(login.id === mine.id && login.hash.startsWith("scrypt$") && !(login.hash + acct).includes(PASSWORD) && !acct.includes("scrypt"), `saved in the database, only as a hash: ${login.hash.slice(0, 24)}…`);
   }
   await go(p, "/shop/edb-003?nogate", "button:has-text('Add to cart')");
@@ -118,7 +120,7 @@ async function drivers() {
   const list = await roster(cookie).then((r) => r.json());
   ok(list.drivers.length === 1 && list.drivers[0].name === "Rosa Lindqvist", "driver: signs in and sees only themselves");
   const id = list.drivers[0].id;
-  if (STORE) { const saved = await row("GET", "club:drivers"); ok(saved.includes("scrypt$") && !saved.includes(PASSWORD), "driver: saved only as a hash"); }
+  if (STORE) { const kept = saved("club:drivers"); ok(kept.includes("scrypt$") && !kept.includes(PASSWORD), "driver: saved only as a hash"); }
   const over = () => t.evaluate(() => fetch("/api/admin/overview", { cache: "no-store" }).then((r) => r.json()));
   ok((await over()).drivers.some((d) => d.id === id) && !JSON.stringify(await over()).includes("scrypt"), "admin: they can be assigned, and no hash is sent");
   await line.getByRole("button", { name: /^Edit/ }).click();
@@ -157,10 +159,10 @@ async function forgotten() {
   const c = await customer(A, { first: "Gus", address: null });
   const old = !!STORE; // make them like a customer from before passwords: a number, and no username or password
   if (old) {
-    await row("DEL", `club:account-login:${c.username}`);
-    const acct = JSON.parse(await row("GET", `club:account:${c.id}`));
+    row("delete from val.kv where key = :'a0'", `club:account-login:${c.username}`);
+    const acct = JSON.parse(saved(`club:account:${c.id}`));
     delete acct.username; delete acct.login_v;
-    await row("SET", `club:account:${c.id}`, JSON.stringify(acct));
+    row("update val.kv set value = :'a1' where key = :'a0'", `club:account:${c.id}`, JSON.stringify(acct));
   }
   const p = await open({ width: 390, height: 844 });
   await go(p, "/signin?nogate", "#username");

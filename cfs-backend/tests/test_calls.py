@@ -17,7 +17,7 @@ FAKE = {
     "TWILIO_ACCOUNT_SID": "AC", "TWILIO_AUTH_TOKEN": "t", "TWILIO_FROM_NUMBER": "+16025550101",
 }
 os.environ.update(FAKE)
-for k in ("KV_REST_API_URL", "UPSTASH_REDIS_REST_URL", "KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_TOKEN"):
+for k in ("POSTGRES_URL", "SUPABASE_SECRET_KEY"):
     os.environ[k] = ""  # set and empty, so a .env.local can't put the shared store back
 
 from fastapi.testclient import TestClient  # noqa: E402

@@ -3,7 +3,7 @@
     .venv/bin/uvicorn main:app --port 8100
 
 Routes live in app/api/, Val herself in app/agent/, texting and calls in app/channels/, and
-the shared store (Upstash Redis, or memory locally) in app/store/.
+the shared store (Supabase Postgres, or memory locally) in app/store/.
 """
 import hmac
 import logging
@@ -22,6 +22,12 @@ from app.store import admins, kv
 
 log = logging.getLogger("val")
 quiet_logs.start()
+
+if os.getenv("VERCEL"):
+    try:
+        kv.ready()  # stops here, with a clear reason, if the database hasn't been set up
+    except kv.Unavailable as e:
+        log.error("%s", e)  # not answering just now: requests say so (503) until it does
 
 
 @asynccontextmanager

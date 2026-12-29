@@ -1,24 +1,20 @@
-"""Says "this order has something new" to every open page and app, at once, whichever copy of the backend
-they're connected to.
+"""Says "this has something new" to every open page and app, at once, whichever copy of the backend they're
+connected to.
 
-`tell` wakes whoever is in `listen` for that order. In this process that's direct. Between copies it goes
-through Redis: each copy with someone listening keeps one subscription open (Upstash's REST SUBSCRIBE, a
-stream of server-sent events). A lost signal is only a delay, since listeners also look again every few seconds.
+`tell` wakes whoever is in `listen` for that order. In this process that's direct. Between copies it goes through
+Supabase Realtime (realtime.py): each copy with someone listening keeps one connection open. A lost signal is only
+a delay, since listeners also look again every few seconds. Pages showing a cart hear from Realtime themselves.
 """
 import asyncio
 import logging
 import threading
 import time
-import urllib.request
 from contextlib import contextmanager
 from typing import Iterator
 
-from app.store import kv
+from app.store import realtime
 
 log = logging.getLogger("val.live")
-
-CHANNEL = "club:live"
-QUIET_S = 40  # nothing on the stream for this long: check that it's still needed, and open it again
 
 _lock = threading.Lock()
 _rooms: dict[str, set[tuple[asyncio.AbstractEventLoop, asyncio.Event]]] = {}
@@ -38,11 +34,12 @@ def _wake(oid: str | None = None) -> None:
 
 def tell(oid: str) -> None:
     _wake(oid)
-    if kv.SHARED:
-        try:
-            kv._redis("PUBLISH", CHANNEL, oid)
-        except kv.Unavailable as e:
-            log.warning("couldn't tell the other copies about %s: %s", oid, e)
+    realtime.changed(realtime.topic("copies", ""), {"o": realtime.topic("order", oid)})
+
+
+def cart(cid: str) -> None:
+    """This member's or guest's cart has changed: any page showing it looks again."""
+    realtime.changed(realtime.topic("cart", cid))
 
 
 @contextmanager
@@ -52,7 +49,7 @@ def listen(oid: str) -> Iterator[asyncio.Event]:
     me = (asyncio.get_running_loop(), asyncio.Event())
     with _lock:
         _rooms.setdefault(oid, set()).add(me)
-        if kv.SHARED and _reader is None:
+        if realtime.ON and _reader is None:
             _reader = threading.Thread(target=_read, name="val-live", daemon=True)
             _reader.start()
     try:
@@ -64,8 +61,17 @@ def listen(oid: str) -> Iterator[asyncio.Event]:
                 del _rooms[oid]
 
 
+def _heard(signal: dict | None) -> None:
+    if signal is None:
+        return _wake()  # just connected: something may have been said before that
+    with _lock:
+        rooms = [oid for oid in _rooms if realtime.topic("order", oid) == signal.get("o")]
+    for oid in rooms:
+        _wake(oid)
+
+
 def _read() -> None:
-    """Follow the shared channel for as long as anyone here is listening."""
+    """Follow the other copies for as long as anyone here is listening."""
     global _reader
     wait = 1.0
     while True:
@@ -73,23 +79,11 @@ def _read() -> None:
             if not _rooms:
                 _reader = None
                 return
+        began = time.monotonic()
         try:
-            req = urllib.request.Request(f"{kv.URL}/subscribe/{CHANNEL}", method="POST",
-                                         headers={"Authorization": f"Bearer {kv.TOKEN}", "Accept": "text/event-stream"})
-            with urllib.request.urlopen(req, timeout=QUIET_S) as r:
-                _wake()  # something may have been said while this was closed
-                for line in r:
-                    wait = 1.0
-                    kind, _, rest = line.decode(errors="replace").strip().removeprefix("data:").strip().partition(",")
-                    if kind == "message":
-                        _wake(rest.removeprefix(CHANNEL + ","))
-                    with _lock:
-                        if not _rooms:
-                            _reader = None
-                            return
-        except TimeoutError:
-            continue  # just quiet
-        except (OSError, ValueError) as e:
-            log.warning("live signal lost, trying again: %s", e)
+            realtime.follow(realtime.topic("copies", ""), _heard, lambda: bool(_rooms))
+            continue
+        except Exception as e:  # whatever it is, this must go on: nothing else would start it again
+            log.warning("live signal lost, trying again: %s: %s", type(e).__name__, e)
+        wait = 1.0 if time.monotonic() - began > 60 else min(wait * 2, 30)
         time.sleep(wait)
-        wait = min(wait * 2, 30)

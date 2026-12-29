@@ -1,6 +1,6 @@
 # Shared interfaces and ownership
 
-Stack: Next.js 15 (`cfs-frontend/`, thin `/api` proxies) and FastAPI (`cfs-backend/`), one Vercel project with two services. State goes through `app/store/kv.py`: Upstash Redis today, moving to Supabase (see 8), or memory in tests. The iOS driver app is `cfs-ios/`.
+Stack: Next.js 15 (`cfs-frontend/`, thin `/api` proxies) and FastAPI (`cfs-backend/`), one Vercel project with two services. State goes through `app/store/kv.py`: Supabase Postgres (see 8), or memory in tests. The iOS driver app is `cfs-ios/`.
 
 Business rules live in plain backend functions. Routes and text commands only parse, call them and word the answer. `admin` is always an entry from `app/store/admins.py`. Functions raise `admins.Refused(status, message)` or `team.TeamError(status, message)`; a role is checked with `admins.check(admin, action)`.
 
