@@ -542,9 +542,10 @@ class PlainEnglish(Base):
         self.assertEqual({orders.get(x["id"])["status"] for x in (a, b)}, {"confirmed"})
 
     def test_a_sentence_is_not_cut_up_to_fit_a_command(self):
-        for said in ("order 20612 is all boxed up", "customer has 20612 in hand now", "who is answering phones"):
+        for said in ("order 20612 is all boxed up", "customer has 20612 in hand now", "who is answering phones",
+                     "chuck a couple of pink lemonade live rosin into Idris's basket", "throw gummies in Idris's cart", "lose the vape from Mary Ann's bag"):
             self.assertIsNone(admin_text.read(admins.get(OWNER), said), said)  # the reader's to work out
-        for said, want in {"take Marco off 20612": "unassign", "Marco forgot his password": "reset driver password", "order Scott": "order", "who is Sterling": "client"}.items():
+        for said, want in {"take Marco off 20612": "unassign", "Marco forgot his password": "reset driver password", "order Scott": "order", "who is Sterling": "client", "Idris's basket": "cart", "show me Mary Ann de Souza's cart": "cart", "what's in Idris's bag": "cart"}.items():
             self.assertEqual(admin_text.read(admins.get(OWNER), said)[0].name, want, said)
 
     def test_a_model_error_or_an_odd_answer_does_nothing(self):
