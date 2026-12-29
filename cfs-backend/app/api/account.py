@@ -1,6 +1,7 @@
 """A customer's own account: signing in, joining, a new password, their details, addresses and orders.
 
 Joining goes: a username, password and mobile number (/start), the ID check (/id), then /join makes the account.
+On a computer, a code can hand the ID photos to their phone (/id/phone); the phone has no other way in.
 Each step is remembered here under a ticket, so the page can't skip one or claim it passed.
 A forgotten password goes: a code texted to the account's number (/code, /verify), then /password.
 """
@@ -174,6 +175,8 @@ class IdPhotos(BaseModel):
 
 
 GONE = "Your sign-up timed out. Enter your details again."
+TOO_MANY_IDS = "That's a lot of ID checks in a row. Try again in an hour."
+CODE_ENDED = "This code has stopped working. Scan the one on your computer again."
 
 
 @router.post("/id")
@@ -185,22 +188,99 @@ async def check_id(req: IdPhotos, x_club_visitor: str = Header(default=""), x_ad
     try:
         passwords.limit("id", x_club_visitor, 30)  # reading a photo costs money, and anyone can get this far
     except passwords.TooMany:
-        return _say(429, "That's a lot of ID checks in a row. Try again in an hour.")
+        return _say(429, TOO_MANY_IDS)
     sample_ok = _sample_ok(x_admin_session)
     if req.sample and sample_ok:
         read = {"readable": True, "document_kind": "passport", "full_name": req.name, "date_of_birth": req.dob,
                 "expiration_date": "2099-01-01", "document_number": "SAMPLE0000", "issuer": "Sample", "marked_sample": True}
         result: Any = id_check.check_id(read, req.name, req.dob)
-    elif len(req.image) < 32:
-        return _say(400, "Add a photo of the front of your ID.")
     else:
-        result = await id_api.verify_document(id_api.VerifyRequest(kind="id", image=req.image, back=req.back, name=req.name, dob=req.dob))
+        result = await _read_id(req.image, req.back, req.name, req.dob, sample_ok)
         if isinstance(result, JSONResponse):
             return result
-        if result["ok"] and result["fields"].get("marked_sample") and not sample_ok:
-            result.update(ok=False, problems=["That's a sample card. Use your own ID."])
-    member_auth.note_id(req.ticket, {"ok": result["ok"], "name": req.name.strip(), "at": time.time()})
+    member_auth.note_id(req.ticket, _checked(result, req.name))
     return result
+
+
+async def _read_id(image: str, back: str, name: str, dob: str, sample_ok: bool) -> Any:
+    if len(image) < 32:
+        return _say(400, "Add a photo of the front of your ID.")
+    result = await id_api.verify_document(id_api.VerifyRequest(kind="id", image=image, back=back, name=name, dob=dob))
+    if not isinstance(result, JSONResponse) and result["ok"] and result["fields"].get("marked_sample") and not sample_ok:
+        result.update(ok=False, problems=["That's a sample card. Use your own ID."])
+    return result
+
+
+def _checked(result: dict, name: str) -> dict:
+    return {"ok": result["ok"], "name": name.strip(), "at": time.time()}
+
+
+class ForPhone(BaseModel):
+    ticket: str = Field(max_length=60)
+    name: str = Field(min_length=1, max_length=80)
+    dob: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+@router.post("/id/phone")
+def id_by_phone(req: ForPhone):
+    """A code for their phone to take the ID photos with. An earlier one stops working."""
+    link = member_auth.id_link(req.ticket, req.name.strip(), req.dob)
+    return {"link": link} if link else _say(401, GONE)
+
+
+class LinkState(BaseModel):
+    ticket: str = Field(max_length=60)
+    link: str = Field(max_length=60)
+
+
+@router.post("/id/phone/state")
+def id_by_phone_state(req: LinkState):
+    """The computer asks how the phone is doing."""
+    state = member_auth.id_link_state(req.ticket, req.link)
+    return {"state": state} if state else _say(401, GONE)
+
+
+# The next two are for the phone, which has no sign-in and, on the private demo, no site password: the code is all it has.
+
+
+class PhoneLink(BaseModel):
+    link: str = Field(max_length=60)
+
+
+@router.post("/id/phone/open")
+def phone_opened(req: PhoneLink):
+    r = member_auth.from_phone(req.link)
+    if not r:
+        return _say(410, CODE_ENDED)
+    return {"first": (r["name"].split() or [""])[0], "done": r["state"] == "done"}
+
+
+class PhonePhotos(PhoneLink):
+    image: str = Field(default="", max_length=9_000_000)
+    back: str = Field(default="", max_length=9_000_000)
+
+
+@router.post("/id/phone/photos")
+async def phone_photos(req: PhonePhotos, x_club_visitor: str = Header(default="")):
+    """The same check as /id. The phone hears only whether it passed and what to fix, not what was read."""
+    r = member_auth.from_phone(req.link)
+    if not r:
+        return _say(410, CODE_ENDED)
+    if r["state"] == "done":
+        return {"passed": True, "problems": []}
+    try:
+        passwords.limit("id", x_club_visitor, 30)
+        passwords.limit("id-phone", r["ticket"], 10)
+    except passwords.TooMany:
+        return _say(429, TOO_MANY_IDS)
+    member_auth.phone_says(r, "reading")
+    result = await _read_id(req.image, req.back, r["name"], r["dob"], SAMPLE_ID)
+    if isinstance(result, JSONResponse):
+        member_auth.phone_says(r, "retry")
+        return result
+    if not member_auth.phone_says(r, "done" if result["ok"] else "retry", _checked(result, r["name"])):
+        return _say(410, CODE_ENDED)  # the details on the computer changed while it was being read
+    return {"passed": result["ok"], "problems": result["problems"]}
 
 
 class Join(BaseModel):

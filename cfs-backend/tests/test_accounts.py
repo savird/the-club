@@ -126,6 +126,85 @@ class Joining(JoinSteps):
                 self.assertEqual(api.post("/account/id", headers=h, json={"ticket": r["ticket"], **body, "image": "x" * 40}).json()["ok"], may)
                 self.assertEqual(api.post("/account/id", headers=h, json={"ticket": r["ticket"], **body, "sample": True}).status_code, 200 if may else 400)
 
+    # ---------- ID photos from a phone ----------
+
+    def by_phone(self, step, **body):
+        return api.post(f"/account/id/phone{step}", json=body)
+
+    def link(self, t, name="New Person"):
+        return self.by_phone("", ticket=t, name=name, dob="1990-01-02").json()["link"]
+
+    def photos(self, link, ok=True, **more):
+        from app.api import account
+        got = {"ok": ok, "problems": [] if ok else ["The photo is blurry."], "fields": {"number": "D01234567", "name": "NEW PERSON"}}
+        with mock.patch.object(account.id_api, "verify_document", return_value=got) as self.read:
+            return self.by_phone("/photos", link=link, image="x" * 40, back="y" * 40, **more)
+
+    def test_a_phone_takes_the_id_photos(self):
+        t = self.ticket()
+        link = self.link(t)
+        state = lambda: self.by_phone("/state", ticket=t, link=link).json()["state"]
+        self.assertEqual(state(), "waiting")
+        self.assertEqual(self.by_phone("/open", link=link).json(), {"first": "New", "done": False})
+        self.assertEqual(state(), "open")
+        self.assertEqual(self.photos(link, ok=False).json(), {"passed": False, "problems": ["The photo is blurry."]})
+        self.assertEqual((state(), self.finish(t).status_code), ("retry", 409))
+        self.assertEqual(self.photos(link, name="Someone Else", dob="1980-01-01").json(), {"passed": True, "problems": []})
+        asked = self.read.call_args.args[0]  # what the computer gave, whatever the phone says
+        self.assertEqual((asked.name, asked.dob, asked.back), ("New Person", "1990-01-02", "y" * 40))
+        self.assertEqual(state(), "done")
+        self.assertTrue(self.by_phone("/open", link=link).json()["done"])
+        self.assertTrue(self.photos(link, ok=False).json()["passed"])  # it can't be undone, or paid for, again
+        self.read.assert_not_called()
+        saved = "".join(kv._mem.values())
+        for private in (link, "D01234567", "x" * 40, "y" * 40):
+            self.assertNotIn(private, saved)
+        self.assertEqual(self.finish(t).json()["account"]["first"], "New")
+        self.assertEqual(self.by_phone("/open", link=link).status_code, 410)
+
+    def test_a_phones_code_opens_nothing_else(self):
+        t = self.ticket()
+        link = self.link(t)
+        self.assertEqual(self.finish(link).status_code, 401)
+        self.assertEqual(self.check_id(link).status_code, 401)
+        self.assertEqual(self.by_phone("/state", ticket=link, link=link).status_code, 401)
+        self.assertEqual(self.by_phone("/open", link=t).status_code, 410)
+        for wrong in ("", "made-up"):
+            self.assertEqual((self.by_phone("/open", link=wrong).status_code, self.photos(wrong).status_code), (410, 410))
+            self.read.assert_not_called()
+        self.assertEqual(self.by_phone("", ticket="made-up", name="A B", dob="1990-01-02").status_code, 401)
+
+    def test_only_the_newest_code_works(self):
+        t = self.ticket()
+        old, new = self.link(t), self.link(t, "Newer Name")
+        self.assertEqual((self.by_phone("/open", link=old).status_code, self.photos(old).status_code), (410, 410))
+        self.assertEqual(self.by_phone("/state", ticket=t, link=old).json()["state"], "ended")
+        self.assertEqual(self.by_phone("/open", link=new).json()["first"], "Newer")
+        # the details change while the photos are being read: that answer doesn't count
+        from app.api import account
+        def slow(_):
+            self.link(t)
+            return {"ok": True, "problems": [], "fields": {}}
+        with mock.patch.object(account.id_api, "verify_document", side_effect=slow):
+            self.assertEqual(self.by_phone("/photos", link=new, image="x" * 40).status_code, 410)
+        self.assertEqual(self.finish(t).status_code, 409)
+
+    def test_a_phones_code_runs_out(self):
+        t = self.ticket()
+        link, start = self.link(t), time.time()
+        state = lambda: self.by_phone("/state", ticket=t, link=link).json()["state"]
+        with mock.patch("time.time", return_value=start + 9 * 60):
+            self.assertEqual(self.by_phone("/open", link=link).status_code, 200)  # scanned: 10 minutes from now
+        with mock.patch("time.time", return_value=start + 18 * 60):
+            self.assertEqual((self.by_phone("/open", link=link).status_code, state()), (200, "open"))  # which doesn't add more
+        with mock.patch("time.time", return_value=start + 20 * 60):
+            self.assertEqual((self.by_phone("/open", link=link).status_code, state()), (410, "ended"))
+
+    def test_id_checks_from_a_phone_run_out(self):
+        link = self.link(self.ticket())
+        self.assertEqual([self.photos(link, ok=False).status_code for _ in range(11)][-2:], [200, 429])
+        self.read.assert_not_called()
+
     def test_guessing_runs_out(self):
         self.join()
         for _ in range(passwords.PER_NAME_HERE):

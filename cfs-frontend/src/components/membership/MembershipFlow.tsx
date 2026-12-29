@@ -9,6 +9,7 @@ import { accountStep, formatPhone } from "@/lib/account";
 import { Field, PASSWORD_HELP, PasswordField } from "@/components/PasswordField";
 import { DeliveryNote } from "@/components/DeliveryNote";
 import { BirthDate, birthDateProblem } from "./BirthDate";
+import { IdByPhone } from "./IdByPhone";
 import { SignupHelp } from "./SignupHelp";
 import { TextValCode, textHref } from "./TextValCode";
 import { CaptureFrame, Checklist, FailCard, ResultCard, useDocCheck, verifyDocument, type DocResult } from "@/app/join/Verify";
@@ -50,6 +51,7 @@ export function MembershipFlow({
   // ID photos and the check
   const [idFront, setIdFront] = useState<string | null>(null);
   const [idBack, setIdBack] = useState<string | null>(null);
+  const [phonePassed, setPhonePassed] = useState(false); // their phone took the photos, and the ID passed
   const [idRun, setIdRun] = useState(false);
   const [idResult, setIdResult] = useState<DocResult | null>(null);
   const idCheck = useDocCheck(ID_CHECKS, idRun, idResult);
@@ -99,6 +101,7 @@ export function MembershipFlow({
   // anything the ID was checked against changed: check it again
   const resetId = () => {
     idTry.current++;
+    setPhonePassed(false);
     setIdRun(false);
     setIdResult(null);
   };
@@ -194,7 +197,15 @@ export function MembershipFlow({
             <p className="mt-3 text-[var(--color-muted)]">Members must be 21 or older. Your driver checks the same ID at the door.</p>
             <div className="mt-10 space-y-8">
               <BirthDate id="dob" value={dob} onChange={(iso) => { setDob(iso); resetId(); }} />
-              <div className="grid gap-5 sm:grid-cols-2">
+              {phonePassed && (
+                <ResultCard
+                  title="ID verified"
+                  rows={[["Name", fullName.trim()], ["Date of birth", `${dob.slice(5, 7)}/${dob.slice(8)}/${dob.slice(0, 4)}`], ["Age", "21+ confirmed"]]}
+                  note="Checked with your phone. The photos aren't stored."
+                />
+              )}
+              {!phonePassed && !idRun && <IdByPhone ticket={joining?.ticket ?? ""} name={fullName.trim()} dob={dobOk ? dob : ""} onPassed={() => { resetId(); setPhonePassed(true); }} onGone={startOver} />}
+              {!phonePassed && <div className="grid gap-5 sm:grid-cols-2">
                 <CaptureFrame
                   id="id-front"
                   label="Front of your ID"
@@ -209,8 +220,8 @@ export function MembershipFlow({
                   onImage={(u) => { setIdBack(u); resetId(); }}
                   scanning={idRun && !idCheck.finished}
                 />
-              </div>
-              {!idRun && (
+              </div>}
+              {!phonePassed && !idRun && (
                 <div className="flex flex-wrap items-center gap-4">
                   <button className="btn btn-primary" disabled={!idFront || !dobOk} onClick={() => void runId()}>
                     <ScanLine size={17} aria-hidden /> Verify my ID
@@ -307,7 +318,7 @@ export function MembershipFlow({
         ) : (
           <span />
         )}
-        <button className="btn btn-lg btn-primary min-w-[180px]" disabled={busy || (step === 1 && !idCheck.passed)} {...(step === 0 ? { type: "submit" as const, form: "join-account" } : { onClick: () => void next() })}>
+        <button className="btn btn-lg btn-primary min-w-[180px]" disabled={busy || (step === 1 && !idCheck.passed && !phonePassed)} {...(step === 0 ? { type: "submit" as const, form: "join-account" } : { onClick: () => void next() })}>
           {step === STEPS.length - 1 ? (
             <>
               <Lock size={16} aria-hidden /> {busy ? "One moment…" : "Start membership"}

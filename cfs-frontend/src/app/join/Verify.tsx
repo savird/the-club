@@ -26,12 +26,15 @@ export function CaptureFrame({
   image,
   onImage,
   scanning = false,
+  camera = false,
 }: {
   id: string;
   label: string;
   image: string | null;
   onImage: (url: string) => void;
   scanning?: boolean;
+  /** Open the phone's camera straight away, not a choice of photos. */
+  camera?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -68,7 +71,7 @@ export function CaptureFrame({
             <p className="mt-3 text-[14px]">Place the card inside the frame</p>
             <p className="mt-1 text-[12px] text-[var(--color-muted)]">Flat, in good light, all four corners showing</p>
             <button className="btn btn-sm btn-outline mt-4" onClick={() => input.current?.click()} aria-describedby={`${id}-label`}>
-              <Upload size={15} aria-hidden /> Upload a photo
+              {camera ? <><Camera size={15} aria-hidden /> Take the photo</> : <><Upload size={15} aria-hidden /> Upload a photo</>}
             </button>
           </div>
         )}
@@ -77,7 +80,7 @@ export function CaptureFrame({
         {scanning && (
           <span className="scan-line pointer-events-none absolute inset-x-4 h-[2px] rounded-full bg-[var(--color-brass)] shadow-[0_0_16px_4px_rgb(17_17_17/0.45)]" aria-hidden />
         )}
-        <input ref={input} id={id} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={(e) => {
+        <input ref={input} id={id} type="file" accept="image/*" capture={camera ? "environment" : undefined} className="sr-only" tabIndex={-1} onChange={(e) => {
           take(e.target.files?.[0]);
           e.target.value = ""; // so choosing the same photo again still counts
         }} />
@@ -124,17 +127,21 @@ async function toDataUrl(src: string, max = 1600): Promise<string> {
   return c.toDataURL("image/jpeg", 0.88);
 }
 
+/** Both sides as they're sent to be read. */
+export const idPhotos = async (front: string | null, back: string | null) => ({
+  image: front ? await toDataUrl(front) : "",
+  back: back ? await toDataUrl(back, 2400) : "", // the barcode needs more detail than the printed front
+});
+
 /** Checks an ID against what they entered. The back photo's barcode is checked against the front. The server remembers the result. */
 export async function verifyDocument(d: { ticket: string; name: string; dob: string; front: string | null; back: string | null; sample?: boolean }): Promise<DocResult> {
   const failed = (message = "The card couldn't be read right now. Try again."): DocResult => ({ ok: false, problems: [message] });
   try {
-    const image = d.front ? await toDataUrl(d.front) : "";
-    // the barcode needs more detail than the printed front
-    const back = d.back ? await toDataUrl(d.back, 2400) : "";
+    const photos = await idPhotos(d.front, d.back);
     const r = await fetch("/api/account/id", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ticket: d.ticket, name: d.name, dob: d.dob, image, back, sample: !!d.sample }),
+      body: JSON.stringify({ ticket: d.ticket, name: d.name, dob: d.dob, ...photos, sample: !!d.sample }),
     });
     const b = await r.json();
     return r.ok ? b : { ...failed(typeof b.message === "string" ? b.message : undefined), expired: r.status === 401 };
