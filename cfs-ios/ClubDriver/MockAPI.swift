@@ -10,8 +10,6 @@ final class MockAPI: DriverAPI {
     private var owner: [String: String] = [:]
     private let drivers = [
         Driver(id: "d1", name: "Marco Alvarez", vehicle: "Gray Toyota Prius", plate: "CLB 1042"),
-        Driver(id: "d2", name: "Dana Whitfield", vehicle: "White Honda Civic", plate: "CLB 2210"),
-        Driver(id: "d3", name: "Priya Nandakumar", vehicle: "Black Kia Niro", plate: "CLB 3318"),
     ]
 
     init() {
@@ -38,15 +36,16 @@ final class MockAPI: DriverAPI {
         }
     }
 
-    func signIn(email: String, password: String) async throws {
+    func signIn(username: String, password: String) async throws {
         try await Task.sleep(for: .milliseconds(300))
+        guard password != "wrong" else { throw APIError(status: 401, message: "That username and password don’t match. Ask the Val team if you need a new password.") }
         signedIn = true
     }
     func signOut() async { signedIn = false }
 
     func roster() async throws -> Roster {
         guard signedIn else { throw APIError(status: 401, message: "Sign in again.") }
-        return Roster(drivers: drivers, onfleet: false)
+        return Roster(drivers: [drivers[0]], onfleet: false)
     }
 
     func board(driver: String) async throws -> Board {
@@ -57,7 +56,30 @@ final class MockAPI: DriverAPI {
             driver: drivers.first { $0.id == driver } ?? drivers[0],
             offers: all.filter { [.confirmed, .packed].contains($0.status) && owner[$0.id] == nil },
             active: all.filter { [.confirmed, .packed, .out].contains($0.status) && owner[$0.id] == driver },
-            done: all.filter { [.delivered, .canceled].contains($0.status) && owner[$0.id] == driver })
+            done: all.filter { [.delivered, .canceled].contains($0.status) && owner[$0.id] == driver },
+            week: [("2026-12-20", 6, 92.4), ("2026-12-21", 0, 0), ("2026-12-22", 4, 61.15), ("2026-12-23", 7, 118.9),
+                   ("2026-12-24", 3, 47.2), ("2026-12-25", 0, 0), ("2026-12-26", 2, 31.6)].map { DayPay(day: $0.0, deliveries: $0.1, total: $0.2) })
+    }
+
+    func sendLocation(driver: String, lat: Double, lng: Double, accuracy: Double) async throws {
+        print("mock location \(driver) \(lat),\(lng) ±\(Int(accuracy)) m")
+    }
+    func endShift(driver: String) async { print("mock offline \(driver)") }
+
+    private var said: [String: [ChatMessage]] = [:]
+    func chat(driver: String, order: String) async throws -> Chat {
+        Chat(messages: said[order] ?? [ChatMessage(id: "m0", from: "member", name: "Scott", text: "The gate code is 4412.", at: Date().timeIntervalSince1970 - 90)], open: true)
+    }
+    func liveChat(driver: String, order: String) -> AsyncThrowingStream<Chat, Error> {
+        AsyncThrowingStream { out in
+            let t = Task { while !Task.isCancelled { if let c = try? await self.chat(driver: driver, order: order) { out.yield(c) }; try? await Task.sleep(for: .seconds(3)) } }
+            out.onTermination = { _ in t.cancel() }
+        }
+    }
+    func say(driver: String, order: String, text: String, key: String) async throws -> Chat {
+        let now = try await chat(driver: driver, order: order).messages
+        said[order] = now + [ChatMessage(id: key, from: "driver", name: "Marco", text: text, at: Date().timeIntervalSince1970)]
+        return try await chat(driver: driver, order: order)
     }
 
     func act(driver: String, order id: String, body: [String: Any]) async throws -> Order {

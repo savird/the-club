@@ -1,4 +1,4 @@
-import { Clock, FileText, Landmark, LayoutGrid, Phone, ShieldCheck, Truck, Users, type LucideIcon } from "lucide-react";
+import { CarFront, Clock, FileText, Landmark, LayoutGrid, Phone, ShieldCheck, Truck, Users, type LucideIcon } from "lucide-react";
 import { ACTIVE, needsFollowUp, type Overview } from "./data";
 
 /**
@@ -13,6 +13,7 @@ export const VIEWS: View[] = [
   { href: "/admin/clients", label: "Clients", Icon: Users, action: "carts.view" },
   { href: "/admin/calls", label: "Calls", Icon: Phone, action: "calls.view", badge: (d) => d.calls.filter(needsFollowUp).length, alert: true },
   { href: "/admin/deliveries", label: "Deliveries", Icon: Truck, action: "orders.view", badge: (d) => d.orders.filter((o) => ACTIVE.has(o.status)).length },
+  { href: "/admin/drivers", label: "Drivers", Icon: CarFront, action: "drivers.view" },
   { href: "/admin/trips", label: "Trip reports", Icon: FileText, action: "trips.view" },
   { href: "/admin/payments", label: "Payments", Icon: Landmark, action: "payments.view" },
   { href: "/admin/hours", label: "Order hours", Icon: Clock, action: "pilot.settings" },

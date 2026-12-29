@@ -2,26 +2,26 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { Wordmark } from "@/components/brand";
 import { AdminDataProvider, useAdmin } from "./data";
 import { VIEWS, isOn, type View } from "./views";
 
 /** The admin app: sign-in, then a sidebar (views.ts) around each page. */
-export function AdminShell({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<"checking" | "out" | "in">("checking");
+export function AdminShell({ state, children }: { state: "in" | "out" | "unknown"; children: ReactNode }) {
+  const router = useRouter();
+  const lookAgain = useCallback(() => router.refresh(), [router]); // the server checks, and sends the page or the sign-in
   useEffect(() => {
-    fetch("/api/admin/overview", { cache: "no-store" })
-      .then((r) => setState(r.status === 401 ? "out" : "in"))
-      .catch(() => setState("in"));
-  }, []);
-  const out = useCallback(() => setState("out"), []);
+    if (state !== "unknown") return;
+    const t = setInterval(lookAgain, 4000);
+    return () => clearInterval(t);
+  }, [state, lookAgain]);
 
-  if (state === "checking") return <div className="min-h-dvh bg-[var(--color-canvas)]" />;
-  if (state === "out") return <Login onIn={() => setState("in")} />;
+  if (state === "unknown") return <p role="alert" className="grid min-h-dvh place-items-center bg-[var(--color-canvas)] px-6 text-[15px]">Couldn’t check your sign-in. Trying again…</p>;
+  if (state === "out") return <Login onIn={lookAgain} />;
   return (
-    <AdminDataProvider onSignedOut={out}>
+    <AdminDataProvider onSignedOut={lookAgain}>
       <Frame>{children}</Frame>
     </AdminDataProvider>
   );

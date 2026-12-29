@@ -4,6 +4,7 @@ import time
 from unittest import mock
 
 from app.channels import sms_bridge
+from app.core import passwords
 from app.store import accounts, kv, orders
 from tests import people
 from tests.test_admin_access import OWNER, Base, api
@@ -13,69 +14,183 @@ PID = "flw-001"
 SLOT = "7:00–8:00 PM"
 
 
-class Joining(Base):
-    def code(self, phone):
-        n = len(self.sent(phone))
-        r = api.post("/account/code", json={"phone": phone})
-        return r.json().get("request"), re.match(r"\d{6}", self.sent(phone)[n:][0])[0]
+GOOD = "violet-canyon-82"
 
-    def ticket(self, phone=NEW):
-        request, code = self.code(phone)
-        return api.post("/account/verify", json={"phone": phone, "request": request, "code": code}).json()["ticket"]
 
-    def test_joining_makes_an_account_and_signs_in(self):
+class JoinSteps(Base):
+    def start(self, phone=NEW, username="New.Person", password=GOOD, confirm=None, headers=None, **kw):
+        return api.post("/account/start", headers=headers or {}, json={"username": username, "password": password, "confirm": password if confirm is None else confirm, "phone": phone, **kw})
+
+    def ticket(self, **kw):
+        r = self.start(**kw)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()["ticket"]
+
+    def check_id(self, t, dob="1990-01-02", **kw):
+        return api.post("/account/id", json={"ticket": t, "name": "New Person", "dob": dob, "sample": True}, **kw)
+
+    def finish(self, t):
+        return api.post("/account/join", json={"ticket": t, "email": "new@example.com", "plan": "Monthly"})
+
+    def join(self, **kw):
+        t = self.ticket(**kw)
+        self.assertTrue(self.check_id(t).json()["ok"])
+        r = self.finish(t)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def login(self, username="New.Person", password=GOOD, place=""):
+        return api.post("/account/login", json={"username": username, "password": password}, headers={"x-club-visitor": place})
+
+    def errors(self, **kw):
+        r = self.start(**kw)
+        self.assertGreaterEqual(r.status_code, 400)
+        return r.json()["errors"]
+
+
+class Joining(JoinSteps):
+    def test_join_sign_out_and_back_in(self):
         t = self.ticket()
-        join = {"ticket": t, "email": "new@example.com", "plan": "Monthly"}
-        self.assertEqual(api.post("/account/join", json=join).status_code, 409)  # no ID check yet
-        ok = api.post("/account/id", json={"ticket": t, "name": "New Person", "dob": "1990-01-02", "sample": True}).json()
-        self.assertTrue(ok["ok"], ok)
-        r = api.post("/account/join", json=join).json()
-        self.assertEqual((r["account"]["first"], r["account"]["phone"]), ("New", "(602) 555-0177"))
+        self.assertEqual(self.finish(t).status_code, 409)  # no ID check yet
+        self.assertTrue(self.check_id(t).json()["ok"])
+        r = self.finish(t).json()
+        a = r["account"]
+        self.assertEqual((a["username"], a["first"], a["phone"]), ("New.Person", "New", "(602) 555-0177"))
+        self.assertEqual(sms_bridge.state["outbox"], [])  # no code is texted
         h = {"x-member-session": r["token"]}
-        self.assertEqual(api.get("/account/me", headers=h).json()["id"], r["account"]["id"])
-        self.assertEqual(api.post("/account/join", json=join).status_code, 401)  # the ticket is used up
+        api.put("/cart", headers=h, json={"lines": [{"id": PID, "qty": 2}]}).raise_for_status()
+        self.assertEqual(self.finish(t).status_code, 401)  # the ticket is used up
         api.post("/account/logout", headers=h)
         self.assertEqual(api.get("/account/me", headers=h).status_code, 401)
 
+        self.assertEqual(self.login(password="violet-canyon-83").status_code, 401)
+        back = self.login("nEW.person").json()  # any case
+        h = {"x-member-session": back["token"]}
+        self.assertEqual(api.get("/account/me", headers=h).json(), a)
+        self.assertEqual(api.get("/cart", headers=h).json()["lines"], [{"id": PID, "qty": 2}])
+        self.assertEqual(api.get("/cart", headers=people.session("scott")).json()["lines"], [])
+
+    def test_what_is_saved_holds_no_password(self):
+        a = self.join()["account"]
+        saved = "".join(kv._mem.values())
+        self.assertNotIn(GOOD, saved)
+        self.assertTrue(accounts.login("new.person")["hash"].startswith("scrypt$"))
+        self.assertNotIn("scrypt", str(accounts.get(a["id"])))
+        self.assertNotIn("scrypt", api.get("/admin/overview", headers=self.sign_in(OWNER)).text)
+
+    def test_each_problem_is_named_beside_its_field(self):
+        self.assertEqual(self.errors(confirm="other-canyon-82"), {"confirm": "The passwords don't match."})
+        for weak in ("short1", "password123!", "12345678901", "onlyletters", "aaaa1111", "new.person99"):
+            self.assertEqual(list(self.errors(password=weak)), ["password"], weak)
+        for bad in ("", "ab", "has space", "1abc", "x" * 31, "<script>"):
+            self.assertEqual(list(self.errors(username=bad)), ["username"], bad)
+        self.assertEqual(set(self.errors(username="", password="x", phone="12")), {"username", "password", "phone"})
+
+    def test_a_username_is_taken_in_any_case(self):
+        self.join()
+        self.assertIn("taken", self.errors(phone="+16025550178", username="NEW.PERSON")["username"])
+        self.assertIn("already has an account", self.errors(username="someone.else")["phone"])
+
+    def test_two_people_after_one_username(self):
+        one, two = self.ticket(), self.ticket(phone="+16025550178")
+        self.check_id(one), self.check_id(two)
+        self.assertEqual(self.finish(one).status_code, 200)
+        r = self.finish(two)
+        self.assertEqual((r.status_code, list(r.json()["errors"])), (409, ["username"]))
+        again = self.ticket(phone="+16025550178", username="second", ticket=two)  # their ID check is kept
+        self.assertEqual(self.finish(again).json()["account"]["username"], "second")
+
+    def test_joining_with_someone_elses_number_never_opens_their_account(self):
+        t = self.ticket()
+        self.check_id(t)
+        accounts.create(NEW, first="First", last="Here", email="f@example.com", plan="Val Monthly", id_checked_at=1.0)
+        r = self.finish(t)
+        self.assertEqual((r.status_code, "token" in r.json(), list(r.json()["errors"])), (409, False, ["phone"]))
+
     def test_under_21_cant_join(self):
         t = self.ticket()
-        r = api.post("/account/id", json={"ticket": t, "name": "Too Young", "dob": f"{time.gmtime().tm_year - 19}-01-02", "sample": True}).json()
-        self.assertFalse(r["ok"])
-        self.assertEqual(api.post("/account/join", json={"ticket": t, "email": "y@example.com", "plan": "Monthly"}).status_code, 409)
+        self.assertFalse(self.check_id(t, dob=f"{time.gmtime().tm_year - 19}-01-02").json()["ok"])
+        self.assertEqual(self.finish(t).status_code, 409)
 
-    def test_a_returning_member_signs_in(self):
-        request, code = self.code(people.PHONES["scott"])
-        body = {"phone": people.PHONES["scott"], "request": request}
-        self.assertEqual(api.post("/account/verify", json={**body, "code": "nope"}).status_code, 401)
-        self.assertEqual(api.post("/account/verify", json={**body, "code": code}).json()["account"]["id"], "scott")
-
-    def test_one_place_cant_text_lots_of_numbers(self):
-        for n in range(20):
-            api.post("/account/code", json={"phone": f"+1602555{n:04d}"}, headers={"x-club-visitor": "9.9.9.9"})
-        self.assertLessEqual(len(sms_bridge.state["outbox"]), 12)
-
-    def test_a_sample_card_is_refused_on_a_live_site(self):
+    def test_a_sample_card_on_a_live_site_needs_a_signed_in_owner(self):
         from app.api import account
-        t = self.ticket()
-        with mock.patch.object(account, "SAMPLE_ID", False):
-            r = api.post("/account/id", json={"ticket": t, "name": "New Person", "dob": "1990-01-02", "sample": True})
-        self.assertEqual(r.status_code, 400)
-
-    def test_on_a_live_site_only_an_owner_can_use_a_sample_card(self):
-        from app.api import account
-        from app.store import admins
-        staff = "+16025550178"
-        admins.add(staff, "Sam", admins.STAFF, "test")
+        self.staff()
+        owner, staff = self.sign_in(OWNER), self.sign_in("+16025550102")
         card = {"ok": True, "problems": [], "fields": {"marked_sample": True}}
         body = {"name": "New Person", "dob": "1990-01-02"}
         with mock.patch.object(account, "SAMPLE_ID", False), mock.patch.object(account.id_api, "verify_document", side_effect=lambda _: {**card, "problems": []}):
-            for phone, may in ((NEW, False), (staff, False), (OWNER, True)):
-                t = self.ticket(phone)
-                photo = api.post("/account/id", json={"ticket": t, **body, "image": "x" * 40}).json()
-                self.assertEqual(photo["ok"], may, phone)
-                self.assertEqual(api.post("/account/id", json={"ticket": t, **body, "sample": True}).status_code, 200 if may else 400, phone)
-            young = api.post("/account/id", json={"ticket": t, "name": "New Person", "dob": f"{time.gmtime().tm_year - 19}-01-02", "sample": True}).json()
-            self.assertFalse(young["ok"])  # the age rule still applies
+            # typing the owner's number isn't enough
+            for phone, h, may in ((NEW, {}, False), (OWNER, {}, False), (NEW, staff, False), (NEW, owner, True)):
+                r = self.start(phone=phone, headers=h).json()
+                self.assertEqual(r["sample_id"], may)
+                self.assertEqual(api.post("/account/id", headers=h, json={"ticket": r["ticket"], **body, "image": "x" * 40}).json()["ok"], may)
+                self.assertEqual(api.post("/account/id", headers=h, json={"ticket": r["ticket"], **body, "sample": True}).status_code, 200 if may else 400)
+
+    def test_guessing_runs_out(self):
+        self.join()
+        for _ in range(passwords.PER_NAME_HERE):
+            self.assertEqual(self.login(password="wrong-guess-1", place="9.9.9.9").status_code, 401)
+        r = self.login(place="9.9.9.9")  # even the right one now
+        self.assertEqual((r.status_code, r.headers["retry-after"]), (429, "900"))
+        self.assertEqual(self.login(place="8.8.8.8").status_code, 200)  # the real person, elsewhere, still gets in
+
+    def test_guessing_many_usernames_runs_out(self):
+        got = [self.login(f"person{n}", "wrong-guess-1", "9.9.9.9").status_code for n in range(passwords.PER_PLACE + 1)]
+        self.assertEqual((got[-2], got[-1]), (401, 429))
+
+    def test_no_such_username_gets_the_same_answer(self):
+        self.join()
+        self.assertEqual(self.login("nobody.here").json(), self.login(password="wrong-guess-1").json())
+
+
+class BackIn(JoinSteps):
+    """A code texted to the account's number allows a new password, and nothing else."""
+
+    def code(self, phone):
+        n = len(self.sent(phone))
+        request = api.post("/account/code", json={"phone": phone}).json()["request"]
+        new = self.sent(phone)[n:]
+        return request, re.match(r"\d{6}", new[0])[0] if new else "000000"
+
+    def reset(self, phone):
+        request, code = self.code(phone)
+        self.assertEqual(api.post("/account/verify", json={"phone": phone, "request": request, "code": "nope"}).status_code, 401)
+        r = api.post("/account/verify", json={"phone": phone, "request": request, "code": code}).json()
+        self.assertNotIn("token", r)  # a code doesn't sign anyone in
+        return r
+
+    def change(self, r, password="amber-harbor-19", confirm=None, username=""):
+        return api.post("/account/password", json={"reset": r["reset"], "username": username, "password": password, "confirm": confirm or password})
+
+    def test_a_forgotten_password(self):
+        old = {"x-member-session": self.join()["token"]}
+        r = self.reset(NEW)
+        self.assertEqual(r["username"], "New.Person")
+        self.assertEqual(list(self.change(r, confirm="different-1x").json()["errors"]), ["confirm"])
+        self.assertEqual(self.change(r).status_code, 200)
+        self.assertEqual(self.change(r).status_code, 401)  # once
+        self.assertEqual(api.get("/account/me", headers=old).status_code, 401)  # signed out everywhere else
+        self.assertEqual(self.login().status_code, 401)
+        self.assertEqual(self.login(password="amber-harbor-19").status_code, 200)
+
+    def test_an_account_from_before_passwords_picks_a_username(self):
+        self.join()
+        r = self.reset(people.PHONES["scott"])
+        self.assertEqual(r["username"], "")
+        self.assertIn("taken", self.change(r, username="new.PERSON").json()["errors"]["username"])
+        self.assertEqual(self.login().status_code, 200)  # and nothing of theirs was changed by trying
+        self.assertEqual(self.change(r, username="scott.t").json()["account"]["id"], "scott")
+        self.assertEqual(self.login("scott.t", "amber-harbor-19").json()["account"]["id"], "scott")
+
+    def test_a_stranger_learns_nothing(self):
+        r = api.post("/account/code", json={"phone": "+16025550188"})
+        self.assertEqual((r.status_code, bool(r.json()["request"])), (200, True))
+        self.assertEqual(sms_bridge.state["outbox"], [])
+
+    def test_a_reset_ticket_cant_join_or_the_other_way(self):
+        r = self.reset(people.PHONES["scott"])
+        self.assertEqual(self.finish(r["reset"]).status_code, 401)
+        self.assertEqual(self.change({"reset": self.ticket()}, username="abc").status_code, 401)
 
 
 class Private(Base):

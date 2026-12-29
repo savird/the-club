@@ -3,7 +3,7 @@
 // checks out a cart for them. Same throwaway setup as test-bag-remove.mjs.
 import { chromium } from "playwright";
 import { signIn as teamSignIn } from "./admin-sign-in.mjs";
-import { customer, lastCode, newPhone } from "./customer-sign-in.mjs";
+import { customer, newPhone, newUsername, PASSWORD } from "./customer-sign-in.mjs";
 const U = process.env.SITE ?? "http://localhost:3203", A = process.env.AGENT ?? "http://127.0.0.1:8203", SHOTS = process.env.SHOTS;
 const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok   " : "FAIL ", m); };
 const until = async (fn, ms = 12000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
@@ -23,7 +23,7 @@ const page = async (viewport) => {
 const fits = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 async function whole() {
-  const p = await page(COMPUTER), mobile = newPhone();
+  const p = await page(COMPUTER), mobile = newPhone(), username = newUsername();
   await p.goto(`${U}/shop/edb-003?nogate`, { waitUntil: "load" });
   await until(async () => { await p.getByRole("button", { name: "Add to cart" }).first().click().catch(() => {}); return p.getByRole("link", { name: "Proceed to checkout" }).isVisible(); });
   await p.getByRole("link", { name: "Proceed to checkout" }).click();
@@ -31,11 +31,10 @@ async function whole() {
   ok((await p.inputValue("#name")) === "" && (await p.inputValue("#email")) === "", "join: nothing is filled in for them");
   await p.fill("#name", "Dana Tester"); await p.fill("#email", "dana@example.com"); await p.fill("#mobile", mobile);
   const next = () => p.getByRole("button", { name: "Continue", exact: true }).click();
+  await p.fill("#username", username); await p.fill("#password", PASSWORD); await p.fill("#confirm", `${PASSWORD}x`);
   await next();
-  await p.locator("#code").waitFor();
-  await p.fill("#code", "000000"); await p.getByRole("button", { name: "Confirm" }).click();
-  ok(await p.locator("#code-error").waitFor().then(() => true, () => false), "join: a wrong code is refused");
-  await p.fill("#code", await lastCode(A, mobile)); await p.getByRole("button", { name: "Confirm" }).click();
+  ok(await p.locator("#confirm-error").waitFor().then(() => true, () => false), "join: passwords that don't match are refused");
+  await p.fill("#confirm", PASSWORD); await next();
   await p.getByLabel("Date of birth", { exact: true }).fill("01/01/2012");
   ok(await p.getByRole("button", { name: /sample ID/ }).isDisabled(), "join: under 21 can't go on");
   await p.getByLabel("Date of birth", { exact: true }).fill("01/01/1990");
@@ -81,32 +80,12 @@ async function whole() {
   await q.getByRole("heading", { name: /can.t show this order/ }).waitFor();
   ok(true, "someone not signed in can't open the order");
   await q.locator('a[href^="/signin?next=%2Forders"]').click();
-  await q.locator("#phone").waitFor(); await shot(q, "signin");
-  // codes to one number are 30 seconds apart from one place; this phone is another place
-  await q.context().setExtraHTTPHeaders({ "x-forwarded-for": `10.9.0.${Math.floor(Math.random() * 250)}` });
-  await q.fill("#phone", mobile);
-  const before = await lastCode(A, mobile);
-  await q.getByRole("button", { name: "Text me a code" }).click();
-  await q.locator("#code").waitFor();
-  await until(async () => (await lastCode(A, mobile)) !== before, 3000);
-  await q.fill("#code", await lastCode(A, mobile)); await q.getByRole("button", { name: "Confirm" }).click();
-  ok(await q.getByRole("heading", { level: 1, name: "Order confirmed" }).waitFor().then(() => true, () => false), "signed in with a code, they see it");
+  await q.locator("#username").waitFor(); await shot(q, "signin");
+  await q.fill("#username", username.toUpperCase()); await q.fill("#password", PASSWORD);
+  await q.getByRole("button", { name: "Sign in", exact: true }).click();
+  ok(await q.getByRole("heading", { level: 1, name: "Order confirmed" }).waitFor().then(() => true, () => false), "signed in with their password, they see it");
   ok(await fits(q), "the order fits a phone"); await shot(q, "order-phone");
   for (const path of ["/account", "/checkout", "/shop"]) { await q.goto(U + path, { waitUntil: "load" }); await q.waitForTimeout(1000); ok(await fits(q), `${path} fits a phone`); await shot(q, `phone${path.replace("/", "-")}`); }
-}
-
-async function stranger() {
-  const p = await page(PHONE), mobile = newPhone();
-  await p.goto(`${U}/signin?nogate`, { waitUntil: "load" });
-  await p.fill("#phone", mobile); await p.getByRole("button", { name: "Text me a code" }).click();
-  await p.locator("#code").waitFor();
-  await p.fill("#code", await lastCode(A, mobile)); await p.getByRole("button", { name: "Confirm" }).click();
-  await p.getByRole("link", { name: "Join Val" }).click();
-  await p.locator("#name").waitFor();
-  ok((await p.inputValue("#mobile")).replace(/\D/g, "") === mobile, "a number with no account goes on to join, already confirmed");
-  await p.fill("#name", "Eli Tester"); await p.fill("#email", "eli@example.com");
-  await p.getByRole("button", { name: "Continue", exact: true }).click();
-  ok(await p.getByLabel("Date of birth", { exact: true }).waitFor().then(() => true, () => false), "and isn't texted a second code");
 }
 
 async function team() {
@@ -128,6 +107,6 @@ async function team() {
   ok((await mine()).orders[0]?.total === 0, "team: and it's free with the code");
 }
 const run = (f) => f().catch((e) => ok(false, `${f.name}: ${e.message.split("\n").slice(0, 14).join(" ").slice(0, 1500)}`));
-await Promise.all([run(whole), run(stranger), run(team)]);
+await Promise.all([run(whole), run(team)]);
 await Promise.race([b.close(), new Promise((r) => setTimeout(r, 5000))]); // Chrome can hang while closing
 process.exit();

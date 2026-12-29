@@ -193,7 +193,7 @@ async def _drivers(a, args, text):
     return "\n".join(f"{d['name']}, {d.get('vehicle') or 'no vehicle listed'}" for d in team.drivers()) or "No drivers."
 
 
-@command("assign", action="orders.assign_driver", help="assign 20612 Marcus: give it to a driver (or none)")
+@command("assign", action="orders.assign_driver", help="assign 20612 Sam: give it to a driver (or none)")
 async def _assign(a, args, text):
     ref, _, name = args.partition(" ")
     o, name = find_order(ref), name.strip().lower()
@@ -204,7 +204,7 @@ async def _assign(a, args, text):
         return f"Order {o['id']} has no driver now."
     hits = [d for d in team.drivers() if name and d["name"].lower().startswith(name)]
     if len(hits) != 1:
-        return "Which driver? Text drivers for the list, then use the full name." if name else f"Who should take it? For example: assign {o['id']} Marcus"
+        return "Which driver? Text drivers for the list, then use the full name." if name else f"Who should take it? For example: assign {o['id']} Sam"
     await team.change_order(a, o["id"], driver_id=hits[0]["id"], set_driver=True)
     return f"{hits[0]['name']} has order {o['id']}."
 

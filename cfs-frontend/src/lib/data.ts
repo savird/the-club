@@ -47,7 +47,7 @@ export type Product = {
 export type Bundle = { brand: string; category: string; format: string; min_qty: number; price_each: number };
 export type Address = { id: string; label: string; line: string; location?: [number, number] | null /* [lng, lat] */ };
 /** A customer's own account, as GET /api/account/me returns it. */
-export type Member = { id: string; first: string; last: string; email: string; phone: string; since: string; plan: string; addresses: Address[] };
+export type Member = { id: string; username?: string; first: string; last: string; email: string; phone: string; since: string; plan: string; addresses: Address[] };
 type Subscribe = { pct: number; weeks: number[]; default_weeks: number };
 
 /** The delivery rules a trip report cites. The licensee comes with each report, once it has been confirmed. */

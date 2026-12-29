@@ -9,24 +9,6 @@ export async function accountStep<T = object>(step: string, body: unknown): Prom
 
 export const saveAddress = (a: { label: string; line: string }) => accountStep<Member>("addresses", a);
 
-/** Someone whose number is confirmed but who has no account yet: they can go straight to the ID step. */
-export type Joining = { ticket: string; phone: string; sampleId?: boolean };
-const KEY = "val-joining";
-
-export function keepJoining(j: Joining | null) {
-  try {
-    if (j) sessionStorage.setItem(KEY, JSON.stringify(j));
-    else sessionStorage.removeItem(KEY);
-  } catch {}
-}
-export function readJoining(): Joining | null {
-  try {
-    return JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Joining | null;
-  } catch {
-    return null;
-  }
-}
-
 /** (602) 555-0100 as they type. */
 export const formatPhone = (v: string) => {
   const d = v.replace(/\D/g, "").replace(/^1(?=\d{10})/, "").slice(0, 10);

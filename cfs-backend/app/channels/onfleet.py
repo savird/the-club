@@ -2,13 +2,13 @@
 
 When ONFLEET_API_KEY is set:
   - each placed order becomes an Onfleet task (the destination, the member, what to check at the door),
-  - the admin's driver list is the organization's Onfleet drivers, and assigning one in the admin
-    assigns the task in Onfleet,
+  - a Val driver can be linked to an Onfleet driver (/admin/drivers), and assigning one here assigns the
+    task there. A driver with no link works the same, and their tasks stay unassigned in Onfleet,
   - a delivery finished in the Val Driver app is finished in Onfleet, and a driver's stops are kept in
     the same order in both,
   - assigning a driver in Onfleet assigns them here too, through its webhooks (see app/api/onfleet.py).
     Onfleet can't start or finish an order here: that takes the driver app's bag and ID checks.
-Without the key, nothing here runs and the admin uses the demo roster.
+Without the key, nothing here runs. The drivers themselves are ours either way (app/store/drivers.py).
 
 Onfleet never texts our members: every recipient has skipSMSNotifications, because Val does the
 texting. With ONFLEET_TEST_MODE on (the default), recipients also get a fake 555 number instead of
@@ -80,7 +80,7 @@ _org: dict[str, str] = {}
 
 
 def drivers() -> list[dict]:
-    """The organization's drivers, in the admin's shape. Cached for a minute; the last good list if Onfleet is down."""
+    """The organization's Onfleet drivers, to link ours to. Cached for a minute; the last good list if Onfleet is down."""
     if time.time() - _drivers["at"] < 60:
         return _drivers["list"]
     try:

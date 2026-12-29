@@ -7,7 +7,7 @@ from typing import Any
 from app.agent import shop
 from app.channels import onfleet, sms_bridge
 from app.core import stops
-from app.store import accounts, cart_store, orders
+from app.store import accounts, cart_store, drivers, orders
 
 log = logging.getLogger("val")
 
@@ -55,14 +55,14 @@ async def close_task(oid: str, success: bool, notes: str) -> dict[str, Any] | No
 
 async def send_order(did: str) -> None:
     """Put the driver's stops in the same order in Onfleet as in the driver app. Never blocks a delivery."""
-    if not onfleet.ENABLED:
+    if not onfleet.ENABLED or not (worker := drivers.worker(did)):
         return
     mine = [o for o in orders.all_orders() if (o.get("driver") or {}).get("id") == did]
     tasks = [t for o in stops.plan(mine, loading_first=False) if (t := open_task(o))]
     if len(tasks) < 2:
         return
     try:
-        await asyncio.to_thread(onfleet.set_order, did, tasks)
+        await asyncio.to_thread(onfleet.set_order, worker, tasks)
     except Exception as e:
         log.warning("onfleet stop order for %s: %s", did, e)
 

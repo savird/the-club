@@ -11,6 +11,7 @@ import SwiftUI
 @main
 struct ClubDriverApp: App {
     @State private var session = Session(api: ClubDriverApp.makeAPI())
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
 
     init() { BrandFont.register() }
 
@@ -19,6 +20,7 @@ struct ClubDriverApp: App {
             RootView()
                 .environment(session)
                 .tint(Palette.copper)
+                .appearance(appearance)
         }
     }
 
@@ -38,15 +40,13 @@ struct RootView: View {
         Group {
             switch session.auth {
             case .checking:
-                Palette.canvas.overlay(ProgressView())
+                Splash()
             case .signedOut:
                 SignInView()
             case .signedIn:
                 if let driver = session.driver {
                     DashView(dash: Dash(driver: driver, session: session))
                         .id(driver.id)
-                } else {
-                    PickDriverView()
                 }
             }
         }
@@ -55,128 +55,119 @@ struct RootView: View {
     }
 }
 
+/// The launch screen carried on while the sign-in is checked: the same color in light and dark, so there's no flash.
+private struct Splash: View {
+    var body: some View {
+        Color("LaunchBackground").ignoresSafeArea()
+            .overlay {
+                VStack(spacing: 28) {
+                    Monogram(size: 56, color: .white)
+                    ProgressView().tint(.white)
+                }
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Opening Val Driver")
+    }
+}
+
 // MARK: - Sign in
 
+/// The username and password Val's team gave them.
 struct SignInView: View {
     @Environment(Session.self) private var session
-    @State private var email = ""
+    @State private var username = UserDefaults.standard.string(forKey: Session.Keys.username) ?? ""
     @State private var password = ""
+    @State private var shown = false
     @State private var busy = false
     @State private var error: String?
     @FocusState private var focus: Field?
-    enum Field { case email, password }
+    enum Field { case username, password }
+
+    private var name: String { username.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Monogram(size: 44)
+                HStack {
+                    Monogram(size: 44)
+                    Spacer()
+                    AppearanceButton()
+                }
                 Caps("Val · Driver").padding(.top, 40)
                 Text("Ready to drive?").font(.display(40)).foregroundStyle(Palette.ink).padding(.top, 10)
-                Text("Demo: sign in with the team sign-in, then choose your driver.")
-                    .font(.system(size: 15)).foregroundStyle(Palette.muted).padding(.top, 10)
+                    .accessibilityAddTraits(.isHeader)
+                Text(session.notice ?? "Sign in with the username and password the Val team gave you.")
+                    .font(.system(size: 16)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
 
                 VStack(alignment: .leading, spacing: 20) {
-                    field("Email") {
-                        TextField("", text: $email)
-                            .textContentType(.username).keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .focused($focus, equals: .email).submitLabel(.next)
-                            .onSubmit { focus = .password }
+                    field("Username") {
+                        TextField("", text: $username)
+                            .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .focused($focus, equals: .username).submitLabel(.next).onSubmit { focus = .password }
+                            .accessibilityLabel("Username")
                     }
                     field("Password") {
-                        SecureField("", text: $password)
-                            .textContentType(.password)
-                            .focused($focus, equals: .password).submitLabel(.go)
-                            .onSubmit { Task { await submit() } }
+                        HStack(spacing: 0) {
+                            Group {
+                                if shown { TextField("", text: $password) } else { SecureField("", text: $password) }
+                            }
+                            .textContentType(.password).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .focused($focus, equals: .password).submitLabel(.go).onSubmit { Task { await signIn() } }
+                            .accessibilityLabel("Password")
+                            Button {
+                                let typing = focus == .password
+                                shown.toggle()
+                                if typing { Task { focus = .password } } // it's a different field now
+                            } label: {
+                                Image(systemName: shown ? "eye.slash" : "eye").font(.system(size: 17)).foregroundStyle(Palette.muted)
+                                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .accessibilityLabel(shown ? "Hide password" : "Show password")
+                        }
                     }
                     if let error {
-                        Text(error).font(.system(size: 13)).foregroundStyle(Palette.clay)
-                            .accessibilityAddTraits(.isStaticText)
+                        Text(error).font(.system(size: 15)).foregroundStyle(Palette.clay).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .padding(.top, 40)
-                .onChange(of: email) { error = nil }
-                .onChange(of: password) { error = nil }
+                .onChange(of: username) { error = nil }
+                .onChange(of: password) { _, new in if !new.isEmpty { error = nil } }
 
-                Button { Task { await submit() } } label: { Text(busy ? "Signing in…" : "Sign in") }
-                    .buttonStyle(PrimaryButtonStyle(tint: Palette.ink))
-                    .disabled(busy || email.isEmpty || password.isEmpty)
+                Button { Task { await signIn() } } label: { Text(busy ? "One moment…" : "Sign in") }
+                    .buttonStyle(PrimaryButtonStyle(dark: true))
+                    .disabled(busy || name.isEmpty || password.isEmpty)
                     .padding(.top, 40)
-
+                Text("Forgot your password? The Val team can set a new one.")
+                    .font(.system(size: 14)).foregroundStyle(Palette.muted).padding(.top, 20)
                 if let msg = session.loadError {
-                    Text(msg).font(.system(size: 12)).foregroundStyle(Palette.muted).padding(.top, 12)
+                    Text(msg).font(.system(size: 14)).foregroundStyle(Palette.clay).padding(.top, 12)
                 }
             }
-            .padding(.horizontal, 24).padding(.top, 64).padding(.bottom, 40)
+            .padding(.horizontal, 24).padding(.top, 40).padding(.bottom, 40)
         }
         .scrollDismissesKeyboard(.interactively)
     }
 
     private func field<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Caps(label, size: 11)
+        VStack(alignment: .leading, spacing: 2) {
+            Caps(label, size: 12)
             content()
-                .font(.system(size: 17))
-                .padding(.vertical, 10)
+                .font(.system(size: 17)).foregroundStyle(Palette.ink)
+                .frame(minHeight: 44)
                 .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairlineStrong).frame(height: 1) }
         }
     }
 
-    private func submit() async {
-        guard !email.isEmpty, !password.isEmpty, !busy else { return }
+    private func signIn() async {
+        guard !name.isEmpty, !password.isEmpty, !busy else { return }
         busy = true
+        error = nil
         defer { busy = false }
         do {
-            try await session.signIn(email: email, password: password)
-            password = ""
-        } catch let e as APIError {
-            error = e.message
+            try await session.signIn(username: name, password: password)
+            UserDefaults.standard.set(name, forKey: Session.Keys.username) // never the password
         } catch {
-            self.error = "Couldn’t sign in. Try again."
+            self.error = (error as? APIError)?.message ?? "Couldn’t sign in. Try again."
         }
-    }
-}
-
-// MARK: - Pick driver
-
-struct PickDriverView: View {
-    @Environment(Session.self) private var session
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Monogram(size: 44)
-                Text("Who’s driving today?").font(.display(36)).foregroundStyle(Palette.ink).padding(.top, 40)
-                Text("Demo: pick a driver. Orders you take show as theirs everywhere.")
-                    .font(.system(size: 15)).foregroundStyle(Palette.muted).padding(.top, 10)
-                VStack(spacing: 0) {
-                    Hairline()
-                    ForEach(session.roster) { d in
-                        Button { session.pick(d.id) } label: {
-                            HStack(spacing: 16) {
-                                Avatar(name: d.name)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(d.name).font(.system(size: 16, weight: .medium)).foregroundStyle(Palette.ink)
-                                    Text([d.vehicle, d.plate].compactMap { $0 }.joined(separator: " · "))
-                                        .font(.system(size: 13)).foregroundStyle(Palette.muted).lineLimit(1)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right").foregroundStyle(Palette.faint)
-                            }
-                            .padding(.vertical, 14)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        Hairline()
-                    }
-                }
-                .padding(.top, 32)
-                if session.roster.isEmpty {
-                    Text("No drivers yet.").font(.system(size: 14)).foregroundStyle(Palette.muted).padding(.top, 16)
-                }
-            }
-            .padding(.horizontal, 24).padding(.top, 56).padding(.bottom, 40)
-        }
-        .refreshable { await session.load() }
     }
 }

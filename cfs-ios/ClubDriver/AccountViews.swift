@@ -11,7 +11,7 @@ struct EarningsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Caps("Today")
                 Text(Format.money(dash.earned)).font(.display(52)).monospacedDigit().foregroundStyle(Palette.ink).padding(.top, 8)
-                Text("\(delivered.count) \(delivered.count == 1 ? "delivery" : "deliveries")" + (done.count > delivered.count ? " · \(done.count - delivered.count) returned" : ""))
+                Text("\(delivered.count) \(delivered.count == 1 ? "delivery" : "deliveries")" + (done.count > delivered.count ? " · \(done.count - delivered.count) not delivered" : ""))
                     .font(.system(size: 14)).foregroundStyle(Palette.muted).padding(.top, 8)
 
                 HStack(spacing: 0) {
@@ -27,7 +27,9 @@ struct EarningsView: View {
                 .overlay(alignment: .bottom) { Hairline() }
                 .padding(.top, 24)
 
-                Caps("Deliveries", size: 13, color: Palette.ink).padding(.top, 32)
+                if let week = dash.board?.week, !week.isEmpty { WeekPay(week: week).padding(.top, 32) }
+
+                Caps("Deliveries today", size: 13, color: Palette.ink).padding(.top, 32)
                 if done.isEmpty {
                     Text("Nothing yet today. Go online on the Dash tab to get offers.")
                         .font(.system(size: 14)).foregroundStyle(Palette.muted).padding(.top, 12)
@@ -45,7 +47,7 @@ struct EarningsView: View {
                                 if o.status == .delivered {
                                     Text(Format.money(o.pay.total)).font(.system(size: 15, weight: .semibold)).monospacedDigit()
                                 } else {
-                                    Text("Returned").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.clay)
+                                    Text(o.problem == nil ? "Canceled" : "Returned").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.clay)
                                 }
                             }
                             .padding(.vertical, 14)
@@ -72,8 +74,37 @@ struct EarningsView: View {
     }
 }
 
+/// The last 7 days as bars, with the total.
+private struct WeekPay: View {
+    let week: [DayPay]
+
+    var body: some View {
+        let top = max(week.map(\.total).max() ?? 0, 1)
+        let n = week.reduce(0) { $0 + $1.deliveries }
+        VStack(alignment: .leading, spacing: 0) {
+            Caps("Last 7 days", size: 13, color: Palette.ink)
+            Text("\(Format.money(week.reduce(0) { $0 + $1.total })) · \(n) \(n == 1 ? "delivery" : "deliveries")")
+                .font(.system(size: 15, weight: .medium)).monospacedDigit().foregroundStyle(Palette.ink).padding(.top, 8)
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(week) { d in
+                    VStack(spacing: 6) {
+                        Text(d.total > 0 ? "$\(Int(d.total.rounded()))" : " ").font(.system(size: 11)).monospacedDigit().foregroundStyle(Palette.muted)
+                        Rectangle().fill(d.total > 0 ? Palette.copper : Palette.hairlineStrong).frame(height: max(2, 72 * d.total / top))
+                        Text(d.weekday).font(.system(size: 11)).foregroundStyle(Palette.muted)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement()
+                    .accessibilityLabel("\(d.weekday): \(Format.money(d.total)), \(d.deliveries) deliveries")
+                }
+            }
+            .frame(height: 112, alignment: .bottom).padding(.top, 12)
+        }
+    }
+}
+
 struct AccountView: View {
     @Environment(Session.self) private var session
+    @AppStorage(MapsApp.key) private var maps = MapsApp.apple
     let dash: Dash
 
     var body: some View {
@@ -89,9 +120,21 @@ struct AccountView: View {
                 }
                 VStack(spacing: 0) {
                     Hairline()
+                    AppearanceRow()
+                    Hairline()
                     row("Vehicle", dash.driver.vehicle ?? "—")
                     Hairline()
                     row("Plate", dash.driver.plate ?? "—")
+                    Hairline()
+                    HStack {
+                        Text("Directions open in").foregroundStyle(Palette.muted)
+                        Spacer()
+                        Picker("Directions open in", selection: $maps) { ForEach(MapsApp.allCases) { Text($0.rawValue).tag($0) } }
+                            .labelsHidden()
+                    }
+                    .font(.system(size: 15)).padding(.vertical, 5)
+                    Hairline()
+                    row("Location", dash.location.access != .allowed ? "Off" : dash.location.precise ? "While using the app" : "Approximate only")
                     Hairline()
                     row("Dispatch", session.onfleet ? "Onfleet connected" : "Val board (demo)")
                     Hairline()
@@ -100,16 +143,15 @@ struct AccountView: View {
                 }
                 .padding(.top, 32)
 
-                Button("Switch driver") { session.pick(nil) }
-                    .buttonStyle(OutlineButtonStyle()).disabled(busy).padding(.top, 32)
                 if busy {
-                    Text("Finish your delivery first.").font(.system(size: 12)).foregroundStyle(Palette.muted)
-                        .frame(maxWidth: .infinity).padding(.top, 8)
+                    Text("Finish your delivery before you sign out.").font(.system(size: 13)).foregroundStyle(Palette.muted)
+                        .frame(maxWidth: .infinity).padding(.top, 24)
                 }
+                // Mid-delivery, signing out would leave the member waiting with no one following the order.
                 Button { Task { await session.signOut() } } label: {
                     Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
                 }
-                .buttonStyle(TextButtonStyle())
+                .buttonStyle(TextButtonStyle()).disabled(busy)
                 .frame(maxWidth: .infinity).padding(.top, 20)
 
                 Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")")

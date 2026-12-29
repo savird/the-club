@@ -24,7 +24,7 @@ export default function Join() {
         <div className="absolute inset-x-12 bottom-12 text-[#FAF9F6]">
           <p className="display max-w-[14ch] text-[56px] leading-[1.02]">Join Val.</p>
           <p className="mt-5 max-w-[36ch] text-[15px] text-[#FAF9F6]/80">
-            A few minutes: your mobile number, your ID and a plan. We don’t keep the photos of your ID.
+            A few minutes: a username and password, your ID and a plan. We don’t keep the photos of your ID.
           </p>
         </div>
       </aside>

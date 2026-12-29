@@ -35,7 +35,7 @@ struct OfferView: View {
                 .padding(.top, 20)
 
                 VStack(alignment: .leading, spacing: 12) {
-                    row("storefront", Palette.ink, "Pick up · Val", offer.pickup.address)
+                    row("storefront", Palette.ink, "Pick up · Val" + (toVal.map { " · \(Format.miles($0)) mi from you" } ?? ""), offer.pickup.address)
                     row("mappin.and.ellipse", Palette.copper,
                         "Deliver · \(offer.customer)" + (offer.address_label.isEmpty ? "" : " (\(offer.address_label))"),
                         offer.city.isEmpty ? offer.address_line : offer.city)
@@ -59,6 +59,9 @@ struct OfferView: View {
             .accessibilityAddTraits(.isModal)
         }
     }
+
+    /// Straight-line miles from the driver to Val.
+    private var toVal: Double? { dash.location.meters(to: offer.pickup.location).map { $0 / 1609.34 } }
 
     private func stat(_ k: String, _ v: String) -> some View {
         VStack(spacing: 2) {

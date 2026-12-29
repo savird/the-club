@@ -1,5 +1,5 @@
-// Server-only: a customer's sign-in. The backend returns a random session token when they enter the code
-// Val texted them; it's kept here in an httpOnly cookie, so nothing on the page can read or change who
+// Server-only: a customer's sign-in. The backend returns a random session token when their username
+// and password are right; it's kept here in an httpOnly cookie, so nothing on the page can read or change who
 // they are. Every request about them passes it on, and the backend works out the account from it.
 import { agentProxy, callerHeaders } from "@/lib/agent/upstream";
 

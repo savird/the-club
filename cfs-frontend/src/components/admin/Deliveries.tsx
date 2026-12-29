@@ -98,7 +98,8 @@ function OrderCard({ o, notify }: { o: Order; notify: boolean }) {
   const [error, setError] = useState("");
   const m = member(o.member);
   const next = NEXT[o.status];
-  const needsDriver = next?.to === "out" && !o.driver;
+  const gone = !!o.driver && !data?.drivers.some((d) => d.id === o.driver!.id); // disabled or deleted since
+  const needsDriver = next?.to === "out" && (!o.driver || gone);
   const items = o.lines.map((l) => `${l.qty > 1 ? `${l.qty} × ` : ""}${byId(l.id)?.name ?? l.id}`);
   const fresh = now / 1000 - o.updated < 8;
 
@@ -169,7 +170,8 @@ function OrderCard({ o, notify }: { o: Order; notify: boolean }) {
             disabled={busy}
             onChange={(e) => act({ driver: e.target.value || null })}
           >
-            <option value="">Assign a driver…</option>
+            <option value="">{data?.drivers.length ? "Assign a driver…" : "No drivers yet. Add one under Drivers"}</option>
+            {gone && <option value={o.driver!.id} disabled>{o.driver!.name} (not driving now)</option>}
             {data?.drivers.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
