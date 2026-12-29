@@ -18,6 +18,8 @@ const open = async (viewport = { width: 1280, height: 900 }) => {
   const p = await (await b.newContext({ viewport })).newPage();
   p.setDefaultTimeout(15000);
   p.on("pageerror", (e) => ok(false, `page error: ${e.message}`));
+  // the test backend has no number to text
+  await p.route("**/api/val/sms/info", (r) => r.fulfill({ json: { texting: true, nora_number: "+18085550100" } }));
   return p;
 };
 const go = async (p, path, field) => { // ready once the page answers to typing
@@ -40,6 +42,7 @@ async function finish(p) {
   await p.getByRole("button", { name: /sample ID/ }).click();
   await p.getByText("ID verified").waitFor();
   await next(p);
+  ok((await p.getByRole("link", { name: /^Text Val: opens Messages/ }).getAttribute("href").catch(() => "")) === "sms:+18085550100?&body=Hi%20Val", "the code to text Val has her name, on /join opened directly");
   await p.getByRole("button", { name: /Start membership/ }).click();
   await until(async () => (await p.context().cookies()).some((c) => c.name === "val_member"));
 }
