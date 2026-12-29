@@ -55,14 +55,15 @@ struct RootView: View {
     }
 }
 
-/// The launch screen carried on while the sign-in is checked: the same color in light and dark, so there's no flash.
+/// Follows on from the launch screen (LaunchBackground), which can only be light or dark as the phone is. This one is
+/// already the way the driver chose.
 private struct Splash: View {
     var body: some View {
-        Color("LaunchBackground").ignoresSafeArea()
+        Palette.canvas.ignoresSafeArea()
             .overlay {
                 VStack(spacing: 28) {
-                    Monogram(size: 56, color: .white)
-                    ProgressView().tint(.white)
+                    Monogram(size: 56, color: Palette.ink)
+                    ProgressView().tint(Palette.ink)
                 }
             }
             .accessibilityElement()
