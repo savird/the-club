@@ -272,13 +272,13 @@ async def route(handle: str, text: str) -> list[str] | None:
         out = _page(s, more) if more else "That's everything."
         _save(a, s)
         return [out]
-    if word == "yes":
+    if text.strip().rstrip(".!").lower() == "yes":  # the word alone, as they sent it
         if not yes or yes["until"] < now:
             return ["Nothing is waiting for a YES." if not yes else "That took too long, so nothing was changed. Ask again."]
         return await _run(a, s, COMMANDS[yes["command"]], yes["parts"], text, confirmed=yes["summary"])
     if word in ("no", "cancel", "stop", "never mind", "nevermind", "nope"):
         return ["OK, nothing was changed." if yes or ask else "There's nothing to cancel. To cancel an order, add its number."]
-    if yes and re.match(r"(?:yes|yep|yeah|y|ok|okay|sure|confirm)\b", word) and not read(a, text):
+    if yes and re.match(r"(?:yes|yep|yeah|y|ok|okay|sure|confirm)\b", text.strip().lower()) and not read(a, text):
         return ["Nothing was changed. It takes just the word YES. Ask again to see the summary."]
 
     found = read(a, text)

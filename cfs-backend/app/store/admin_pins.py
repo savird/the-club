@@ -17,10 +17,11 @@ from app.store import kv
 KEY, FAILS, LOCKED = "club:admin:pin:", "club:admin:pin-fails:", "club:admin:pin-lock:"
 TRIES = 5
 LOCK_S = 30 * 60
+COST = 2**14  # tests lower it
 
 
 def _hash(pin: str, salt: str) -> str:
-    return hashlib.scrypt(pin.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1).hex()
+    return hashlib.scrypt(pin.encode(), salt=bytes.fromhex(salt), n=COST, r=8, p=1).hex()
 
 
 def _mine(admin: dict[str, Any]) -> dict[str, Any] | None:

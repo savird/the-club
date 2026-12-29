@@ -79,8 +79,11 @@ def _members(ref: str) -> list[dict[str, Any]]:
     from app.api import admin  # the dashboard's own search
 
     found = admin.find_members(ref)
+    if len(found) == 1 and not re.search(r"[\d@]", ref):  # one person's username can be another's name: that's two people
+        found += [m for m in accounts.recent(admin.SEARCHED) if m["id"] != found[0]["id"] and ref.lower() in accounts.name(m).lower().split()]
     whole = [m for m in found if accounts.name(m).lower() == ref.lower()]
-    words = [m for m in found if ref.lower() in accounts.name(m).lower().split()]  # "Ann" isn't Joanna when there's an Ann
+    # "Ann" isn't Joanna when there's an Ann
+    words = [m for m in found if ref.lower() in (*accounts.name(m).lower().split(), m["id"].lower(), (m.get("username") or "").lower())]
     return whole or words or found
 
 

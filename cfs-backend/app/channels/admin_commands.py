@@ -13,7 +13,7 @@ from app import stock
 from app.agent import shop
 from app.channels import admin_find as find
 from app.channels import delivery, ezepay, ordering, sms_bridge, support, team
-from app.channels.admin_text import Ctx, command
+from app.channels.admin_text import Ctx, Pick, command
 from app.channels.team import TeamError
 from app.store import accounts, admin_log, admins, cart_store, messages, orders, pilot
 
@@ -201,7 +201,9 @@ async def _assign(ctx, order=None, driver=None):
     if isinstance(driver, str) and driver.lower() in NOBODY:
         return await _take_off(ctx, o)
     if not driver:
-        ctx.pick("driver", f"Who takes {o['id']}?", [(d["id"], d["name"]) for d in team.drivers()] or [("", "")])
+        if not (free := team.drivers()):
+            raise TeamError(404, "There are no drivers to assign. Add one first.")
+        raise Pick("driver", f"Who takes {o['id']}?", [(d["id"], d["name"]) for d in free])  # asked even when there's only one
     d = find.driver(ctx)
     if (o.get("driver") or {}).get("id") == d["id"]:
         return f"{d['name']} already has {o['id']}."
@@ -272,7 +274,7 @@ async def _clients(ctx):
 
 
 @command("client", action="carts.view", topic="clients", help="client Idris: contact details, cart and orders", fields={"member": "a name, phone, email or username"},
-         say=[r"(?:show |find |look up |who(?:'s| is) )?(?:me )?(?:the )?(?:client|member|customer) (?P<member>.+)", r"(?:look up|who(?:'s| is)) (?P<member>.+)"])
+         say=[r"(?:show |find |look up |who(?:'s| is) )?(?:me )?(?:the )?(?:client|member|customer) (?P<member>.+)", r"(?:look up|who(?:'s| is)) (?P<member>(?!(?:on|working|waiting|driving|delivering)\b).+)"])
 async def _client(ctx, member=None):
     m = find.member(ctx)
     lines = cart_store.lines(m["id"])
@@ -509,7 +511,7 @@ PRODUCT = {"product": "a product, brand or category"}
 
 
 @command("stock", action="carts.view", topic="products", help="stock gummies: is it in stock, and the price", fields=PRODUCT,
-         say=[r"(?:check |show )?(?:the )?stock (?:of |for |on )?(?P<product>.+)", r"(?:is|are) (?:the |any )?(?P<product>.+?) in stock", r"do we have (?:any )?(?P<product>.+?)(?: in stock)?", r"(?:price|how much) (?:of |for |is |are )?(?:the )?(?P<product>.+)"])
+         say=[r"(?:check |show )?(?:the )?stock (?:of |for |on )?(?P<product>(?!now$).+)", r"(?:is|are) (?:the |any )?(?P<product>.+?) in stock", r"do we have (?:any )?(?P<product>.+?)(?: in stock)?", r"(?:price|how much) (?:of |for |is |are )?(?:the )?(?P<product>.+)"])
 async def _stock(ctx, product=None):
     ref = re.sub(r"^(?:the|any) ", "", find.need(ctx, "product", "Which product?"), flags=re.I)
     return [f"{p['name']} ({p['brand']}, {p['format']}): {STOCK[stock.get(p['id'])['status']]}, {_money(p['member_price'])}" for p in support.products(ref)] or f"No product matches “{ref}”."

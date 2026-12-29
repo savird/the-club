@@ -148,7 +148,7 @@ async def _open_carts(ctx):
 
 
 @command("cart", action="carts.view", topic="carts", help="cart Idris (or a guest's code, cart K7PMQ4): what's in it", fields={"cart": "whose cart: a name, phone, or 6-character code"},
-         say=[r"(?:show |find |what's in )?(?:me )?(?:the )?cart(?: (?:for |of )?(?P<cart>.+))?", r"(?:show |find |what's in |what is in )?(?:me )?(?P<cart>.+?)(?:'s|') (?:cart|bag)"])
+         say=[r"(?:show |find |what's in )?(?:me )?(?:the )?cart(?: (?:for |of )?(?P<cart>.+))?", r"(?:show |find |what's in |what is in )?(?:me )?(?P<cart>(?!(?:add|put|remove|delete|take|set|change|make|check ?out|place) ).+?)(?:'s|') (?:cart|bag)"])
 async def _cart(ctx, cart=None):
     cid, name = find.cart(ctx)
     return [f"{name[0].upper()}{name[1:]} has:", support.cart_text(cid)]

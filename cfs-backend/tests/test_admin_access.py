@@ -5,14 +5,16 @@ from unittest import mock
 
 from fastapi.testclient import TestClient
 
-from app.channels import admin_text, onfleet, sms_bridge
+from app.channels import onfleet, sms_bridge
 from app.core import admin_auth
 from app.main import app
-from app.store import accounts, admins, kv, orders
+from app.store import accounts, admin_pins, admins, kv, orders
 from tests import people
 
 OWNER, STAFF, STRANGER, MEMBER = "+16025550101", "+16025550102", "+16025550199", "+16025550150"
 api = TestClient(app)
+PIN = "407193"
+admin_pins.COST = 2  # quick hashes
 
 
 class Base(unittest.IsolatedAsyncioTestCase):
@@ -40,6 +42,11 @@ class Base(unittest.IsolatedAsyncioTestCase):
             await sms_bridge._handle(handle, list(texts))
         return self.sent(handle)[n:]
 
+    async def enter(self, handle):
+        """Into admin mode, as they'd do it: "admin", then their PIN."""
+        admin_pins.save(admins.get(handle), PIN)
+        return (await self.text(handle, "admin", PIN))[-1]
+
     def sign_in(self, phone):
         request = api.post("/admin/auth/code", json={"phone": phone}).json()["request"]
         code = re.match(r"\d{6}", self.sent(f"+1{admins.phone10(phone)}")[-1])[0]
@@ -61,7 +68,7 @@ class Texts(Base):
     async def test_listed_number_runs_commands(self):
         self.staff()
         o = self.order()
-        self.assertIn("Admin mode is on", (await self.text(STAFF, "Admin"))[0])
+        self.assertIn("Admin mode is on", await self.enter(STAFF))
         self.assertIn(o["id"], (await self.text(STAFF, "orders"))[0])
         self.assertIn("is packed", (await self.text(STAFF, f"packed {o['id'][3:]}"))[0])
         self.assertEqual(orders.get(o["id"])["status"], "packed")
@@ -82,17 +89,19 @@ class Texts(Base):
         self.shopper(STAFF)
         await self.text(STAFF, "orders")
         self.assertEqual(len(self.customer), 1)
-        await self.text(STAFF, "admin", "exit", "two gummies please")
+        await self.enter(STAFF)
+        await self.text(STAFF, "exit", "two gummies please")
         self.assertEqual(self.customer[-1][1], "two gummies please")
-        await self.text(STAFF, "admin")
-        with mock.patch.object(time, "time", return_value=time.time() + 31 * 60):
+        await self.enter(STAFF)
+        with mock.patch.object(time, "time", return_value=time.time() + 16 * 60):
+            self.assertIn("ended after 15 minutes", (await self.text(STAFF, "orders"))[0])  # said once
             await self.text(STAFF, "orders")
         self.assertEqual(self.customer[-1][1], "orders")
 
     async def test_removal_ends_admin_mode_at_once_even_if_added_again(self):
         self.staff()
         self.shopper(STAFF)
-        await self.text(STAFF, "admin")
+        await self.enter(STAFF)
         admins.remove(STAFF)
         self.assertEqual(await self.text(STAFF, "orders"), [])
         self.assertEqual(self.customer[-1][1], "orders")
@@ -112,42 +121,30 @@ class Texts(Base):
 
     async def test_cancel_asks_first_and_unpaid_orders_do_not_ship(self):
         o = self.order(paid=False)
-        await self.text(OWNER, "admin")
-        self.assertIn("To confirm", (await self.text(OWNER, f"cancel {o['id']}"))[0])
+        await self.enter(OWNER)
+        self.assertIn("Reply YES", (await self.text(OWNER, f"cancel {o['id']}"))[0])
         self.assertIn("payment", (await self.text(OWNER, f"out {o['id']}"))[0])
         self.assertEqual(orders.get(o["id"])["status"], "confirmed")
-        await self.text(OWNER, f"cancel {o['id']} yes")
+        await self.text(OWNER, f"cancel {o['id']}", "YES")
         self.assertEqual(orders.get(o["id"])["status"], "canceled")
         self.assertIn("already canceled", (await self.text(OWNER, f"packed {o['id']}"))[0])
 
     async def test_assign(self):
         o = self.order()
-        self.assertEqual(await self.text(OWNER, "admin", f"out {o['id']}"), [mock.ANY, "Assign a driver first."])
+        await self.enter(OWNER)
+        self.assertEqual(await self.text(OWNER, f"out {o['id']}"), ["Assign a driver first."])
         name = __import__("app.channels.team", fromlist=["x"]).drivers()[0]["name"]
-        await self.text(OWNER, "admin", f"assign {o['id']} {name}")
+        await self.text(OWNER, f"assign {o['id']} {name}")
         self.assertEqual(orders.get(o["id"])["driver"]["name"], name)
         await self.text(OWNER, f"assign {o['id']} none")
         self.assertIsNone(orders.get(o["id"])["driver"])
 
-
-    async def test_phrases_and_commands_that_work_without_admin_mode(self):
-        self.staff()
-        self.shopper(STAFF)
-        got = []
-
-        async def run(a, args, text):
-            got.append((a["name"], args, text))
-            return "ok"
-
-        with mock.patch.dict(admin_text.COMMANDS, clear=True):
-            admin_text.command("on", action="calls.handle", help="on", match=r"i'?m (working|on)|clocking in", anywhere=True)(run)
-            admin_text.command("test", action="carts.change", help="test", match=r"add .+ to \w{4}")(run)
-            self.assertEqual(await self.text(STAFF, "I\u2019m working."), ["ok"])
-            await self.text(STAFF, "add 2 LA Baker to K7PM")
-            await self.text(MEMBER, "I'm working")
-            self.assertEqual([t for _, t in self.customer], ["add 2 LA Baker to K7PM", "I'm working"])
-            await self.text(STAFF, "admin", "add 2 LA Baker to K7PM")
-        self.assertEqual([g[2] for g in got], ["I\u2019m working.", "add 2 LA Baker to K7PM"])
+    async def test_nothing_works_outside_admin_mode(self):
+        self.staff(), self.shopper(STAFF)
+        said = ["I\u2019m working.", "add 2 LA Baker to K7PMQ4", "orders"]
+        for t in said:
+            await self.text(STAFF, t)
+        self.assertEqual([t for _, t in self.customer], said)
 
 
 class Roles(Base):
@@ -164,7 +161,7 @@ class Roles(Base):
         seen = 0
         bodies = {"/admin/cart": {"member": "scott", "op": "add", "id": "x"}, "/admin/team": {"phone": STRANGER, "name": "X", "role": "owner"},
                   "/admin/team/{phone}": {"role": "staff"}, "/admin/payments/phone": {"order_id": "x"}, "/admin/payments/{pid}": {"action": "settle"},
-                  "/admin/calls/{cid}": {"resolved": True}, "/admin/guests/{code}/cart": {"op": "add", "id": "x"},
+                  "/admin/calls/{cid}": {"resolved": True}, "/admin/pin": {"pin": "407193"}, "/admin/guests/{code}/cart": {"op": "add", "id": "x"},
                   "/orders/checkout": {"member": "scott"}, "/orders/{oid}/notify": {"status": "packed"}}
         for path, ops in app.openapi()["paths"].items():
             if path in open_ or not (path.startswith("/admin") or path in ("/orders/checkout", "/orders/{oid}/notify")):
