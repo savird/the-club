@@ -26,6 +26,7 @@ os.environ.update(FAKE, CALL_API_BASE=f"http://127.0.0.1:{phone}", CALL_CALLBACK
 import uvicorn  # noqa: E402
 
 from app.agent import shop  # noqa: E402
+from app.api import verify as id_api  # noqa: E402
 from app.main import app  # noqa: E402
 from app.stock import service  # noqa: E402
 from app.store import cart_codes, kv  # noqa: E402
@@ -53,6 +54,15 @@ def sell_out(pid: str, state: str):
 def age_switches():
     kv.change(service.MANUAL, lambda all_: {k: {**v, "at": v["at"] - service.MANUAL_IN_S} for k, v in (all_ or {}).items()})
     return {"ok": True}
+
+
+async def read_id(req):
+    """Stands in for reading a real card: a photo of the front alone is refused, with the back it passes."""
+    ok = bool(req.back)
+    return {"ok": ok, "problems": [] if ok else ["Add a photo of the back of your ID."], "fields": {}}
+
+
+id_api.verify_document = read_id
 
 
 if __name__ == "__main__":
