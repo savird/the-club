@@ -30,7 +30,7 @@ BANK = {"routing": "021000021", "account": "000123456789"}  # a made-up account
 
 
 def place(member="scott", paid=True) -> str:
-    r = c.post("/orders", headers=people.session(member), json={"slot": "7:00–8:00 PM", "address_line": people.HOME[member], "lines": LINES, "tip": 5})
+    r = c.post("/orders", headers=people.session(member), json={"slot": "11am - 1pm", "address_line": people.HOME[member], "lines": LINES, "tip": 5})
     r.raise_for_status()
     oid = r.json()["id"]
     if paid:
@@ -212,7 +212,7 @@ def test_multi_stop():
 def test_free_order():
     """A promo code made it free: no payment to wait for, and the same delivery."""
     cart_store.replace("scott", LINES, "web")
-    r = c.post("/orders", headers=people.session("scott"), json={"address_line": people.HOME["scott"], "slot": "7:00–8:00 PM", "lines": LINES, "promo": "PILOT"}).json()
+    r = c.post("/orders", headers=people.session("scott"), json={"address_line": people.HOME["scott"], "slot": "11am - 1pm", "lines": LINES, "promo": "PILOT"}).json()
     oid, t = r["id"], track(r["id"])
     assert r["total"] == 0 and t["payment"] is None and t["promo"] == "PILOT"
     for a in ("accept", "at_store", "picked_up", "arrived"):
@@ -258,6 +258,21 @@ def _stop():
 
 def load_tests(_loader, _tests, _pattern):
     return unittest.TestSuite(unittest.FunctionTestCase(fn, _start, _stop, name) for name, fn in globals().items() if name.startswith("test_"))
+
+
+class Window(unittest.TestCase):
+    def test_val_only_offers_the_one_window(self):
+        from app.agent import tools
+        cart = [{"id": "edb-003", "qty": 1}]
+        sent = []
+        for phone in (False, True):
+            for ask in ({"delivery_day": "Tomorrow"}, {"delivery_window": "7:00–8:00 PM"}):
+                r = tools.run_tool("go_to_checkout", ask, cart, sent.append, member=True, phone=phone, member_id="scott")
+                self.assertTrue(r.is_error)
+                self.assertIn("Windows are Today: 11am - 1pm.", r.content)
+        self.assertEqual(sent, [])
+        self.assertFalse(tools.run_tool("go_to_checkout", {"delivery_window": "11am - 1pm"}, cart, sent.append, member=True, member_id="scott").is_error)
+        self.assertEqual((sent[-1]["day"], sent[-1]["window"]), ("Today", "11am - 1pm"))
 
 
 if __name__ == "__main__":

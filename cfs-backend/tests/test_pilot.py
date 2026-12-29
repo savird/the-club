@@ -21,7 +21,7 @@ def at(day, hour, minute=0):
 
 
 def web(**kw):
-    return api.post("/orders", headers=SCOTT, json={"lines": [{"id": PID, "qty": 1}], "promo": "PILOT", "slot": "7:00–8:00 PM", "address_line": people.HOME["scott"], **kw})
+    return api.post("/orders", headers=SCOTT, json={"lines": [{"id": PID, "qty": 1}], "promo": "PILOT", "slot": "11am - 1pm", "address_line": people.HOME["scott"], **kw})
 
 
 SCOTT: dict = {}

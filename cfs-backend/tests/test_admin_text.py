@@ -672,15 +672,16 @@ class Actions(Base):
         self.say(OWNER, "set LA Baker to 1 in Idris's cart")
         self.assertIn("needs a promo code", self.say(OWNER, "check out Idris"))
         self.assertIn("isn't valid", self.say(OWNER, "check out Idris with code NOPE"))
-        self.assertIn("Which window", self.say(OWNER, "check out Idris tomorrow with code PILOT"))
-        self.assertIn("6:00–7:00 PM", self.say(OWNER, "3"))
+        self.assertIn("only delivers today", self.say(OWNER, "check out Idris tomorrow with code PILOT"))
+        self.assertIn("Today 11am - 1pm to", self.say(OWNER, "check out Idris 6pm with code PILOT"))  # the only window, shown before the YES
+        self.assertIn("Today 11am - 1pm to", self.say(OWNER, "check out Idris with code PILOT"))
         self.assertEqual(orders.all_orders(), [])
         self.assertIn("is placed", self.say(OWNER, "YES"))
         o = orders.all_orders()[0]
-        self.assertEqual((o["member"], o["source"], o["slot"], o["total"], self.lines("idris")), ("idris", "admin", "6:00–7:00 PM", 0, {}))
+        self.assertEqual((o["member"], o["source"], o["slot"], o["total"], self.lines("idris")), ("idris", "admin", "11am - 1pm", 0, {}))
         self.assertIn(o["id"], self.sent("+16025550151")[-1])
         self.say(OWNER, "add LA Baker to Idris")
-        self.assertIn("7:00–8:00 PM to 9 Elm Street, Mesa, AZ 85201", self.say(OWNER, "check out Idris today 7pm to 9 Elm Street, Mesa, AZ 85201 with code PILOT without texting them"))
+        self.assertIn("11am - 1pm to 9 Elm Street, Mesa, AZ 85201", self.say(OWNER, "check out Idris today 11am to 9 Elm Street, Mesa, AZ 85201 with code PILOT without texting them"))
 
     def test_carts_by_code(self):
         g = guests.create()

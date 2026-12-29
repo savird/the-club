@@ -150,6 +150,7 @@ class Stops(Base):
         o = {"placed_at": at, "day": "Today", "slot": "7:00–8:00 PM"}
         self.assertEqual(stops.window(o), (at + 3600, at + 7200))
         self.assertEqual(stops.window({**o, "day": "Tomorrow", "slot": "11:00 AM–12:00 PM"}), (at + 17 * 3600, at + 18 * 3600))
+        self.assertEqual(stops.window({**o, "slot": "11am - 1pm"}), (at - 7 * 3600, at - 5 * 3600))
         self.assertIsNone(stops.window({**o, "slot": ""}))
 
 

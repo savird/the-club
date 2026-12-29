@@ -77,7 +77,7 @@ class Base(unittest.IsolatedAsyncioTestCase):
     async def order(self, *lines):
         from app.store import accounts
         me = accounts.get("scott")
-        return await ordering.place(me, [{"id": i, "qty": q} for i, q in lines], source="web", day="Tomorrow", slot=ordering.SLOTS["Tomorrow"][0],
+        return await ordering.place(me, [{"id": i, "qty": q} for i, q in lines], source="web", day="Today", slot=ordering.SLOTS["Today"][0],
                                     address=me["addresses"][0], code="PILOT")
 
 

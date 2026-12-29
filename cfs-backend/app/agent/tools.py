@@ -109,7 +109,7 @@ _TOOLS = [
     },
     {
         "name": "go_to_checkout",
-        "description": "Only members can have you place an order (place_order); for a guest you can only take them to checkout, where they join first. Take the member to checkout: the page opens the cart and clicks Proceed to checkout, then you fill in checkout in front of them with your own cursor. Call when they say to buy now, check out, place the order, pay now or 'buy it'. Add the items first. Pass the delivery day, window and address when they name them ('8pm' means the window starting at 8:00 PM). Set place_order true only when they clearly ask to pay or place the order now; then you press Place order for them. Fails if the cart is empty, over a purchase limit, or the window doesn't exist.",
+        "description": "Only members can have you place an order (place_order); for a guest you can only take them to checkout, where they join first. Take the member to checkout: the page opens the cart and clicks Proceed to checkout, then you fill in checkout in front of them with your own cursor. Call when they say to buy now, check out, place the order, pay now or 'buy it'. Add the items first. Pass the delivery day, window and address when they name them ('noon' means the window it falls in). Set place_order true only when they clearly ask to pay or place the order now; then you press Place order for them. Fails if the cart is empty, over a purchase limit, or the window doesn't exist.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -326,9 +326,9 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
             if not day and a.get("delivery_window"):
                 day = next((d for d, ws in SLOTS.items() if a["delivery_window"] in ws), None)
             window = a.get("delivery_window")
-            if window and (not day or window not in SLOTS[day]):
+            if (day and day not in SLOTS) or (window and (not day or window not in SLOTS[day])):
                 options = "; ".join(f"{d}: {', '.join(ws)}" for d, ws in SLOTS.items())
-                return Outcome(content=f"No {window} window {('on ' + day) if day else ''}. Windows are {options}. Ask which one they want.", is_error=True)
+                return Outcome(content=f"No {window or 'delivery'} window{(' on ' + day) if day else ''}. Windows are {options}. Ask which one they want.", is_error=True)
             wanted_pay = bool(a.get("place_order"))
             if phone:
                 if not wanted_pay:

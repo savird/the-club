@@ -155,7 +155,7 @@ export default function Checkout() {
   // A member arriving from Val gets her cursor; a shopper who just joined does not.
   const runAutopilot = useRef(true);
   const [day, setDay] = useState<keyof typeof DELIVERY_SLOTS>("Today");
-  const [slot, setSlot] = useState("7:00–8:00 PM");
+  const [slot, setSlot] = useState(DELIVERY_SLOTS.Today[0] ?? "");
   const [tip, setTip] = useState<number | "custom">(18);
   const [custom, setCustom] = useState("10");
   // Subscribe & Save: repeat these items on a schedule; ?subscribe=<weeks> comes from a product page.

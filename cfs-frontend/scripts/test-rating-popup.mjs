@@ -15,7 +15,7 @@ const b = await chromium.launch({ channel: "chrome" });
 
 const run = async (size, viewport) => {
   const who = await customer(A, { first: "Dana" });
-  const o = await call("/orders", "POST", { slot: "7:00–8:00 PM", address_label: "Home", address_line: "418 Ocotillo Lane, Phoenix, AZ 85018", lines: [{ id: item, qty: 1 }], promo: "PILOT" }, who);
+  const o = await call("/orders", "POST", { slot: "11am - 1pm", address_label: "Home", address_line: "418 Ocotillo Lane, Phoenix, AZ 85018", lines: [{ id: item, qty: 1 }], promo: "PILOT" }, who);
   if (!o.id) return ok(false, `${size}: no order: ${JSON.stringify(o)}`);
   const ctx = await b.newContext({ viewport });
   await signInAs(ctx, U, who);

@@ -24,15 +24,15 @@ def miles(a: list[float], b: list[float]) -> float:
 
 
 def window(o: dict[str, Any]) -> tuple[float, float] | None:
-    """The delivery window ("Tomorrow", "11:00 AM–12:00 PM") as Unix seconds, or None."""
-    m = re.fullmatch(r"(\d{1,2}):(\d\d)\s*(AM|PM)?\s*[–-]\s*(\d{1,2}):(\d\d)\s*(AM|PM)", (o.get("slot") or "").strip())
+    """The delivery window ("Today", "11am - 1pm"; older orders say "Tomorrow", "11:00 AM–12:00 PM") as Unix seconds, or None."""
+    m = re.fullmatch(r"(\d{1,2})(?::(\d\d))?\s*(AM|PM)?\s*[–-]\s*(\d{1,2})(?::(\d\d))?\s*(AM|PM)", (o.get("slot") or "").strip().upper())
     days = {"Today": 0, "Tomorrow": 1}.get(o.get("day") or "")
     if not m or days is None or not o.get("placed_at"):
         return None
     day = (datetime.fromtimestamp(o["placed_at"], AZ) + timedelta(days=days)).replace(hour=0, minute=0, second=0, microsecond=0)
 
-    def at(h: str, mins: str, half: str) -> float:
-        return (day + timedelta(hours=int(h) % 12 + (12 if half == "PM" else 0), minutes=int(mins))).timestamp()
+    def at(h: str, mins: str | None, half: str) -> float:
+        return (day + timedelta(hours=int(h) % 12 + (12 if half == "PM" else 0), minutes=int(mins or 0))).timestamp()
 
     return at(m[1], m[2], m[3] or m[6]), at(m[4], m[5], m[6])
 

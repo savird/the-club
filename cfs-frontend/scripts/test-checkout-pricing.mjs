@@ -16,12 +16,12 @@ const bankWords = /\bchase\b|ezepay|western alliance|••••|routing number
 const b = await chromium.launch({ channel: "chrome" });
 
 async function server() {
-  const me = await customer(A), as = (body) => post("/orders", { lines: SMALL, slot: "7:00–8:00 PM", address_line: "418 Ocotillo Lane, Phoenix, AZ 85018", ...body }, "POST", me);
+  const me = await customer(A), as = (body) => post("/orders", { lines: SMALL, slot: "11am - 1pm", address_line: "418 Ocotillo Lane, Phoenix, AZ 85018", ...body }, "POST", me);
   const saved = async () => (await fetch(`${A}/account/orders`, { headers: me.headers }).then((r) => r.json())).orders.length;
   const no = await as({});
   ok(no.status === 409 && /promo code/.test(no.message), "server: no order without a code");
   ok((await as({ promo: "FREE" })).status === 409, "server: a made-up code is refused");
-  ok((await post("/orders", { lines: SMALL, slot: "7:00–8:00 PM", address_line: "418 Ocotillo Lane, Phoenix, AZ 85018", promo: "PILOT", member: me.id })).status === 401, "server: PILOT needs a signed-in member, not a name");
+  ok((await post("/orders", { lines: SMALL, slot: "11am - 1pm", address_line: "418 Ocotillo Lane, Phoenix, AZ 85018", promo: "PILOT", member: me.id })).status === 401, "server: PILOT needs a signed-in member, not a name");
   ok((await as({ promo: "PILOT", lines: [{ id: "flw-001", qty: 50 }] })).status === 409, "server: the state purchase limit still applies");
   ok((await as({ promo: "PILOT", lines: CART })).status === 409, "server: over $50 of products is refused");
   ok((await saved()) === 0, "server: refused orders aren't saved");
@@ -48,6 +48,7 @@ async function checkout(name, m, viewport) {
   const adds = (l, off = 0) => Math.round((l.items - off + l.fee + l.tip + l.tax) * 100) === Math.round(l.total * 100);
   let l = await lines();
   ok(l.items === 57.75 && l.fee === 2.89 && l.tip === 10.4 && l.tax === 14.5 && l.total === 85.54, `${name}: shows the approved amounts`);
+  ok((await p.getByRole("tablist", { name: "Delivery day" }).getByRole("tab").allInnerTexts()).join() === "Today" && (await p.locator('[data-val^="slot-"]').allInnerTexts()).join() === "11am - 1pm" && (await p.locator('input[name="slot"]').isChecked()), `${name}: the only delivery window is Today, 11am - 1pm, already picked`);
   const text = await p.locator("main").innerText();
   ok(!/estimated tax/i.test(text) && /\bTax\b/.test(text), `${name}: the label is "Tax"`);
   ok(!bankWords.test(text), `${name}: nothing looks like a bank connection`);

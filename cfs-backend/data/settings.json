@@ -8,14 +8,7 @@
   },
   "delivery_slots": {
     "Today": [
-      "6:00–7:00 PM",
-      "7:00–8:00 PM",
-      "8:00–9:00 PM"
-    ],
-    "Tomorrow": [
-      "11:00 AM–12:00 PM",
-      "2:00–3:00 PM",
-      "6:00–7:00 PM"
+      "11am - 1pm"
     ]
   },
   "membership": {

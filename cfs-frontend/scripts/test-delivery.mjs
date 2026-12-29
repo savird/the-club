@@ -23,7 +23,7 @@ if (over.shared !== false || over.onfleet !== false) { console.log("This backend
 const LINES = [{ id: "vap-003", qty: 1 }, { id: "edb-003", qty: 1 }];
 const scott = await customer(A, { first: "Scott" });
 const idris = await customer(A, { first: "Idris", label: "Work", address: "1200 Mesquite Plaza, Suite 310, Phoenix, AZ 85016" });
-const place = async (who, label, line) => (await call("/orders", "POST", { slot: "7:00–8:00 PM", address_label: label, address_line: line, lines: LINES, promo: "PILOT" }, who)).id;
+const place = async (who, label, line) => (await call("/orders", "POST", { slot: "11am - 1pm", address_label: label, address_line: line, lines: LINES, promo: "PILOT" }, who)).id;
 const ID = { valid_id: true, name_match: true, age_21: true, dob: "1990-01-01" };
 const drive = (id, action) => process.env.DRIVER
   ? console.log("      app:", execFileSync(process.env.DRIVER, [id, action]).toString().trim())

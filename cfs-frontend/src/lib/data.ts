@@ -82,7 +82,7 @@ export type ShopData = {
     tax_rate: number;
     service_fee_pct: number;
     payments: { bank_connected: boolean };
-    delivery_slots: Record<"Today" | "Tomorrow", string[]>;
+    delivery_slots: Record<string, string[]>;
     membership: { monthly: number; yearly: number };
     box: { size: number; pct: number };
     subscribe: Subscribe;
@@ -184,7 +184,7 @@ export function limitProblem(lines: { id: string; qty: number }[], items: number
   if (items > PRODUCTS_MAX) return `It has ${money(items)} of products, and Val takes up to ${money(PRODUCTS_MAX).replace(".00", "")} of products per order.`;
   return null;
 }
-export let DELIVERY_SLOTS: Record<"Today" | "Tomorrow", string[]> = { Today: [], Tomorrow: [] };
+export let DELIVERY_SLOTS: Record<string, string[]> = { Today: [] };
 export const money = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 

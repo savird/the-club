@@ -51,6 +51,8 @@ const order = async (c, code = "PILOT", text = true) => {
 };
 
 await heading(texted);
+await box(texted).waitFor();
+ok((await p.locator("label", { hasText: /^Day/ }).locator("option").allInnerTexts()).join() === "Today" && (await p.locator("label", { hasText: /^Window/ }).locator("option").allInnerTexts()).join() === "11am - 1pm", "the only delivery window is Today, 11am - 1pm");
 await order(texted, "WRONG");
 await p.getByText("That promo code isn't valid.").waitFor();
 ok((await notice.count()) === 0 && (await box(texted).isVisible()), "a refused order says why, in the checkout box");

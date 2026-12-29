@@ -221,7 +221,7 @@ function ClientDetail({ m }: { m: Member }) {
 /** The Val team checks out the member's cart for them: delivery window, address, then place it. */
 function CheckoutFor({ m, onPlaced }: { m: Member; onPlaced: (text: string) => void }) {
   const { checkout } = useAdmin();
-  const [day, setDay] = useState<"Today" | "Tomorrow">("Today");
+  const [day, setDay] = useState("Today");
   const [slot, setSlot] = useState(DELIVERY_SLOTS.Today.at(-1) ?? "");
   const [address, setAddress] = useState(m.addresses[0]?.id ?? "new");
   const [typed, setTyped] = useState(""); // an address given on the phone
@@ -261,7 +261,7 @@ function CheckoutFor({ m, onPlaced }: { m: Member; onPlaced: (text: string) => v
             className="field mt-1 h-10 py-0 text-[14px] text-[var(--color-ink)]"
             value={day}
             onChange={(e) => {
-              const d = e.target.value as "Today" | "Tomorrow";
+              const d = e.target.value;
               setDay(d);
               setSlot(DELIVERY_SLOTS[d].at(-1) ?? "");
             }}

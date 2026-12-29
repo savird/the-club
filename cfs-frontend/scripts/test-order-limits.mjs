@@ -46,7 +46,7 @@ await p.getByLabel(/promo code/i).first().fill("PILOT");
 await p.getByRole("button", { name: "Apply" }).click();
 await p.getByText("This order is free").waitFor();
 ok(/\$50/.test(await p.locator("[data-limit]").innerText()) && (await place.isDisabled()), "over $50 of products: checkout says so and can't be placed");
-const over = await fetch(`${A}/orders`, { method: "POST", headers: { "Content-Type": "application/json", ...me.headers }, body: JSON.stringify({ lines: [{ id: "flw-001", qty: 2 }], slot: "7:00–8:00 PM", address_line: "418 Ocotillo Lane, Phoenix, AZ 85018", promo: "PILOT" }) });
+const over = await fetch(`${A}/orders`, { method: "POST", headers: { "Content-Type": "application/json", ...me.headers }, body: JSON.stringify({ lines: [{ id: "flw-001", qty: 2 }], slot: "11am - 1pm", address_line: "418 Ocotillo Lane, Phoenix, AZ 85018", promo: "PILOT" }) });
 ok(over.status === 409 && /\$50/.test((await over.json()).message), "over $50 of products: the server refuses it");
 await Promise.race([b.close(), new Promise((r) => setTimeout(r, 5000))]); // Chrome can hang while closing
 process.exit();

@@ -293,8 +293,8 @@ def _slot(ctx: Ctx, day: str, ref: str | None) -> str:
     return fit[0] if len(fit) == 1 else ctx.pick("slot", f"Which window {day.lower()}?", [(s, s) for s in slots])
 
 
-@command("checkout", action="orders.checkout", topic="carts", help="check out Idris tomorrow 6pm with code PILOT: place the order in their cart",
-         fields={"member": "the client", "day": "Today or Tomorrow", "slot": "the delivery window", "address": "a saved address's label, or a full street address", "promo": "a promo code"} | _QUIET,
+@command("checkout", action="orders.checkout", topic="carts", help="check out Idris with code PILOT: place the order in their cart",
+         fields={"member": "the client", "day": " or ".join(ordering.SLOTS), "slot": "the delivery window", "address": "a saved address's label, or a full street address", "promo": "a promo code"} | _QUIET,
          say=[r"(?:check ?out|place (?:an |the )?order for) (?P<member>.+?)(?:'s?)?(?: cart)?(?:,? (?P<day>today|tomorrow))?(?:,? (?:at |from |between )?(?P<slot>\d{1,2}(?::\d\d)?(?: ?[ap]m)?(?: ?(?:-|–|to|and) ?\d{1,2}(?::\d\d)?)?(?: ?[ap]m)?))?"
               r"(?:,? to (?P<address>.+?))?(?:,? (?:with|using) (?:(?:the )?(?:promo )?code )?(?P<promo>\w+)(?: code)?)?" + QUIET])
 async def _checkout(ctx, member=None, day=None, slot=None, address=None, promo=None, quiet=None):
@@ -305,7 +305,7 @@ async def _checkout(ctx, member=None, day=None, slot=None, address=None, promo=N
         raise TeamError(409, why)
     day = (day or "Today").title()
     if day not in ordering.SLOTS:
-        raise TeamError(400, "Today or tomorrow?")
+        raise TeamError(400, f"Val only delivers {' or '.join(ordering.SLOTS).lower()}. Nothing was placed.")
     slot = _slot(ctx, day, slot)
     saved = accounts.address(m, address)
     typed = "" if saved else (address or "")

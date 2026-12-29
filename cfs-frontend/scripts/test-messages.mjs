@@ -17,7 +17,7 @@ const b = await chromium.launch({ channel: "chrome" });
 const run = async (size, viewport, name) => {
   const courier = await driver(A, team, { name });
   const who = await customer(A, { first: "Dana" });
-  const o = await call("/orders", "POST", { slot: "7:00–8:00 PM", address_label: "Home", address_line: "418 Ocotillo Lane, Phoenix, AZ 85018", lines: [{ id: item, qty: 1 }], promo: "PILOT" }, who);
+  const o = await call("/orders", "POST", { slot: "11am - 1pm", address_label: "Home", address_line: "418 Ocotillo Lane, Phoenix, AZ 85018", lines: [{ id: item, qty: 1 }], promo: "PILOT" }, who);
   const texts = async () => (await call("/sms/status")).outbox.filter((m) => m.to === `+1${who.phone}` && /your Val driver for order/.test(m.text));
   const path = `/driver/${courier.id}/orders/${o.id}`;
   const ctx = await b.newContext({ viewport });

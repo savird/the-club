@@ -229,7 +229,7 @@ async function refused() {
   await shot(p, "refused", true);
   ok(new URL(p.url()).pathname === "/checkout" && (await orders()) === 0, "refused: no order was made");
   ok((await fetch(`${A}/cart`, { headers: as }).then((r) => r.json())).lines.length === 2, "refused: both items are still in the bag");
-  const direct = await fetch(`${A}/orders`, { method: "POST", headers: as, body: JSON.stringify({ lines, slot: "7:00–8:00 PM", address_line: "418 Ocotillo Lane, Phoenix, AZ 85018", promo: "PILOT" }) });
+  const direct = await fetch(`${A}/orders`, { method: "POST", headers: as, body: JSON.stringify({ lines, slot: "11am - 1pm", address_line: "418 Ocotillo Lane, Phoenix, AZ 85018", promo: "PILOT" }) });
   ok(direct.status === 409 && (await direct.json()).message.includes(F.name), "refused: straight to the server, the same");
   await p.locator("main").getByRole("button", { name: `Remove ${F.name}` }).click();
   await p.getByRole("heading", { name: "Items (1)" }).waitFor();

@@ -11,7 +11,7 @@ from tests.test_admin_access import OWNER, Base, api
 
 NEW = "+16025550177"
 PID = "flw-001"
-SLOT = "7:00–8:00 PM"
+SLOT = "11am - 1pm"
 
 
 GOOD = "violet-canyon-82"
