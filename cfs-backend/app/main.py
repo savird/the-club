@@ -17,9 +17,11 @@ from app.agent.turn import run_turn
 from app.api import account, admin, calls, cart, chat, data, driver, driver_reset, guests, live, onfleet, orders, sms, voice
 from app.api import ezepay as ezepay_api
 from app.channels import sms_bridge
+from app.core import quiet_logs
 from app.store import admins, kv
 
 log = logging.getLogger("val")
+quiet_logs.start()
 
 
 @asynccontextmanager
