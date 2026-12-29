@@ -215,12 +215,16 @@ def recheck(pids: list[str]) -> None:
 # ------------------------------------------------------------ the team's side
 
 def set_manual(pid: str, status: str | None, by: str) -> None:
+    set_many([pid], status, by)
+
+
+def set_many(pids: list[str], status: str | None, by: str) -> None:
+    """The switch for several products at once: all of them, or none if it can't be saved."""
+    at = time.time()
+
     def edit(all_: dict | None) -> dict:
-        all_ = dict(all_ or {})
-        all_.pop(pid, None)
-        if status:
-            all_[pid] = {"status": status, "by": by, "at": time.time()}
-        return all_
+        all_ = {k: v for k, v in (all_ or {}).items() if k not in pids}
+        return {**all_, **{pid: {"status": status, "by": by, "at": at} for pid in pids}} if status else all_
 
     kv.change(MANUAL, edit)
     _forget()
@@ -243,6 +247,11 @@ def resume() -> None:
     _forget()
 
 
+def _until(hand: dict | None) -> dict | None:
+    """With when it ends, so the team sees it coming. It's still listed after that, as something to look at again."""
+    return hand and {**hand, "until": hand["at"] + MANUAL_IN_S if hand["status"] == IN else None}
+
+
 def table() -> dict[str, Any]:
     """Everything /admin/stock shows."""
     t, now = _tables(), time.time()
@@ -254,7 +263,7 @@ def table() -> dict[str, Any]:
         k = (m or {}).get("key")
         rows.append({
             "id": p["id"], "brand": p["brand"], "name": p["name"], "format": p["format"], "category": p["category"],
-            "stock": _look(p["id"], t, now), "manual": t["manual"].get(p["id"]),
+            "stock": _look(p["id"], t, now), "manual": _until(t["manual"].get(p["id"])),
             "match": {"key": k, "by": m["by"], "item": items.get(k)} if m else None,
             "candidates": [{"key": c, **items[c]} for c in matching.closest(p, items)] if items and not m else [],
         })

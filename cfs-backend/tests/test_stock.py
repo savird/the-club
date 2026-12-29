@@ -189,6 +189,18 @@ class Blocked(Base):
         self.http.post(f"/admin/stock/{A}/manual", headers=h, json={"status": None})
         self.assertEqual(self.is_(A)[0], "unknown")
 
+    def test_many_at_once(self):
+        h, post = self.staff(), lambda b, **k: self.http.post("/admin/stock/manual", json=b, **k)
+        self.assertEqual(post({"ids": [A, B], "status": "in_stock"}, headers=h).json(), {"ok": True, "changed": 2})
+        self.assertEqual((self.is_(A), self.is_(B)), (("in_stock", "manual"),) * 2)
+        row = next(r for r in self.http.get("/admin/stock", headers=h).json()["rows"] if r["id"] == A)
+        self.assertAlmostEqual(row["manual"]["until"] - row["manual"]["at"], service.MANUAL_IN_S)
+        self.assertEqual(post({"ids": [A, "nope-999"], "status": "out_of_stock"}, headers=h).status_code, 404)
+        self.assertEqual(self.is_(A)[0], "in_stock")  # all or nothing
+        self.assertEqual(post({"ids": [], "status": "in_stock"}, headers=h).status_code, 422)
+        self.assertEqual(post({"ids": [A], "status": None}, headers=h).status_code, 200)
+        self.assertEqual((self.is_(A)[0], self.is_(B)[0]), ("unknown", "in_stock"))
+
 
 class Matching(Base):
     def test_sizes(self):
@@ -223,7 +235,7 @@ class Matching(Base):
         self.assertEqual(self.http.post(f"/admin/stock/{A}/match", headers=h, json={"key": "made|up"}).status_code, 409)
 
     def test_only_the_team(self):
-        for path in ("", "/refresh", "/resume", f"/{A}/manual", f"/{A}/match"):
+        for path in ("", "/refresh", "/resume", "/manual", f"/{A}/manual", f"/{A}/match"):
             r = self.http.get("/admin/stock") if not path else self.http.post(f"/admin/stock{path}", json={})
             self.assertEqual(r.status_code, 401, path)
 

@@ -51,6 +51,19 @@ class Manual(BaseModel):
     status: Literal["in_stock", "out_of_stock"] | None = None  # None hands it back to the live check
 
 
+class ManualMany(Manual):
+    ids: list[str] = Field(min_length=1, max_length=2000)
+
+
+@team.post("/manual")
+def team_manual_many(req: ManualMany, me: dict = Depends(admin_auth.require("carts.change"))):
+    """The switch for many products at once. One wrong id and nothing changes."""
+    if not all(i in shop.BY_ID for i in req.ids):
+        return JSONResponse({"message": "One of those isn't a product any more. Reload the page, then try again."}, status_code=404)
+    service.set_many(req.ids, req.status, me["name"])
+    return {"ok": True, "changed": len(set(req.ids))}
+
+
 @team.post("/{pid}/manual")
 def team_manual(pid: str, req: Manual, me: dict = Depends(admin_auth.require("carts.change"))):
     if pid not in shop.BY_ID:

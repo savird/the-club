@@ -24,7 +24,12 @@ from them. Then set `STOCK_SOURCE=solflower`. `CRON_SECRET` must be set too, or 
 A product is matched only if brand, name, size and category all fit exactly one menu item. Anything else is listed under
 "Needs a match" with the closest items to pick from. A person's pick is never changed by a check.
 
-The switch wins over the menu. "In stock" set by hand lasts a day; "Out of stock" lasts until it's cleared.
+The switch wins over the menu. "In stock" set by hand lasts 24 hours; "Out of stock" lasts until it's cleared.
+Pick a brand, a category or a search, then "Select all", to set many at once.
+
+**With no source on, those 24 hours mean the shop runs out every day:** each item goes back to "Out of stock" for shoppers
+a day after it was set, unless it's set again. The Stock page lists what ends within 6 hours or already has. The length
+is `MANUAL_IN_S` in `service.py`.
 
 ## Replacing it with a real inventory feed
 

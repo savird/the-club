@@ -2,6 +2,7 @@
 
     env -i PATH="$PATH" HOME="$HOME" .venv/bin/python -m tests.browser_server 8241 http://localhost:3241 8941
 
+Add "off" at the end for no stock source, as the live site is until one is turned on.
 Made-up settings, the in-memory store, dry-run texting, and tests/fake_phone.py for calls. Nobody is rung.
 """
 import os
@@ -16,12 +17,14 @@ os.environ.update(ANTHROPIC_API_KEY="made-up", ANTHROPIC_BASE_URL="http://127.0.
 from tests.test_calls import FAKE  # noqa: E402
 
 os.environ.update(FAKE, CALL_API_BASE=f"http://127.0.0.1:{phone}", CALL_CALLBACK_BASE=site,
+                  STOCK_SOURCE=sys.argv[4] if len(sys.argv) > 4 else "catalog",
                   VAL_OWNER_PHONES=",".join(f"+160255501{n:02d}" for n in range(1, 10)))
 
 import uvicorn  # noqa: E402
 
 from app.agent import shop  # noqa: E402
 from app.main import app  # noqa: E402
+from app.stock import service  # noqa: E402
 from app.store import cart_codes, kv  # noqa: E402
 from tests import fake_phone  # noqa: E402
 
@@ -40,6 +43,12 @@ def expire(code: str):
 @app.post("/test/stock/{pid}/{state}")
 def sell_out(pid: str, state: str):
     shop.BY_ID[pid]["in_stock"] = state == "in"
+    return {"ok": True}
+
+
+@app.post("/test/age-switches")
+def age_switches():
+    kv.change(service.MANUAL, lambda all_: {k: {**v, "at": v["at"] - service.MANUAL_IN_S} for k, v in (all_ or {}).items()})
     return {"ok": True}
 
 
