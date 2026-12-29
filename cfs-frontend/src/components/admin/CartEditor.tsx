@@ -73,8 +73,6 @@ export function CartEditor({
   );
 }
 
-const isOut = (p: Product) => (p.stock ? p.stock.status === "out_of_stock" : !p.in_stock);
-
 function AddProduct({ onAdd }: { onAdd: (id: string) => void }) {
   const [q, setQ] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -115,12 +113,12 @@ function AddProduct({ onAdd }: { onAdd: (id: string) => void }) {
                 <span className="block truncate text-[14px]">{p.name}</span>
                 <span className="tnum block text-[12px] text-[var(--color-muted)]">
                   {p.brand} · {p.category} · {money(p.member_price)}
-                  {!p.in_stock && ` · ${isOut(p) ? "Out of stock" : "Availability to be confirmed"}`}
+                  {!p.in_stock && ` · ${p.stock?.status === "unknown" ? "Out of stock (not confirmed)" : "Out of stock"}`}
                 </span>
               </span>
               <button
                 className="btn btn-sm btn-outline h-8 px-3"
-                disabled={isOut(p)}
+                disabled={!p.in_stock}
                 onClick={() => {
                   onAdd(p.id);
                   setQ("");

@@ -274,13 +274,13 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
             emit({"t": "products", "picks": picks})
             return Outcome(content=f"Showing {len(picks)} card(s) in the chat, each with an Add button.")
         case "add_to_cart":
-            added, problems, unconfirmed = [], [], []
+            added, problems = [], []
             for it in a["items"]:
                 p = shop.BY_ID.get(it["id"])
                 if not p:
                     problems.append(f"No product with id {it['id']}.")
                     continue
-                if why := stock.problem(p["id"], p["name"], it["qty"], ordering=False):
+                if why := stock.problem(p["id"], p["name"], it["qty"]):
                     problems.append(f"{why} Offer the closest match instead.")
                     continue
                 line = next((l for l in cart if l["id"] == it["id"]), None)
@@ -290,9 +290,7 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
                     cart.append({"id": it["id"], "qty": it["qty"]})
                 emit({"t": "cart", "op": "add", "id": it["id"], "qty": it["qty"]})
                 added.append(f"{p['name']} × {it['qty']}")
-                if not stock.is_in(p["id"]):
-                    unconfirmed.append(p["name"])
-            return Outcome(content=json.dumps({"added": added, "problems": problems, **({"stock_not_confirmed": unconfirmed, "note": "Tell them these aren't confirmed in stock yet, so they may not be able to order them."} if unconfirmed else {}), "cart": shop.cart_view(cart)}),
+            return Outcome(content=json.dumps({"added": added, "problems": problems, "cart": shop.cart_view(cart)}),
                            is_error=not added)
         case "remove_from_cart":
             line = next((l for l in cart if l["id"] == a["id"]), None)
@@ -305,6 +303,8 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
             line = next((l for l in cart if l["id"] == a["id"]), None)
             if not line:
                 return Outcome(content="That product is not in the cart; use add_to_cart.", is_error=True)
+            if a["qty"] > line["qty"] and (why := stock.problem(a["id"], shop.BY_ID[a["id"]]["name"], a["qty"])):
+                return Outcome(content=f"{why} The cart is unchanged.", is_error=True)
             line["qty"] = a["qty"]
             emit({"t": "cart", "op": "set", "id": a["id"], "qty": a["qty"]})
             return _json({"updated": a["id"], "qty": a["qty"], "cart": shop.cart_view(cart)})

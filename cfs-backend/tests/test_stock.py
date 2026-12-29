@@ -229,15 +229,36 @@ class Matching(Base):
 
 
 class Checkout(Base):
-    async def test_unknown_can_wait_in_a_cart_but_isnt_ordered(self):
+    async def test_unknown_is_out_of_stock_to_shoppers(self):
+        from app.agent import shop
         from app.agent.tools import run_tool
         from app.channels import support
         from app.store import cart_store
+        name = shop.BY_ID[A]["name"]
+        cart, events = [], []
+        r = run_tool("add_to_cart", {"items": [{"id": A, "qty": 1}]}, cart, events.append)  # chat, voice and text
+        self.assertTrue(r.is_error)
+        self.assertIn(f"{name} is out of stock.", r.content)
+        self.assertEqual((cart, events), ([], []))
+        had = [{"id": A, "qty": 2}]  # put in before the check lapsed: fewer is fine, more isn't
+        self.assertTrue(run_tool("update_quantity", {"id": A, "qty": 3}, had, events.append).is_error)
+        self.assertEqual((had, events), ([{"id": A, "qty": 2}], []))
+        self.assertFalse(run_tool("update_quantity", {"id": A, "qty": 1}, had, events.append).is_error)
+        self.assertIn(A, [p["id"] for p in shop.search_catalog(query=name)])  # still shown
+        self.assertFalse(shop.product_view(shop.BY_ID[A])["in_stock"])
+        self.assertNotIn("unknown", str(shop.product_view(shop.BY_ID[A])))
+        with self.assertRaises(ordering.Refused) as e:
+            await self.order((A, 1))
+        self.assertEqual(str(e.exception), f"{name} is out of stock.")
+        for op in ("add", "set"):
+            with self.assertRaisesRegex(support.TeamError, "out of stock.*Stock page") as t:
+                support.change_cart("scott", op, A, 1)
+            self.assertEqual(t.exception.status, 409)
+        self.assertEqual(cart_store.lines("scott"), [])
+        stock.set_manual(A, "in_stock", "+16025550101")
         support.change_cart("scott", "add", A, 1)
         self.assertEqual(cart_store.lines("scott"), [{"id": A, "qty": 1}])
-        self.assertIn("stock_not_confirmed", run_tool("add_to_cart", {"items": [{"id": A, "qty": 1}]}, [], lambda e: None).content)
-        with self.assertRaisesRegex(ordering.Refused, "can't confirm"):
-            await self.order((A, 1))
+        stock.set_manual(A, None, "+16025550101")
         self.check()
         with self.assertRaisesRegex(support.TeamError, "out of stock"):
             support.change_cart("scott", "add", B, 1)
@@ -265,10 +286,10 @@ class Checkout(Base):
         for how in ({"fail": 500}, {"fail": None, "body": b"nope"}):
             for k, v in how.items():
                 setattr(self.menu, k, v)
-            with self.assertRaisesRegex(ordering.Refused, "can't confirm"):
+            with self.assertRaisesRegex(ordering.Refused, "is out of stock"):
                 await self.order((A, 1))
         self.menu.body = None
         with mock.patch.object(SF, "_page", lambda s, p, refs: (self.menu.products, 1, 2)):  # it ignored which products were asked for
-            with self.assertRaisesRegex(ordering.Refused, "can't confirm"):
+            with self.assertRaisesRegex(ordering.Refused, "is out of stock"):
                 await self.order((A, 1))
         self.assertEqual(orders.all_orders(), [])

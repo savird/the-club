@@ -112,14 +112,12 @@ def is_in(pid: str) -> bool:
     return get_stock(pid)["status"] == IN
 
 
-def problem(pid: str, name: str, qty: int = 1, ordering: bool = True) -> str | None:
-    """Why this many can't be ordered, as a sentence, or None. With ordering=False, why it can't even go in a
-    cart: unknown stock may, because it's settled when they order."""
+def problem(pid: str, name: str, qty: int = 1) -> str | None:
+    """Why this many can't be added or ordered, as a sentence for a shopper, or None. To them, stock we can't
+    confirm is out of stock; only the team sees the difference."""
     s = get_stock(pid)
-    if s["status"] == OUT:
-        return f"{name} is out of stock."
     if s["status"] != IN:
-        return None if not ordering else f"We can't confirm that {name} is in stock right now."
+        return f"{name} is out of stock."
     if s["left"] is not None and qty > s["left"]:
         return f"Only {s['left']} of {name} left."
     return None

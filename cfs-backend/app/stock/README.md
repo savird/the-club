@@ -16,6 +16,8 @@ from them. Then set `STOCK_SOURCE=solflower`. `CRON_SECRET` must be set too, or 
 - Placing an order asks again about just those products if the count is over 5 minutes old.
 - A refusal (HTTP 401, 403, 429, 451, or a CAPTCHA) stops all checks until an owner allows them again at /admin/stock.
 - A failed check, one over 45 minutes old, no match, or no count shown: `unknown`.
+- To shoppers, `unknown` is out of stock: it's still shown, says "Out of stock", and can't be added or ordered, on the
+  website or with Val. Only the team sees "Unknown". So with no source on, the whole shop says "Out of stock".
 
 ## Matches and the switch (/admin/stock)
 

@@ -174,7 +174,9 @@ def change_cart(cart: str, op: str, pid: str, qty: int) -> None:
     # more of something is an add too, whichever button it came from
     had = next((l["qty"] for l in cart_store.lines(cart) if l["id"] == pid), 0)
     want = had + qty if op == "add" else qty if op == "set" else 0
-    if want > had and (why := stock.problem(pid, p["name"], want, ordering=False)):
+    if want > had and (why := stock.problem(pid, p["name"], want)):
+        if stock.get_stock(pid)["status"] == "unknown":
+            why += " We couldn't confirm it. If you have it, set it to in stock on the Stock page first."
         raise TeamError(409, why)
     cart_store.apply(cart, op, pid, qty, source="admin")
 

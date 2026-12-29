@@ -44,8 +44,7 @@ def product_view(p: dict) -> dict:
     keep = ("id", "brand", "house_brand", "name", "category", "strain_type", "format", "potency",
             "effects", "flavor", "retail_price", "member_price", "in_stock", "description")
     view = {k: p[k] for k in keep}
-    s = stock.get_stock(p["id"])
-    view["in_stock"], view["stock"] = s["status"] == "in_stock", s["status"]  # "unknown": not confirmed, so never called in stock
+    view["in_stock"] = stock.is_in(p["id"])  # false when we can't confirm it: to shoppers that's out of stock
     view["bundle"] = {"min_qty": b["min_qty"], "price_each": b["price_each"]} if b else None
     return view
 
