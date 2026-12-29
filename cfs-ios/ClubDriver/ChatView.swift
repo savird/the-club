@@ -111,7 +111,7 @@ struct ChatView: View {
             }
             .disabled(sending)
             HStack(alignment: .bottom, spacing: 10) {
-                TextField("Message \(who)", text: $text, axis: .vertical).lineLimit(1...4)
+                TextField("Message \(who)", text: $text, prompt: Text("Message \(who)").foregroundStyle(Palette.muted), axis: .vertical).lineLimit(1...4)
                     .font(.system(size: 16)).padding(.horizontal, 14).padding(.vertical, 12).background(Palette.plate)
                     .onChange(of: text) { if text.count > 500 { text = String(text.prefix(500)) } }
                 Button { Task { await send(typed) } } label: {

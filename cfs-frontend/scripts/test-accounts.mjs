@@ -158,8 +158,9 @@ async function forgotten() {
   const old = !!STORE; // make them like a customer from before passwords: a number, and no username or password
   if (old) {
     await row("DEL", `club:account-login:${c.username}`);
-    const { username: _, login_v: __, ...rest } = JSON.parse(await row("GET", `club:account:${c.id}`));
-    await row("SET", `club:account:${c.id}`, JSON.stringify(rest));
+    const acct = JSON.parse(await row("GET", `club:account:${c.id}`));
+    delete acct.username; delete acct.login_v;
+    await row("SET", `club:account:${c.id}`, JSON.stringify(acct));
   }
   const p = await open({ width: 390, height: 844 });
   await go(p, "/signin?nogate", "#username");

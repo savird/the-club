@@ -30,7 +30,7 @@ final class Session {
             loadError = nil
             auth = driver == nil ? .signedOut : .signedIn
         } catch let e as APIError where e.signedOut {
-            auth = .signedOut
+            forget() // cut off while the app was closed: whoever signs in next starts offline
         } catch let e as APIError {
             loadError = e.message
             if auth == .checking { auth = .signedOut }
