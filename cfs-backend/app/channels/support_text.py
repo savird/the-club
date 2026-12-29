@@ -181,7 +181,7 @@ async def _add(ctx, qty=None, product=None, cart=None):
     if not 1 <= n <= 50:
         raise TeamError(400, "How many? Between 1 and 50.")
     cid, name = find.cart(ctx)
-    p = find.product(ctx)
+    p = find.product(ctx, describe=True)
     return f"Added {n} x {p['name']} to {name}. {_change(ctx, cid, name, 'add', p['id'], n)}"
 
 

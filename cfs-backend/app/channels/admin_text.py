@@ -268,6 +268,11 @@ async def route(handle: str, text: str) -> list[str] | None:
         out = _page(s, _help(a, m[1] or ""))
         _save(a, s)
         return [out]
+    if word == "more" and ask and ask["until"] >= now and ask["options"]:
+        lines = _choices(ask, ask["rest"]) if ask.get("rest") else ["That's all of them. Reply with a number, or cancel."]
+        s["ask"] = {**ask, "until": now + YES_S}
+        _save(a, s)
+        return ["\n".join(lines)]
     if word == "more":
         out = _page(s, more) if more else "That's everything."
         _save(a, s)
@@ -282,7 +287,9 @@ async def route(handle: str, text: str) -> list[str] | None:
         return ["Nothing was changed. It takes just the word YES. Ask again to see the summary."]
 
     found = read(a, text)
-    if ask and ask["until"] >= now and not found:
+    if ask and ask["until"] < now:
+        ask = None
+    if ask and not found:
         if parts := _answer(ask, said):
             return await _run(a, s, COMMANDS[ask["command"]], parts, text)
         if ask["options"]:
@@ -296,15 +303,35 @@ async def route(handle: str, text: str) -> list[str] | None:
         from app.channels import admin_ai
 
         found = await admin_ai.read(a, said)
+    if not found and ask:  # still waiting for a product's name
+        s["ask"] = ask
+        _save(a, s)
+        return [f"No product matches “{said[:60]}”, and nothing was changed. Send the product's name, or cancel."]
     if not found:
         _note(a, "not understood", "refused")
         return ["I didn't get that, and nothing was changed. Text help for examples, or exit to shop with Val."]
     return await _run(a, s, found[0], found[1], text)
 
 
+def _choices(ask: dict[str, Any], options: list[list[str]]) -> list[str]:
+    """The next nine to choose from, numbered; "more" shows the rest."""
+    ask["options"], ask["rest"] = options[:9], options[9:]
+    return [f"{i}. {o[1]}" for i, o in enumerate(ask["options"], 1)] + ([f"{len(ask['rest'])} more fit. Text more, or send a fuller name."] if ask["rest"] else [])
+
+
 def _answer(ask: dict[str, Any], said: str) -> dict[str, Any] | None:
     """Their answer to "which one?" or to a question about a missing part, put into the command's parts."""
+    from app.channels import admin_find
+
     opts = ask["options"]
+    if ask["field"] == "product" and not re.fullmatch(r"(?:number |#)?\d{1,2}", said, re.I):
+        name = admin_find.said_product(said).lower()  # one on the list, or else a new search
+        hits = [o for o in opts if name == o[1].split(" (")[0].lower()] or [o for o in opts if len(name) > 2 and name in o[1].lower()]
+        if len(hits) != 1:
+            return {**ask["parts"], "product": said} if admin_find.known_product(said) else None
+        return {**ask["parts"], "product": {"id": hits[0][0], "label": hits[0][1]}}
+    elif not opts and ask["field"] == "product":
+        return None
     if not opts:
         return {**ask["parts"], ask["field"]: said}
     if (m := re.fullmatch(r"(?:number |#)?(\d{1,2})", said, re.I)) and 1 <= int(m[1]) <= len(opts):
@@ -326,10 +353,8 @@ async def _run(a: dict[str, Any], s: dict[str, Any], c: Command, parts: dict[str
         out = await c.run(ctx, **{k: ctx.parts.get(k) for k in c.fields})
         outcome, reply = "done", _page(s, [out] if isinstance(out, str) else out)
     except Pick as p:
-        opts = [list(o) for o in p.options[:9]]
-        s["ask"] = {"command": c.name, "parts": ctx.parts, "field": p.field, "options": opts, "until": time.time() + YES_S}
-        extra = [f"{len(p.options) - 9} more fit. If it isn't here, use a fuller name."] if len(p.options) > 9 else []
-        reply = "\n".join([p.question, *(f"{i}. {o[1]}" for i, o in enumerate(opts, 1)), *extra])
+        s["ask"] = {"command": c.name, "parts": ctx.parts, "field": p.field, "until": time.time() + YES_S}
+        reply = "\n".join([p.question, *_choices(s["ask"], [list(o) for o in p.options])])
         outcome = "asked"
     except NeedsYes as y:
         s["yes"] = {"command": c.name, "parts": ctx.parts, "summary": y.summary, "until": time.time() + YES_S}

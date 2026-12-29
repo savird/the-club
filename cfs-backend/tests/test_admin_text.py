@@ -483,6 +483,51 @@ class WhichOne(Base):
         self.assertIn("Added 2 x Pink Lemonade", self.say(OWNER, "pink lemonade") if "Pink Lemonade" in asked else self.do("add 2 pink lemonade live rosin to idris"))
         self.assertEqual(self.lines("idris"), {GUMMY: 2})
 
+    def test_a_product_by_what_it_does_then_by_name(self):
+        """The owner's own texts, 2026-12-29."""
+        self.enter()
+        asked = self.say(OWNER, "add the best sleep gummies on shelf to idris\u2019s cart")
+        self.assertIn("These are in stock. Which one?\n1. Blue Raspberry Live Rosin Gummies (Copperstate Farms", asked)
+        self.assertEqual(self.lines("idris"), {})  # it never picks one itself
+        asked = self.say(OWNER, "the pink lemonade ones")  # not on that list: a new search, for the same cart
+        self.assertIn("Which one?", asked)
+        self.assertIn("OGeez!", asked)
+        self.assertIn("Added 1 x Pink Lemonade Live Rosin Gummies to Idris Tester's cart", self.say(OWNER, "pink lemonade live rosin gummies"))
+        self.assertEqual(self.lines("idris"), {GUMMY: 1})
+        asked = self.say(OWNER, "add 2 gummies that help with sleep to idris")
+        self.assertIn("more fit. Text more", asked)
+        rest = self.say(OWNER, "more")
+        self.assertNotIn("Flower", rest)
+        fourth = re.search(r"^4\. (.+?) \(", rest, re.M)[1]
+        self.assertNotIn(fourth, asked)
+        self.assertIn(f"Added 2 x {fourth} to", self.say(OWNER, "4"))
+        self.assertNotIn("Flower", self.say(OWNER, "add sleepy chocolate to idris"))
+
+    def test_only_what_is_in_stock_is_offered(self):
+        first = "edb-002"
+        stock.set_manual(first, "out_of_stock", "test")
+        self.enter()
+        asked = self.say(OWNER, "add the best sleep gummies to Idris")
+        self.assertIn("These are in stock", asked)
+        self.assertNotIn("Blue Raspberry Live Rosin", asked)
+
+    def test_a_product_it_does_not_know_keeps_the_rest(self):
+        o = self.order()
+        self.enter()
+        self.assertIn("No product matches “zzz”. Which product is it?", self.say(OWNER, "add 3 zzz to Idris"))
+        for t in ("purple things", "2"):
+            self.assertIn(f"No product matches “{t}”", self.say(OWNER, t))
+        self.assertIn("Added 3 x LA Baker", self.say(OWNER, "the LA Baker one"))
+        self.assertIn("No product matches “cheapest sleep gummies”", self.say(OWNER, "add cheapest sleep gummies to Idris"))  # it can't rank by price, so it says so
+        self.assertIn("nothing was changed", self.say(OWNER, "cancel"))
+        self.say(OWNER, "add zzz to Idris")
+        self.assertIn(o["id"], self.say(OWNER, "orders"))  # another command drops it
+        self.assertIn("I didn't get that", self.say(OWNER, "LA Baker"))
+        self.say(OWNER, "add zzz to Idris")
+        with mock.patch.object(admin_ai, "_ask", mock.AsyncMock(return_value=[("open_carts", {})])):
+            self.assertIn("Idris Tester: 3 items", self.say(OWNER, "anybody shopping right now"))  # so does a request in their own words
+        self.assertEqual(self.lines("idris"), {BAKER: 3})
+
     def test_two_drivers_and_two_orders(self):
         people.driver("d2", name="Marcus Lee"), people.driver("d3", name="Marcus Hale")
         a, b = self.order(), self.order()

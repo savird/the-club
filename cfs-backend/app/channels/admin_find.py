@@ -127,14 +127,57 @@ def cart(ctx: Ctx, field: str = "cart") -> tuple[str, str]:
     return m["id"], f"{accounts.name(m)}'s cart"
 
 
-def product(ctx: Ctx, in_cart: str | None = None) -> dict[str, Any]:
+# Words that say how good or where a product is, not which one.
+_FILLER = r"\b(?:the|our|best|top|good|great|nice|on (?:the )?shelf|in stock|available|we have|something|that|for|to|helps?|with)\b"
+_EFFECTS = {"sleepy": r"sleep(?:y|ing)?|bedtime", "relaxed": r"relax(?:ed|ing)?", "calm": r"calm(?:ing)?", "energetic": r"energy|energetic|energizing", "creative": r"creative|creativity", "happy": r"happy"}
+_KINDS = {"gumm": r"gumm(?:y|ies)", "vape": r"vapes?", "pre-roll": r"pre-?rolls?|joints?", "flower": r"flower", "edible": r"edibles?", "drink": r"drinks?", "chocolate": r"chocolates?",
+          "concentrate": r"concentrates?", "topical": r"topicals?"}
+
+_EATEN = ("gumm", "drink", "chocolate")  # a flower can be called Gummiez
+
+def said_product(ref: str) -> str:
+    """"the pink lemonade ones" is pink lemonade."""
+    return re.sub(r" ones?$", "", re.sub(r"^(?:(?:of|the|some|a|an|all) )+", "", ref.strip(), flags=re.I), flags=re.I)
+
+
+def _named(ref: str, among: list[str] | None = None) -> list[dict[str, Any]]:
+    plain = " ".join(re.sub(_FILLER, " ", ref, flags=re.I).split())
+    return support.products(ref, among) or (support.products(plain, among) if len(plain) > 2 else [])
+
+
+def _described(ref: str) -> list[dict[str, Any]]:
+    """"best sleep gummies on shelf": what's in stock, by kind and effect, in the order Val's own search gives.
+    Empty unless every word is understood, so nothing they asked for is quietly dropped."""
+    rest, effects, kinds = re.sub(_FILLER, " ", ref.lower()), [], []
+    for words, into in ((_KINDS, kinds), (_EFFECTS, effects)):
+        for word, said in words.items():
+            rest, n = re.subn(rf"\b(?:{said})(?![\w-])", " ", rest)
+            into += [word] * bool(n)
+    if re.search(r"\w", rest) or not kinds or not effects:
+        return []
+    found = shop.search_catalog(query=" ".join(kinds), in_stock_only=True)
+    is_a = lambda p: f"{p['name']} {p['category']} {p['format']}".lower()  # not its description: a flower can taste of chocolate  # noqa: E731
+    return [p for p in found if set(effects) <= set(p["effects"]) and all(k in is_a(p) and (k not in _EATEN or p["category"] == "Edibles") for k in kinds)]
+
+
+def known_product(ref: str) -> bool:
+    """Whether this text could be the answer to "which product?"."""
+    ref = said_product(ref)
+    return len(ref) > 2 and bool(_named(ref) or _described(ref))
+
+
+def product(ctx: Ctx, in_cart: str | None = None, describe: bool = False) -> dict[str, Any]:
+    """By name. With `describe`, also by kind and effect ("sleep gummies"), which always asks which one."""
     pid = ctx.chosen("product")
     if not pid:
-        ref = re.sub(r"^(?:(?:of|the|some|a|an|all) )+", "", need(ctx, "product", "Which product?"), flags=re.I)
-        found = support.products(ref, None if in_cart is None else [l["id"] for l in cart_store.lines(in_cart)])
-        if not found:
-            raise TeamError(404, f"{'No product' if in_cart is None else 'Nothing in that cart'} matches “{ref}”.")
-        pid = ctx.pick("product", "Which one?", [(p["id"], f"{p['name']} ({p['brand']}, {p['format']})") for p in found])
+        ref = said_product(need(ctx, "product", "Which product?"))
+        label = lambda p: (p["id"], f"{p['name']} ({p['brand']}, {p['format']})")  # noqa: E731
+        found = _named(ref, None if in_cart is None else [l["id"] for l in cart_store.lines(in_cart)])
+        if describe and len(found) != 1 and (fit := _described(ref)):
+            raise Pick("product", "These are in stock. Which one?", [label(p) for p in fit])
+        if not found:  # the rest of what they asked is kept, so the next text only has to name the product
+            raise Pick("product", f"{'No product' if in_cart is None else 'Nothing in that cart'} matches “{ref}”. Which product is it? Send its name, or cancel.")
+        pid = ctx.pick("product", "Which one?", [label(p) for p in found])
     return shop.BY_ID[pid]
 
 
