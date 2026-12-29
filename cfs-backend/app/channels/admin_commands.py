@@ -220,7 +220,7 @@ async def _take_off(ctx: Ctx, o: dict[str, Any]) -> str:
 
 
 @command("unassign", action="orders.assign_driver", topic="orders", fields=_ORDER,
-         say=[rf"unassign (?:order )?{WHICH}", rf"(?:take|remove) (?:the driver|\w+(?: \w+)?) (?:off|from) order {NUM}", rf"(?:take|remove) the driver (?:off|from) {NUM}"])
+         say=[rf"unassign (?:order )?{WHICH}", rf"(?:take|remove) (?:the driver|\w+(?: \w+)?) (?:off|from) order {NUM}", rf"(?:take|remove) the driver (?:off|from) {NUM}", rf"take \w+(?: \w+)? off {NUM}"])
 async def _unassign(ctx, order=None):
     return await _take_off(ctx, find.order(ctx))
 
@@ -258,7 +258,7 @@ async def _trips(ctx, member=None):
 
 
 @command("order", action="orders.view", topic="orders", help="order 20612: one order's details", fields=_ORDER,
-         say=[rf"(?:show |find |what(?:'s| is) (?:in )?|where(?:'s| is) )?(?:me )?(?:order )?{NUM}", rf"(?:show |find |where(?:'s| is) )(?:me )?{WHICH} order", r"order (?P<order>.+)"])
+         say=[rf"(?:show |find |what(?:'s| is) (?:in )?|where(?:'s| is) )?(?:me )?(?:order )?{NUM}", rf"(?:show |find |where(?:'s| is) )(?:me )?{WHICH} order", r"order (?P<order>(?!.*\b(?:is|has|was|needs?|just|got|and)\b).+)"])
 async def _order(ctx, order=None):
     o = find.order(ctx, orders.STATUSES)
     items = [f"{l['qty']} x {shop.BY_ID[l['id']]['name']}" for l in o["lines"] if l["id"] in shop.BY_ID]
@@ -275,7 +275,7 @@ async def _clients(ctx):
 
 
 @command("client", action="carts.view", topic="clients", help="client Idris: contact details, cart and orders", fields={"member": "a name, phone, email or username"},
-         say=[r"(?:show |find |look up |who(?:'s| is) )?(?:me )?(?:the )?(?:client|member|customer) (?P<member>.+)", r"(?:look up|who(?:'s| is)) (?P<member>(?!(?:on|working|waiting|driving|delivering)\b).+)"])
+         say=[r"(?:show |find |look up |who(?:'s| is) )?(?:me )?(?:the )?(?:client|member|customer) (?P<member>(?!(?:has|is|was|wants?|needs?|says?|just|got)\b).+)", r"(?:look up|who(?:'s| is)) (?P<member>(?!(?:on|working|waiting|driving|delivering)\b|\w+ing \w).+)"])
 async def _client(ctx, member=None):
     m = find.member(ctx)
     lines = cart_store.lines(m["id"])
@@ -349,7 +349,8 @@ def _password_link(ctx: Ctx, d: dict[str, Any]) -> str:
 
 
 @command("reset driver password", action="drivers.manage", topic="drivers", help="reset password for Marcus: you get a one-time link to set it", fields=DRIVER,
-         say=[r"(?:reset|change|set|new)(?: a| the)?(?: new)?(?: driver)? password (?:for|of) (?P<driver>[^:=\d]+)", r"(?:reset|change|set) (?P<driver>.+?)(?:'s?)? password"])
+         say=[r"(?:reset|change|set|new)(?: a| the)?(?: new)?(?: driver)? password (?:for|of) (?P<driver>[^:=\d]+)", r"(?:reset|change|set) (?P<driver>.+?)(?:'s?)? password",
+              r"(?P<driver>[^:=\d]+?) (?:has )?(?:forgot(?:ten)?|lost) (?:his|her|their|the) password"])
 async def _reset_password(ctx, driver=None):
     d = find.driver(ctx, everyone=True)
     ctx.before(f"driver {d['name']}", "password as it was")

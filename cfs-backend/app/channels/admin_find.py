@@ -35,7 +35,7 @@ def number(ref: str | None, default: int | None = None) -> int:
 def bare(ref: str) -> str:
     """"Idris's cart" and "the cart K7PM" name Idris and K7PM."""
     ref = re.sub(r"^(?:the )?(?:member|client|customer|guest)?\s*(?:cart )?", "", ref.strip(), flags=re.I)
-    return re.sub(r"(?:'s|(?<=s)')?(?: (?:cart|bag))?$", "", ref, flags=re.I).strip()
+    return re.sub(r"(?:'s|(?<=s)')?(?: (?:cart|bag|basket))?$", "", ref, flags=re.I).strip()
 
 
 # ---------- orders

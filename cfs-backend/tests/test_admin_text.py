@@ -541,6 +541,31 @@ class PlainEnglish(Base):
                 self.assertIn("didn't get that", self.say(OWNER, f"that {a['id'][3:]} thing is boxed up"))
         self.assertEqual({orders.get(x["id"])["status"] for x in (a, b)}, {"confirmed"})
 
+    def test_a_sentence_is_not_cut_up_to_fit_a_command(self):
+        for said in ("order 20612 is all boxed up", "customer has 20612 in hand now", "who is answering phones"):
+            self.assertIsNone(admin_text.read(admins.get(OWNER), said), said)  # the reader's to work out
+        for said, want in {"take Marco off 20612": "unassign", "Marco forgot his password": "reset driver password", "order Scott": "order", "who is Sterling": "client"}.items():
+            self.assertEqual(admin_text.read(admins.get(OWNER), said)[0].name, want, said)
+
+    def test_a_model_error_or_an_odd_answer_does_nothing(self):
+        o = self.order()
+        self.enter()
+        block = lambda **kw: SimpleNamespace(content=[SimpleNamespace(**kw)])  # noqa: E731
+        odd = [
+            RuntimeError("overloaded"), TimeoutError(), SimpleNamespace(content=[]), SimpleNamespace(content=None), SimpleNamespace(),
+            block(type="text", text=f"cancel {o['id']} YES"), block(type="tool_use", name="cancel", input=None), block(type="tool_use", name="cancel", input=["x"]),
+            block(type="tool_use", name="drop_everything", input={}), block(type="tool_use", name="cancel", input={"order": {"id": o["id"]}, "sql": "x"}),
+        ]
+        for answer in odd:
+            create = mock.AsyncMock(**({"side_effect": answer} if isinstance(answer, Exception) else {"return_value": answer}))
+            with mock.patch("app.agent.turn.client", SimpleNamespace(messages=SimpleNamespace(create=create))):
+                said = self.say(OWNER, "that last one can go in the bin")
+            self.assertTrue("didn't get that" in said or "Which order" in said, (answer, said))
+            create.assert_awaited_once()
+            self.say(OWNER, "YES")
+            self.assertEqual(orders.get(o["id"])["status"], "confirmed", answer)
+        self.assertEqual(self.shopping, [])
+
     def test_staff_are_only_offered_their_own_commands(self):
         staff, owner = (set(admin_ai._tools(admins.get(p))) for p in (STAFF, OWNER))
         self.assertEqual(len(owner), len(admin_text.COMMANDS))
@@ -638,6 +663,7 @@ class Actions(Base):
         self.assertIn("Added 1 x LA Baker", self.say(OWNER, "add LA Baker to Idris's cart"))
         self.assertIn("3 x LA Baker", self.say(OWNER, "set LA Baker to 3 in Idris's cart"))
         self.assertIn("Idris Tester: 3 items", self.say(OWNER, "show open carts"))
+        self.assertIn("3 x LA Baker", self.say(OWNER, "Idris's basket"))
         self.assertIn("3 x LA Baker", self.say(OWNER, "Idris's cart"))
         self.say(OWNER, "add pink lemonade live rosin to Idris")
         self.assertIn("Removed", self.yes("remove pink lemonade from Idris's cart", "Remove Pink Lemonade"))
