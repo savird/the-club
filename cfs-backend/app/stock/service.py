@@ -19,6 +19,7 @@ log = logging.getLogger("val.stock")
 
 MENU, STATE, MATCHES, MANUAL = (f"club:stock:{k}" for k in ("menu", "state", "matches", "manual"))
 STALE_S = 45 * 60  # checked every 30 minutes (vercel.json); older than this is unknown
+GRACE_S = 2 * 60 * 60  # after a failed check the last good one still counts this long, but an order needs a fresh answer
 GAP_S = 10 * 60  # never check the whole menu more often: the menu itself is only renewed every 10 minutes
 RECHECK_S = 5 * 60  # at checkout, a count older than this is asked for again
 MANUAL_IN_S = 24 * 60 * 60  # "in stock" set by hand lasts a day; "out of stock" lasts until it's cleared
@@ -55,6 +56,14 @@ def _answer(status: str, at: float | None, why: str, left: int | None = None) ->
     return {"status": status, "checkedAt": _iso(at), "why": why, "left": left}
 
 
+def _good_for(state: dict[str, Any]) -> int:
+    """How old the last complete check may be, in seconds. 0: not to be used at all, because the store refused us,
+    or an owner has just allowed checks again and none has been tried yet."""
+    if state.get("blocked"):
+        return 0
+    return STALE_S if state.get("ok") else GRACE_S if state.get("tried") else 0
+
+
 def _look(pid: str, t: dict[str, Any], now: float) -> dict[str, Any]:
     hand = t["manual"].get(pid)
     if hand and (hand["status"] == OUT or now - hand["at"] < MANUAL_IN_S):
@@ -73,7 +82,8 @@ def _look(pid: str, t: dict[str, Any], now: float) -> dict[str, Any]:
         return _answer(UNKNOWN, at, "blocked")
     if at is None:
         return _answer(UNKNOWN, None, "never_checked")
-    if not state.get("ok"):
+    good_for = _good_for(state)
+    if not good_for:
         return _answer(UNKNOWN, at, "failed")
     m = t["matches"].get(pid)
     if not m or not m.get("key"):
@@ -82,8 +92,8 @@ def _look(pid: str, t: dict[str, Any], now: float) -> dict[str, Any]:
         return _answer(UNKNOWN, at, "failed")  # the recheck at checkout didn't get an answer
     item = menu["items"].get(m["key"])
     at = max(at, (item or {}).get("at", 0))
-    if now - at > STALE_S:
-        return _answer(UNKNOWN, at, "stale")
+    if now - at > good_for:
+        return _answer(UNKNOWN, at, "stale" if state.get("ok") else "failed")
     if item and item["qty"] is None:
         return _answer(UNKNOWN, at, "no_count")
     left = item["qty"] if item else 0  # matched before and gone from a complete menu: they've stopped selling it
@@ -135,7 +145,10 @@ def _failed(e: sources.Failed) -> dict[str, Any]:
     kv.save(STATE, state)
     _forget()
     if not told:  # once when it starts, not every half hour
-        _tell_owners(f"Val couldn't check stock: {e} Shoppers see everything as out of stock, except what's set by hand. "
+        left = 0 if blocked else GRACE_S - (time.time() - (kv.fetch(MENU) or {}).get("at", 0))
+        _tell_owners(f"Val couldn't check stock: {e} "
+                     + (f"For the next {max(1, round(left / 60))} minutes shoppers still see the last count, and an order only goes through if a fresh check of its items works. After that, everything not set by hand shows as out of stock. "
+                        if left > 0 else "Shoppers see everything as out of stock, except what's set by hand. ")
                      + ("Checks have stopped until an owner allows them again on the Stock page." if blocked else "It tries again every 30 minutes, or use Check now on the Stock page."))
     return {k: v for k, v in state.items() if k != "told"}
 
@@ -211,7 +224,7 @@ def recheck(pids: list[str]) -> None:
     if not source:
         return
     t, now = _tables(), time.time()
-    if t["state"].get("blocked") or not t["state"].get("ok") or t["menu"].get("source") != source.name:
+    if not _good_for(t["state"]) or t["menu"].get("source") != source.name:
         return  # already unknown
     want = {}
     for pid in pids:

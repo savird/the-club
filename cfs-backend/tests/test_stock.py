@@ -116,7 +116,12 @@ class Unknown(Base):
         self.assertEqual(self.is_(A)[0], "in_stock")
         self.menu.fail = 500
         self.check()
+        self.later(service.STALE_S + 1)
+        self.assertEqual((self.is_(A), self.is_(B)), (("in_stock", "live"), ("out_of_stock", "live")))  # the last good check, for 2 hours
+        self.later(service.GRACE_S - service.STALE_S)
         self.assertEqual(self.is_(A), ("unknown", "failed"))
+        kv.delete(service.MENU)
+        self.assertEqual(self.is_(A), ("unknown", "never_checked"))  # nothing good to go back to
         self.menu.fail = None
         self.check()
         self.assertEqual(self.is_(A)[0], "in_stock")
@@ -230,6 +235,7 @@ class Blocked(Base):
             self.check(), self.check()
             self.assertEqual([c.args[0]["phone"] for c in text.call_args_list], owners)
             self.assertIn("HTTP 500", text.call_args.args[1])
+            self.assertIn("next 120 minutes shoppers still see the last count", text.call_args.args[1])
             self.menu.fail = None
             text.reset_mock(), self.check(), self.check()
             self.assertEqual(text.call_count, len(owners))
@@ -357,6 +363,25 @@ class Checkout(Base):
         with self.assertRaisesRegex(ordering.Refused, "Only 1 of"):
             await self.order((A, 2))
         self.assertTrue((await self.order((A, 1)))["id"])
+
+    async def test_after_a_failed_check_an_order_needs_a_fresh_answer(self):
+        self.check()
+        self.later(3600)
+        self.menu.fail = 500
+        self.check()
+        self.assertEqual(self.is_(A)[0], "in_stock")  # still shown
+        with self.assertRaisesRegex(ordering.Refused, "is out of stock"):
+            await self.order((A, 1))
+        self.assertEqual(orders.all_orders(), [])
+        self.menu.fail, self.menu.products[0] = None, listed(A, 0)  # the site is back, and it sold out meanwhile
+        kv.change(service.MENU, lambda m: {k: v for k, v in m.items() if k != "unsure"})
+        with self.assertRaisesRegex(ordering.Refused, "is out of stock"):
+            await self.order((A, 1))
+        self.menu.products[0] = listed(A, 3)
+        self.later(service.RECHECK_S), kv.change(service.MENU, lambda m: {**m, "items": {k: {**i, "at": 0, "qty": 5} for k, i in m["items"].items()}})
+        n = len(self.menu.asked)
+        self.assertTrue(await self.order((A, 1)))
+        self.assertEqual(len(self.menu.asked), n + 1)  # it did ask
 
     async def test_a_recheck_that_fails_refuses(self):
         self.check()

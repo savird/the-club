@@ -22,7 +22,10 @@ names or details of ours, and tests can't reach the site.
   The check at checkout doesn't: a customer is waiting.
 - If it still fails, the owners get one text, and another when checks work again.
 - A refusal (HTTP 401, 403, 429, 451, or a CAPTCHA) stops all checks until an owner allows them again at /admin/stock.
-- A failed check, one over 45 minutes old, no match, or no count shown: `unknown`.
+- After a failed check, shoppers still see the last good one until it's 2 hours old (the user's decision, December 28,
+  2026). An order still needs a fresh answer about its items: if that fails too, it's refused.
+- `unknown`: a refusal, a last good check over 2 hours old (45 minutes if checks just stopped running), no match, or no
+  count shown.
 - To shoppers, `unknown` is out of stock: it's still shown, says "Out of stock", and can't be added or ordered, on the
   website or with Val. Only the team sees "Unknown". So with no source on, the whole shop says "Out of stock".
 
