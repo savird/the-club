@@ -109,7 +109,7 @@ final class MockAPI: DriverAPI {
         }
         o = Order(id: o.id, status: status, steps: steps, customer: o.customer, customer_full: o.customer_full, address_label: o.address_label,
                   address_line: o.address_line, location: o.location, pickup: o.pickup, day: o.day, slot: o.slot, items: o.items, units: o.units,
-                  miles: o.miles, minutes: o.minutes, pay: o.pay, problem: problem, finished_at: now)
+                  miles: o.miles, minutes: o.minutes, pay: o.pay, problem: problem, finished_at: now, unread: 0)
         orders[id] = o
         return o
     }
