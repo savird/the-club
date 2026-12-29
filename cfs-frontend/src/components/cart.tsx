@@ -2,7 +2,8 @@
 
 import { useRef } from "react";
 import { Minus, Plus, X } from "lucide-react";
-import { BOX, bundleFor, byId, MEMBER_SAVE_PCT, money, SERVICE_FEE_PCT, unitPrice, type Product } from "@/lib/data";
+import { BOX, bundleFor, byId, cardBrand, facts, MEMBER_SAVE_PCT, money, SERVICE_FEE_PCT, unitPrice, type Product } from "@/lib/data";
+import { canAdd, stockLabel, stockOf } from "@/lib/stock";
 import { itemTotals } from "@/lib/pricing";
 import { ProductArt } from "./ProductArt";
 import { useSession } from "@/lib/session";
@@ -58,7 +59,10 @@ export function Stepper({
   qty,
   onChange,
   label,
+  noMore = false,
 }: {
+  /** Out of stock: it can go down or be removed, not up. */
+  noMore?: boolean;
   qty: number;
   onChange: (q: number) => void;
   label: string;
@@ -81,8 +85,9 @@ export function Stepper({
         {qty}
       </span>
       <button
-        className="grid h-full w-8 place-items-center text-[var(--color-muted)] hover:text-[var(--color-ivory)]"
+        className="grid h-full w-8 place-items-center text-[var(--color-muted)] hover:text-[var(--color-ivory)] disabled:opacity-30"
         onClick={() => onChange(qty + 1)}
+        disabled={noMore}
         aria-label="Increase quantity"
       >
         <Plus size={14} />
@@ -142,8 +147,9 @@ export function CartLine({
           <div className="min-w-0">
             <p className="truncate text-[14px] font-medium">{p.name}</p>
             <p className="text-[12px] text-[var(--color-muted)]">
-              {p.brand} · {p.format}
+              {facts(cardBrand(p), p.format)}
             </p>
+            {!canAdd(p) && <p className="mt-0.5 text-[12px] text-[var(--color-clay)]" data-stock={stockOf(p)}>{stockLabel(p)}</p>}
           </div>
           <button
             onClick={removeSoftly}
@@ -154,7 +160,7 @@ export function CartLine({
           </button>
         </div>
         <div className="mt-2 flex items-end justify-between">
-          <Stepper qty={line.qty} onChange={onQty} label={p.name} />
+          <Stepper qty={line.qty} onChange={onQty} label={p.name} noMore={!canAdd(p)} />
           <LinePrice p={p} qty={line.qty} />
         </div>
       </div>
@@ -247,12 +253,12 @@ export function SavingsBreakdown({
         </div>
         {t.boxed ? (
           <div className="flex items-center justify-between gap-3" data-box-line>
-            <dt className="flex items-center gap-2.5">{chip(`−${BOX.pct}%`)} Box of {t.count}</dt>
+            <dt className="flex items-center gap-2.5">{chip(`−${BOX.pct}%`)} Box discount</dt>
             <dd className="tnum font-medium text-[var(--color-brass)]">−{money(t.box)}</dd>
           </div>
         ) : (
           <div className="flex items-center justify-between gap-3 text-[var(--color-muted)]">
-            <dt className="flex items-center gap-2.5">{chip(`−${BOX.pct}%`, false)} Box</dt>
+            <dt className="flex items-center gap-2.5">{chip(`−${BOX.pct}%`, false)} Box discount</dt>
             <dd className="text-[13px]">Add {t.toBox} more to unlock</dd>
           </div>
         )}
