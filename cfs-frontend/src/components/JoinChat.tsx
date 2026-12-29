@@ -16,7 +16,7 @@ export function JoinChat() {
 
   return (
     <div className="mx-auto flex w-full max-w-[460px] flex-col text-[15px] leading-snug text-[#FAF9F6]">
-      <div className="mb-6 flex items-center gap-3 [@media(max-height:760px)]:hidden">
+      <div className="mb-6 flex items-center gap-3 [@media(max-height:800px)]:hidden">
         <ValAvatar size={44} />
         <div>
           <p className="font-medium">Val</p>
@@ -37,7 +37,7 @@ export function JoinChat() {
           </li>
         ))}
       </ul>
-      <div className="flex flex-col [@media(max-height:760px)]:hidden">
+      <div className="flex flex-col [@media(max-height:800px)]:hidden">
         <Bubble mine at={3}>{shortName(chosen)}, please.</Bubble>
         <Bubble at={4}>Done, it’s in your cart for ${chosen.member_price.toFixed(2)}.</Bubble>
       </div>
