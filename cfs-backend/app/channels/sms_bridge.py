@@ -16,6 +16,7 @@ only in one-to-one threads (group chats are skipped). Nothing else in Messages i
 Conversations live in memory only and are gone when the bridge stops.
 """
 import asyncio
+import datetime as dt
 import json
 import logging
 import os
@@ -27,6 +28,7 @@ from typing import Any, AsyncIterator, Callable
 from app.store import accounts
 from app.store import admins
 from app.store import cart_store
+from app.store import join_text
 from app.store import kv
 from app.store import orders
 from app.core import config
@@ -119,6 +121,25 @@ def _allowed(handle: str) -> bool:
     """May Val answer this number? A store error is raised, so a text is never dropped as a stranger's."""
     listed = handle.lower() in {a.lower() for a in ALLOW} if "@" in handle else _digits(handle) in {_digits(a) for a in ALLOW if "@" not in a}
     return listed or accounts.by_phone(handle) is not None or admins.get(handle, strict=True) is not None
+
+
+def join_text_needed() -> bool:
+    """Joining takes a text from their number wherever Val can get one: on the live site, and in rehearsals given a number."""
+    return bool(NORA_NUMBER) and (state["active"] or DRY_RUN)
+
+
+def look_for_join_text(phone: str) -> None:
+    """Sendblue doesn't always deliver a text, so while someone waits to finish joining, ask it (every few seconds at most)."""
+    if not HOSTED or not state["active"] or not kv.claim("club:sms:look", 4):
+        return
+    since = join_text.expect(phone)["since"]
+    try:
+        for m in sendblue_sms.recent_inbound(25):
+            sender = m.get("from_number") or m.get("number") or ""
+            if _digits(sender) == _digits(phone) and dt.datetime.fromisoformat(m["date_sent"].replace("Z", "+00:00")).timestamp() >= since - 60:
+                join_text.heard(sender)
+    except (RuntimeError, OSError, KeyError, ValueError, AttributeError) as ex:
+        log.warning("couldn't look for a joining text: %s", ex)
 
 
 def learn_public_url(origin: str) -> None:
@@ -681,6 +702,8 @@ async def handle_incoming(turn: TurnFn, handle: str, text: str, message_id: str 
     global _turn
     _turn = turn
     text = (text or "").strip()
+    if handle:
+        join_text.heard(handle)
     if not text or not handle:
         return False
     seen = f"club:sms:seen:{message_id}"
@@ -716,8 +739,6 @@ async def handle_incoming(turn: TurnFn, handle: str, text: str, message_id: str 
 
 async def catch_up(turn: TurnFn, max_age_s: int = 30 * 60) -> int:
     """Hosted: answer recent texts Sendblue never delivered to the webhook (runs every 15 minutes)."""
-    import datetime as dt
-
     try:
         keep_webhook_on_main_domain()
     except Exception as ex:
@@ -740,6 +761,7 @@ def receive_webhook(provider: str, handle: str, text: str, message_id: str = "")
     """A text that arrived on the Twilio or Sendblue webhook. Only allowed numbers reach Val."""
     if PROVIDER != provider or not state["active"] or not _inbox or not text.strip():
         return False
+    join_text.heard(handle)
     if message_id:
         if message_id in _seen or not kv.claim(f"club:sms:seen:{message_id}", 60 * 60 * 24 * 3):
             return False  # the service sent it twice
@@ -755,6 +777,7 @@ def inject(handle: str, text: str) -> None:
     """Dry run only: pretend `handle` texted `text`."""
     if not DRY_RUN:
         raise RuntimeError("inject works only with NORA_SMS_DRY_RUN=1")
+    join_text.heard(handle)
     if not _allowed(handle):
         raise RuntimeError(f"{handle} is not allowed to text Val (no account has it, and it isn't in NORA_SMS_ALLOW)")
     if not state["active"]:

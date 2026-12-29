@@ -66,6 +66,27 @@ export function MembershipFlow({
       .then((d) => d.nora_number && setValNumber(d.nora_number))
       .catch(() => {});
   }, []);
+  // the last step waits for a text from their number to Val, which the server listens for
+  const [texted, setTexted] = useState(false);
+  const ticket = joining?.ticket ?? "";
+  useEffect(() => setTexted(false), [ticket]);
+  const expired = useRef<(message: string) => void>(() => {});
+  useEffect(() => { expired.current = startOver; });
+  useEffect(() => {
+    if (step !== 2 || texted || !ticket) return;
+    let over = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const ask = async () => {
+      const r = await accountStep<{ came: boolean; number: string }>("text/state", { ticket });
+      if (over) return;
+      if (r.number) setValNumber(r.number);
+      if (r.came) return setTexted(true);
+      if (/timed out/.test(r.message)) return expired.current(r.message);
+      timer = setTimeout(() => void ask(), 2000);
+    };
+    void ask();
+    return () => { over = true; clearTimeout(timer); };
+  }, [step, texted, ticket]);
   const problems = {
     name: fullName.trim() ? "" : "Enter your full name.",
     email: !/^\S+@\S+\.\S+$/.test(email.trim()) ? "Enter an email address, like name@example.com." : "",
@@ -302,6 +323,11 @@ export function MembershipFlow({
                     +1 {formatPhone(valNumber)}
                   </a>
                 )}
+                {valNumber && (
+                  <p role="status" className="mt-4 flex items-center gap-2 text-[14px] font-medium">
+                    {texted ? <><Check size={16} strokeWidth={2.5} className="shrink-0 text-[var(--color-sage)]" aria-hidden /> Got your text</> : `Text her from ${formatPhone(mobile)} to finish joining.`}
+                  </p>
+                )}
               </div>
               {valNumber && <TextValCode number={valNumber} className="mx-auto sm:mx-0" />}
             </div>
@@ -318,7 +344,7 @@ export function MembershipFlow({
         ) : (
           <span />
         )}
-        <button className="btn btn-lg btn-primary min-w-[180px]" disabled={busy || (step === 1 && !idCheck.passed && !phonePassed)} {...(step === 0 ? { type: "submit" as const, form: "join-account" } : { onClick: () => void next() })}>
+        <button className="btn btn-lg btn-primary min-w-[180px]" disabled={busy || (step === 1 && !idCheck.passed && !phonePassed) || (step === 2 && !texted)} {...(step === 0 ? { type: "submit" as const, form: "join-account" } : { onClick: () => void next() })}>
           {step === STEPS.length - 1 ? (
             <>
               <Lock size={16} aria-hidden /> {busy ? "One moment…" : "Start membership"}

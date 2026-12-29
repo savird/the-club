@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, Lock, MapPin, Plus, Repeat } from "lucide-react";
-import { DELIVERY_SLOTS, PERSONA, SERVICE_FEE_PCT, SUBSCRIBE, byId, cardBrand, everyLabel, facts, limitProblem, money } from "@/lib/data";
+import { BOX, DELIVERY_SLOTS, MEMBER_SAVE_PCT, PERSONA, SERVICE_FEE_PCT, SUBSCRIBE, byId, cardBrand, everyLabel, facts, limitProblem, money } from "@/lib/data";
 import { canAdd, stockLabel, stockOf } from "@/lib/stock";
 import { orderTotals } from "@/lib/pricing";
 import { isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
@@ -592,7 +592,28 @@ export default function Checkout() {
               <h2 className="display text-[26px]">Summary</h2>
               {/* every line here adds up to the total (lib/pricing.ts) */}
               <dl className="mt-5 space-y-3 text-[15px]" data-totals>
-                <div className="flex justify-between gap-4" data-line="items">
+                {/* each item at retail, then what each discount takes off, down to the items' price */}
+                {!cartUnknown && lines.map((l) => {
+                  const p = byId(l.id);
+                  return (
+                    <div key={l.id} className="flex justify-between gap-4" data-breakdown="item">
+                      <dt className="min-w-0">{p.name}{l.qty > 1 && <span className="whitespace-nowrap text-[var(--color-muted)]"> {l.qty} × {money(p.retail_price)}</span>}</dt>
+                      <dd className="tnum">{money(p.retail_price * l.qty)}</dd>
+                    </div>
+                  );
+                })}
+                {!cartUnknown && ([
+                  [`Member prices (${MEMBER_SAVE_PCT}% off)`, o.retail - o.base - o.bundle],
+                  ["Bundle price", o.bundle],
+                  [`Box discount (${BOX.pct}% off)`, o.box],
+                  [`Subscribe & Save (${SUBSCRIBE.pct}% off)`, o.subscribe],
+                ] as const).map(([k, v]) => v >= 0.005 && (
+                  <div key={k} className="flex justify-between gap-4" data-breakdown="discount">
+                    <dt className="text-[var(--color-muted)]">{k}</dt>
+                    <dd className="tnum text-[var(--color-brass)]">−{money(v)}</dd>
+                  </div>
+                ))}
+                <div className={`flex justify-between gap-4 ${cartUnknown ? "" : "border-t border-[var(--color-hairline)] pt-3"}`} data-line="items">
                   <dt className="text-[var(--color-muted)]">Items{cartUnknown ? "" : ` (${o.count})`}, after discounts</dt>
                   <dd className="tnum">{amount(o.items)}</dd>
                 </div>

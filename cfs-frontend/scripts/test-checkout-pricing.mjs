@@ -46,7 +46,12 @@ async function checkout(name, m, viewport) {
   const amount = async (k) => Number((await p.locator(`[data-line="${k}"] dd`).innerText()).replace(/[^\d.]/g, ""));
   const lines = async () => Object.fromEntries(await Promise.all(["items", "fee", "tip", "tax", "total"].map(async (k) => [k, await amount(k)])));
   const adds = (l, off = 0) => Math.round((l.items - off + l.fee + l.tip + l.tax) * 100) === Math.round(l.total * 100);
+  // every item at retail, less each discount, comes to the items' price
+  const breakdown = async () => (await p.locator("[data-breakdown]").evaluateAll((els) => els.map((e) => [e.dataset.breakdown, e.querySelector("dt").innerText, Number(e.querySelector("dd").innerText.replace(/[^\d.]/g, ""))])));
+  const arrives = (rows, items) => Math.round(rows.reduce((n, [kind, , v]) => n + (kind === "item" ? v : -v), 0) * 100) === Math.round(items * 100);
   let l = await lines();
+  let rows = await breakdown();
+  ok(rows.filter(([k]) => k === "item").length === CART.length && rows.some(([, t]) => /^Member prices/.test(t)) && rows.some(([, t]) => /^Box discount/.test(t)) && arrives(rows, l.items), `${name}: the items and discounts shown add up to the items' price (${rows.map(([, t, v]) => `${t} ${v}`).join("; ")})`);
   ok(l.items === 57.75 && l.fee === 2.89 && l.tip === 10.4 && l.tax === 14.5 && l.total === 85.54, `${name}: shows the approved amounts`);
   ok((await p.getByRole("tablist", { name: "Delivery day" }).getByRole("tab").allInnerTexts()).join() === "Today" && (await p.locator('[data-val^="slot-"]').allInnerTexts()).join() === "11am - 1pm" && (await p.locator('input[name="slot"]').isChecked()), `${name}: the only delivery window is Today, 11am - 1pm, already picked`);
   const text = await p.locator("main").innerText();
@@ -55,6 +60,8 @@ async function checkout(name, m, viewport) {
   await p.getByRole("switch").check({ force: true });
   l = await lines();
   ok(l.items === 54.86 && l.total === 81.24 && adds(l), `${name}: Subscribe & Save takes 5% off after the box`);
+  rows = await breakdown();
+  ok(rows.some(([, t]) => /^Subscribe & Save/.test(t)) && arrives(rows, l.items), `${name}: so do they with Subscribe & Save`);
   await p.getByText("Custom", { exact: true }).click();
   await p.getByLabel("Custom tip in dollars").fill("7.25");
   l = await lines();

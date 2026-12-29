@@ -5,6 +5,7 @@
 //        id        checks a photo of their ID (nothing is stored)
 //        id/phone  a code for taking those photos on a phone; /state is how the phone is doing (both for the computer),
 //                  /open and /photos are the phone's own, and need nothing but the code
+//        text/state  whether their text to Val has come, which joining needs
 //        join      makes the account and signs them in
 //        code      a forgotten password: Val texts a code to the account's number
 //        verify    the code, which allows a new password
@@ -43,7 +44,7 @@ export async function POST(req: Request, { params }: Params) {
   const body = await req.text();
   // an owner who is signed in to the dashboard may join with a sample ID
   if (step === "start" || step === "id") return agentProxy(`/account/${step}`, { method: "POST", body, headers: { ...memberHeaders(req), ...adminHeaders(req) } });
-  if (["id/phone", "id/phone/state", "id/phone/open", "id/phone/photos"].includes(step)) return agentProxy(`/account/${step}`, { method: "POST", body, headers: callerHeaders(req) });
+  if (["id/phone", "id/phone/state", "id/phone/open", "id/phone/photos", "text/state"].includes(step)) return agentProxy(`/account/${step}`, { method: "POST", body, headers: callerHeaders(req) });
   if (["code", "verify", "addresses"].includes(step)) return memberProxy(req, `/account/${step}`, { method: "POST", body });
   if (!["login", "join", "password"].includes(step)) return unknown();
   try {

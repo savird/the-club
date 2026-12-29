@@ -1,6 +1,7 @@
 """A customer's own account: signing in, joining, a new password, their details, addresses and orders.
 
-Joining goes: a username, password and mobile number (/start), the ID check (/id), then /join makes the account.
+Joining goes: a username, password and mobile number (/start), the ID check (/id), a text to Val from that
+number (/text/state), then /join makes the account.
 On a computer, a code can hand the ID photos to their phone (/id/phone); the phone has no other way in.
 Each step is remembered here under a ticket, so the page can't skip one or claim it passed.
 A forgotten password goes: a code texted to the account's number (/code, /verify), then /password.
@@ -17,7 +18,7 @@ from app.agent import verify as id_check
 from app.api import verify as id_api
 from app.channels import sms_bridge
 from app.core import admin_auth, codes, member_auth, passwords
-from app.store import accounts, admins, orders
+from app.store import accounts, admins, join_text, orders
 
 router = APIRouter(prefix="/account")
 
@@ -158,6 +159,7 @@ def begin(req: Start, x_club_visitor: str = Header(default=""), x_admin_session:
         wrong.append(passwords.Problem("phone", HAS_ACCOUNT, 409))
     if wrong:
         return _wrong(*wrong)
+    join_text.expect(d)
     before = member_auth.ticket(req.ticket) or {}
     member_auth.end_ticket(req.ticket)
     return {"ticket": member_auth.new_ticket({"phone": d, "username": name, "hash": passwords.hashed(req.password),
@@ -283,6 +285,23 @@ async def phone_photos(req: PhonePhotos, x_club_visitor: str = Header(default=""
     return {"passed": result["ok"], "problems": result["problems"]}
 
 
+class TextState(BaseModel):
+    ticket: str = Field(max_length=60)
+
+
+@router.post("/text/state")
+def text_state(req: TextState):
+    """The page asks whether their text to Val has come, and which number to send it to."""
+    t = member_auth.ticket(req.ticket)
+    if not t:
+        return _say(401, GONE)
+    needed = sms_bridge.join_text_needed()
+    if needed and not join_text.came(t["phone"]):
+        join_text.expect(t["phone"])
+        sms_bridge.look_for_join_text(t["phone"])
+    return {"needed": needed, "came": not needed or join_text.came(t["phone"]), "number": sms_bridge.NORA_NUMBER}
+
+
 class Join(BaseModel):
     ticket: str = Field(max_length=60)
     email: str = Field(max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -297,6 +316,8 @@ def join(req: Join):
     passed = t.get("id_check") or {}
     if not passed.get("ok"):
         return _say(409, "Your ID needs to be checked before you can join.")
+    if sms_bridge.join_text_needed() and not join_text.came(t["phone"]):
+        return _say(409, "Text Val from the mobile number you entered to finish joining.")
     first, _, last = passed["name"].partition(" ")
     a = accounts.create(t["phone"], first=first, last=last.strip(), email=req.email, plan=f"Val {req.plan}", id_checked_at=passed["at"],
                         mid=t["mid"], username=t["username"], hashed=t["hash"]) \
@@ -305,6 +326,7 @@ def join(req: Join):
         return _wrong(passwords.Problem("username", TAKEN, 409) if accounts.login(t["username"]) else passwords.Problem("phone", HAS_ACCOUNT, 409))
     token = member_auth.start(a)
     member_auth.end_ticket(req.ticket)
+    join_text.done(a["phone"])
     return {"token": token, "account": view(a)}
 
 

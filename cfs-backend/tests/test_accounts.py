@@ -5,7 +5,7 @@ from unittest import mock
 
 from app.channels import sms_bridge
 from app.core import passwords
-from app.store import accounts, kv, orders
+from app.store import accounts, join_text, kv, orders
 from tests import people
 from tests.test_admin_access import OWNER, Base, api
 
@@ -345,3 +345,77 @@ class Trip(Base):
 class Phones(Base):
     def test_one_account_per_number(self):
         self.assertIsNone(accounts.create(people.PHONES["scott"], first="X", last="Y", email="x@example.com", plan="Val Monthly", id_checked_at=1.0))
+
+
+class TextToJoin(JoinSteps):
+    """Joining takes a text to Val from the number they gave."""
+
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(sms_bridge, "NORA_NUMBER", "+16025550100")
+        p.start()
+        self.addCleanup(p.stop)
+
+    def state(self, t):
+        return api.post("/account/text/state", json={"ticket": t}).json()
+
+    def test_no_account_until_their_number_texts(self):
+        t = self.ticket()
+        self.check_id(t)
+        self.assertEqual(self.state(t), {"needed": True, "came": False, "number": "+16025550100"})
+        for other in ("+16025550178", "new@example.com", "+446025550177"):
+            join_text.heard(other)
+        self.assertFalse(self.state(t)["came"])
+        r = self.finish(t)
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("Text Val from the mobile number", r.json()["message"])
+        self.assertIsNone(accounts.by_phone(NEW))
+        join_text.heard(NEW)
+        self.assertTrue(self.state(t)["came"])
+        self.assertEqual(self.finish(t).status_code, 200)
+        self.assertFalse(join_text.came(NEW))  # not kept once they've joined
+
+    def test_a_text_only_counts_while_joining_and_survives_going_back(self):
+        join_text.heard(NEW)  # before they started: not noted at all
+        self.assertFalse(any(k.startswith(join_text.KEY) for k in kv._mem))
+        t = self.ticket()
+        self.assertFalse(self.state(t)["came"])
+        join_text.heard("(602) 555-0177")
+        again = self.ticket(ticket=t, username="Newer.Person")
+        self.assertTrue(self.state(again)["came"])
+        other = self.ticket(ticket=again, phone="+16025550179")  # a different number needs its own text
+        self.assertFalse(self.state(other)["came"])
+
+    def test_the_text_is_heard_where_sendblue_sends_it(self):
+        t = self.ticket()
+        with mock.patch.object(sms_bridge, "HOSTED", True), mock.patch.object(sms_bridge.sendblue_sms, "SECRET", "made-up"):
+            key = sms_bridge.sendblue_sms.webhook_key()
+            body = {"from_number": NEW, "content": "Hi Val", "message_handle": "join-1", "is_outbound": False}
+            self.assertEqual(api.post("/sms/sendblue", headers={"x-sendblue-key": "wrong"}, json=body).status_code, 403)
+            self.assertFalse(join_text.came(NEW))
+            self.assertEqual(api.post("/sms/sendblue", headers={"x-sendblue-key": key}, json={**body, "is_outbound": True}).status_code, 200)
+            self.assertFalse(join_text.came(NEW))
+            self.assertEqual(api.post("/sms/sendblue", headers={"x-sendblue-key": key}, json=body).status_code, 200)
+        self.assertTrue(self.state(t)["came"])
+        self.assertEqual(sms_bridge.state["outbox"], [])  # still a stranger: not answered
+
+    def test_a_text_sendblue_didnt_deliver_is_looked_for(self):
+        import datetime as dt
+        t = self.ticket()
+        at = lambda s: (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=s)).isoformat().replace("+00:00", "Z")  # noqa: E731
+        rows = [{"from_number": NEW, "date_sent": at(-3600)}, {"from_number": "+16025550178", "date_sent": at(1)}, {"from_number": NEW}]
+        with mock.patch.object(sms_bridge, "HOSTED", True), mock.patch.dict(sms_bridge.state, active=True), \
+                mock.patch.object(sms_bridge.sendblue_sms, "recent_inbound", lambda n: rows) as _:
+            self.assertFalse(self.state(t)["came"])  # an old text, and someone else's
+            rows.insert(0, {"from_number": NEW, "date_sent": at(1)})
+            self.assertFalse(self.state(t)["came"])  # Sendblue isn't asked again within seconds
+            kv.delete("club:sms:look")
+            self.assertTrue(self.state(t)["came"])
+        with mock.patch.object(sms_bridge, "HOSTED", True), mock.patch.dict(sms_bridge.state, active=True), \
+                mock.patch.object(sms_bridge.sendblue_sms, "recent_inbound", side_effect=RuntimeError("down")):
+            kv.delete("club:sms:look")
+            other = self.ticket(phone="+16025550179", username="Other.One")
+            self.assertFalse(self.state(other)["came"])  # Sendblue being down is not an error for them
+
+    def test_a_ticket_that_ended(self):
+        self.assertEqual(api.post("/account/text/state", json={"ticket": "nope"}).status_code, 401)

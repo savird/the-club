@@ -14,16 +14,18 @@ const pct = (c: number, p: number) => Math.floor((c * Math.round(p * 100) + 5000
 export function itemTotals(lines: Qty[], subscribed = false) {
   let retail = 0;
   let base = 0;
+  let bundle = 0; // what a bundle price takes off, already in `base`
   let count = 0;
   for (const l of lines) {
     const p = byId(l.id);
     retail += cents(p.retail_price) * l.qty;
     base += cents(unitPrice(p, l.qty)) * l.qty;
+    bundle += (cents(p.member_price) - cents(unitPrice(p, l.qty))) * l.qty;
     count += l.qty;
   }
   const box = count >= BOX.size ? pct(base, BOX.pct) : 0;
   const subscribe = subscribed ? pct(base - box, SUBSCRIBE.pct) : 0;
-  return { retail: retail / 100, base: base / 100, box: box / 100, subscribe: subscribe / 100, items: (base - box - subscribe) / 100, count };
+  return { retail: retail / 100, base: base / 100, bundle: bundle / 100, box: box / 100, subscribe: subscribe / 100, items: (base - box - subscribe) / 100, count };
 }
 
 /** The whole order. `tip` is a percentage of the discounted items, or an amount. A free promo code makes it all $0. */
