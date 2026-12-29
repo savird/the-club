@@ -6,6 +6,7 @@ import { JoinArrival } from "@/components/JoinTransition";
 import { PERSONA } from "@/lib/data";
 import { useSession, useMember } from "@/lib/session";
 import { ValAvatar, Wordmark } from "@/components/brand";
+import { JoinChat } from "@/components/JoinChat";
 import { MembershipFlow } from "@/components/membership/MembershipFlow";
 
 export default function Join() {
@@ -17,11 +18,10 @@ export default function Join() {
     <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       {/* Atmosphere panel */}
       <aside className="relative hidden overflow-hidden lg:sticky lg:top-0 lg:block lg:h-dvh lg:self-start" aria-hidden>
-        {/* a still from the estate film, the same image the home page opens on */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/media/hero-poster.jpg" alt="" className="absolute inset-0 size-full scale-[1.08] object-cover object-[60%_50%] motion-safe:animate-[fade-in_1400ms_var(--ease-out)_both]" />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(17_17_17/0.2)_0%,rgb(17_17_17/0.15)_45%,rgb(17_17_17/0.72)_100%)]" />
-        <div className="absolute inset-x-12 bottom-12 text-[#FAF9F6]">
+        <div className="absolute inset-0 flex flex-col bg-[#171614] px-12 py-12 text-[#FAF9F6]">
+          <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden pb-8">
+            <JoinChat />
+          </div>
           <p className="display max-w-[14ch] text-[56px] leading-[1.02]">Join Val.</p>
           <p className="mt-5 max-w-[36ch] text-[15px] text-[#FAF9F6]/80">
             A few minutes: a username and password, your ID and a plan. We don’t keep the photos of your ID.
