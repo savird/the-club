@@ -1,14 +1,15 @@
 // The first page, "Shop everything", product cards and checkout labels, on phone, tablet and desktop, light and dark.
-// Same throwaway setup as test-bag-remove.mjs. SHOTS=<folder> saves screenshots. ONLY=home|shop|checkout runs one part.
+// Same throwaway setup as test-bag-remove.mjs. SHOTS=<folder> saves screenshots. ONLY=home|shop|drawer|checkout runs one part.
+// The drawer is also checked in WebKit (npx playwright install webkit). ENGINE=chrome|webkit picks one.
 // ONLY=refused needs a backend with no stock source, and a site just started on it:
 //   .venv/bin/python -m tests.browser_server 8232 http://localhost:3232 8932 off
 // UNKNOWN=<id> and MISSING=<id> name products whose stock the backend reports as unknown, or not at all.
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { adminHeader } from "./admin-sign-in.mjs";
 import { customer, signInAs } from "./customer-sign-in.mjs";
 const U = process.env.SITE ?? "http://localhost:3203";
 const A = process.env.AGENT ?? "http://127.0.0.1:8203";
-const { SHOTS, ONLY, UNKNOWN, MISSING } = process.env;
+const { SHOTS, ONLY, UNKNOWN, MISSING, ENGINE } = process.env;
 const inStock = (p) => p.stock?.status === "in_stock";
 const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok   " : "FAIL ", m); };
 const sms = await fetch(`${A}/sms/status`).then((r) => r.json()).catch(() => ({}));
@@ -19,8 +20,8 @@ const OLD = /val['’]s club|the club|\bnora\b|copper ?state|shop the house|memb
 const SIZES = [[375, 667], [375, 812], [768, 1024], [1440, 900]];
 const b = await chromium.launch({ channel: "chrome" });
 
-async function open(path, [width, height], { dark = false, reducedMotion = "no-preference", who } = {}) {
-  const ctx = await b.newContext({ viewport: { width, height }, reducedMotion, hasTouch: width < 1000, isMobile: width < 1000 });
+async function open(path, [width, height], { dark = false, reducedMotion = "no-preference", who, browser = b } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion, hasTouch: width < 1000, isMobile: width < 1000 });
   if (who) await signInAs(ctx, U, who);
   await ctx.addInitScript(() => localStorage.setItem("club-age-ok", "1"));
   const p = await ctx.newPage();
@@ -232,7 +233,71 @@ async function refused() {
   await p.context().close();
 }
 
-const parts = { home, shop, checkout };
+/** Fixed elements stuck to something other than the screen, because a wrapper around them is transformed. */
+const stuck = (p) => p.evaluate(() => [...document.querySelectorAll("body *")].filter((el) => getComputedStyle(el).position === "fixed").flatMap((el) => {
+  for (let a = el.parentElement; a; a = a.parentElement) {
+    const c = getComputedStyle(a);
+    if ([c.transform, c.translate, c.scale, c.rotate, c.perspective, c.filter, c.backdropFilter ?? "none"].some((v) => v && v !== "none") || /paint|layout|strict|content/.test(c.contain) || /transform|filter/.test(c.willChange)) return [`${el.className} in ${a.className}`.slice(0, 160)];
+  }
+  return [];
+}));
+
+/** The filters below 1024 px: a panel fixed to the screen, over everything, that closes every way it should. */
+async function drawer() {
+  for (const [engine, start] of [["chrome", () => b], ["webkit", () => webkit.launch()]]) {
+    if (ENGINE && ENGINE !== engine) continue;
+    const browser = await start();
+    for (const size of [[375, 812], [768, 1024], [1023, 768]]) for (const dark of [false, true]) {
+      const n = `drawer-${engine}-${size[0]}-${dark ? "dark" : "light"}`;
+      const p = await open("/shop", size, { dark, browser });
+      const opener = p.getByRole("button", { name: "Filters", exact: true }), d = p.getByRole("dialog", { name: "Filters" });
+      await p.evaluate(() => scrollTo({ top: 200, behavior: "instant" }));
+      const show = async () => { await opener.click(); await d.waitFor(); await p.waitForTimeout(400); };
+      const y = () => p.evaluate(() => scrollY);
+      await show();
+      await shot(p, n);
+      const box = await d.boundingBox();
+      ok(box.x === 0 && box.y === 0 && box.width === size[0] && box.height === size[1], `${n}: fills the screen (${box.width}x${box.height})`);
+      const [x, reset, done] = [d.locator(".icon-btn"), d.getByRole("button", { name: "Clear" }), d.getByRole("button", { name: /^Show \d+$/ })];
+      ok((await clear(x)) && (await clear(reset)) && (await clear(done)), `${n}: X, Clear and Show are in view, uncovered`);
+      const over = await d.evaluate((el) => {
+        const hit = [];
+        for (let px = 5; px < innerWidth; px += 20) for (let py = 5; py < innerHeight; py += 20) { const t = document.elementFromPoint(px, py); if (!el.contains(t)) hit.push(t?.outerHTML.slice(0, 80)); }
+        return [...new Set(hit)];
+      });
+      ok(over.length === 0, `${n}: nothing sits on top ${over.join(" ")}`);
+      const at = await y();
+      // mobile WebKit has no wheel here, so there only the lock is checked
+      if (engine === "chrome" || size[0] > 1000) { await p.mouse.move(size[0] - 10, size[1] / 2); await p.mouse.wheel(0, 600); await p.waitForTimeout(300); }
+      ok((await y()) === at && (await p.evaluate(() => getComputedStyle(document.documentElement).overflowY)) === "hidden", `${n}: the page behind stays still`);
+      const closes = { X: () => x.click(), "the grey area": () => p.mouse.click(size[0] - 10, size[1] / 2), Escape: () => p.keyboard.press("Escape"), Show: () => done.click() };
+      for (const [how, close] of Object.entries(closes)) {
+        if (!(await d.isVisible())) await show();
+        await close();
+        const gone = await d.waitFor({ state: "detached", timeout: 3000 }).then(() => true, () => false);
+        await p.waitForTimeout(100);
+        ok(gone && (await opener.evaluate((el) => el === document.activeElement)), `${n}: ${how} closes it, and focus goes back to Filters`);
+      }
+      ok((await p.evaluate(() => getComputedStyle(document.documentElement).overflowY)) !== "hidden", `${n}: the page scrolls again`);
+      if (size[0] === 1023 && !dark) {
+        await show();
+        await p.setViewportSize({ width: 1200, height: 768 });
+        ok(await d.waitFor({ state: "detached", timeout: 3000 }).then(() => p.evaluate(() => getComputedStyle(document.documentElement).overflowY !== "hidden"), () => false), `${n}: widening to desktop closes it and the page scrolls`);
+      }
+      await p.context().close();
+    }
+    if (browser !== b) await browser.close();
+  }
+  const who = await customer(A);
+  for (const path of ["/", "/shop", `/shop/${selling[0].id}`, "/account", "/checkout"]) {
+    const p = await open(path, SIZES[1], { who });
+    const bad = await stuck(p);
+    ok(bad.length === 0, `drawer: on ${path}, every fixed element is fixed to the screen ${bad.join("; ")}`);
+    await p.context().close();
+  }
+}
+
+const parts = { home, shop, drawer, checkout };
 if (ONLY === "refused") Object.assign(parts, { refused });
 await Promise.all(Object.entries(parts).filter(([k]) => !ONLY || k === ONLY).map(([k, f]) => f().catch((e) => ok(false, `${k}: ${e.message.split("\n").slice(0, 3).join(" ")}`))));
 await Promise.race([b.close(), new Promise((r) => setTimeout(r, 5000))]);
