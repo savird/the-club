@@ -1,7 +1,10 @@
 // The first page, "Shop everything", product cards and checkout labels, on phone, tablet and desktop, light and dark.
 // Same throwaway setup as test-bag-remove.mjs. SHOTS=<folder> saves screenshots. ONLY=home|shop|checkout runs one part.
+// ONLY=refused needs a backend with no stock source, and a site just started on it:
+//   .venv/bin/python -m tests.browser_server 8232 http://localhost:3232 8932 off
 // UNKNOWN=<id> and MISSING=<id> name products whose stock the backend reports as unknown, or not at all.
 import { chromium } from "playwright";
+import { adminHeader } from "./admin-sign-in.mjs";
 import { customer, signInAs } from "./customer-sign-in.mjs";
 const U = process.env.SITE ?? "http://localhost:3203";
 const A = process.env.AGENT ?? "http://127.0.0.1:8203";
@@ -189,7 +192,48 @@ async function checkout() {
   });
 }
 
+/** The item stops being confirmed after checkout has loaded: the page still offers the order, and the server says no. */
+async function refused() {
+  const [G, F] = ["edb-003", "flw-001"].map((id) => catalog.find((x) => x.id === id));
+  const team = { "Content-Type": "application/json", ...(await adminHeader(A)) };
+  const byHand = (id, status) => fetch(`${A}/admin/stock/${id}/manual`, { method: "POST", headers: team, body: JSON.stringify({ status }) });
+  const status = async (id) => (await fetch(`${A}/stock?ids=${id}`).then((r) => r.json()))[id].status;
+  await Promise.all([G, F].map((x) => byHand(x.id, "in_stock")));
+  ok((await status(G.id)) === "in_stock" && (await status(F.id)) === "in_stock", "refused: both are confirmed to begin with");
+  const who = await customer(A);
+  const as = { "Content-Type": "application/json", ...who.headers };
+  const lines = [{ id: G.id, qty: 1 }, { id: F.id, qty: 1 }];
+  await fetch(`${A}/cart`, { method: "PUT", headers: as, body: JSON.stringify({ lines }) });
+  const orders = async () => (await fetch(`${A}/account/orders`, { headers: as }).then((r) => r.json())).orders.length;
+  const p = await open("/checkout", SIZES[0], { who });
+  await p.getByRole("heading", { name: "Items (2)" }).waitFor();
+  await p.getByLabel("Promo code").fill("pilot");
+  await p.getByRole("button", { name: "Apply" }).click();
+  await p.getByText("This order is free").waitFor();
+  const place = p.locator('[data-val="place-order"]');
+  ok(await place.isEnabled(), "refused: the page offers the order");
+
+  await byHand(F.id, null); // back to the live check, and there's no source: unknown
+  ok((await status(F.id)) === "unknown", "refused: then one can't be confirmed any more");
+  await place.click();
+  const why = p.getByRole("alert").filter({ hasText: `${F.name} is out of stock` });
+  ok(await why.waitFor().then(() => true, () => false), "refused: the server says no, and names it");
+  ok(/wasn.t placed.*cart is still here/i.test(await why.innerText().catch(() => "")), "refused: it says nothing was placed and the cart is kept");
+  await shot(p, "refused", true);
+  ok(new URL(p.url()).pathname === "/checkout" && (await orders()) === 0, "refused: no order was made");
+  ok((await fetch(`${A}/cart`, { headers: as }).then((r) => r.json())).lines.length === 2, "refused: both items are still in the bag");
+  const direct = await fetch(`${A}/orders`, { method: "POST", headers: as, body: JSON.stringify({ lines, slot: "7:00–8:00 PM", address_line: "418 Ocotillo Lane, Phoenix, AZ 85018", promo: "PILOT" }) });
+  ok(direct.status === 409 && (await direct.json()).message.includes(F.name), "refused: straight to the server, the same");
+  await p.locator("main").getByRole("button", { name: `Remove ${F.name}` }).click();
+  await p.getByRole("heading", { name: "Items (1)" }).waitFor();
+  await place.click();
+  await p.waitForURL("**/orders/**");
+  ok((await orders()) === 1, "refused: without it, the order goes through");
+  await p.context().close();
+}
+
 const parts = { home, shop, checkout };
+if (ONLY === "refused") Object.assign(parts, { refused });
 await Promise.all(Object.entries(parts).filter(([k]) => !ONLY || k === ONLY).map(([k, f]) => f().catch((e) => ok(false, `${k}: ${e.message.split("\n").slice(0, 3).join(" ")}`))));
 await Promise.race([b.close(), new Promise((r) => setTimeout(r, 5000))]);
 process.exit();
