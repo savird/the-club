@@ -21,8 +21,9 @@ type SessionApi = {
   /** The server just signed them in, joined them, or changed their account. */
   signedInAs: (account: Member) => void;
   signOut: () => Promise<void>;
-  /** The server said they aren't signed in after all (it ended, or someone else signed in): look again. */
-  recheck: () => Promise<void>;
+  /** The server said they aren't signed in after all (it ended, or someone else signed in): look again. Gives who it
+   *  is now (null: nobody), or undefined if something newer answered first. */
+  recheck: () => Promise<Member | null | undefined>;
 };
 
 const NOBODY: Member = { id: "", first: "", last: "", email: "", phone: "", since: "", plan: "", addresses: [] };
@@ -58,7 +59,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const r = await fetch("/api/account/me", { cache: "no-store" }).catch(() => null);
       const d = r?.ok ? ((await r.json().catch(() => null)) as { account: Member | null } | null) : null;
       if (mine !== asked.current) return;
-      if (d) return show(d.account);
+      if (d) {
+        show(d.account);
+        return d.account;
+      }
       setFailed(true);
       await new Promise((done) => setTimeout(done, wait));
     }

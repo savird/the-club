@@ -57,19 +57,53 @@ const saveAgreed = (a: Agreed) => {
     sessionStorage.setItem(AGREED_KEY, JSON.stringify(a));
   } catch {}
 };
-const loadAgreed = (who: string): Agreed | null => {
+/** The last cart this tab had in common with the agent, whoever's it was. */
+const lastAgreed = (): Agreed | null => {
   try {
-    const a = JSON.parse(sessionStorage.getItem(AGREED_KEY) ?? "null") as Agreed | null;
-    return a?.who === who ? a : null;
+    return JSON.parse(sessionStorage.getItem(AGREED_KEY) ?? "null") as Agreed | null;
   } catch {
     return null;
   }
+};
+const loadAgreed = (who: string): Agreed | null => {
+  const a = lastAgreed();
+  return a?.who === who ? a : null;
 };
 const forgetAgreed = () => {
   try {
     sessionStorage.removeItem(AGREED_KEY);
   } catch {}
 };
+
+/**
+ * What the shopper did in this tab before it saw their saved cart, by product: how many they added, or the quantity
+ * they set (0: removed). Applied once to the saved cart when it arrives, so nothing in it is lost. Kept for reloads,
+ * with the member whose tab this is ("" for a guest), so one person's items never reach another's cart.
+ */
+type Done = Record<string, { add: number } | { set: number }>;
+type Mine = { owner: string; done: Done };
+const MINE_KEY = "club-cart-mine";
+const saveMine = (m: Mine) => {
+  try {
+    sessionStorage.setItem(MINE_KEY, JSON.stringify(m));
+  } catch {}
+};
+const saveLines = (ls: Line[]) => {
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify(plain(ls)));
+  } catch {}
+};
+const LINE_MAX = 50; // the most of one product the agent takes in a cart
+
+function applyDone(done: Done, saved: Line[]): Line[] {
+  const had = (id: string) => saved.find((l) => l.id === id)?.qty ?? 0;
+  return [...new Set([...saved.map((l) => l.id), ...Object.keys(done)])]
+    .map((id) => {
+      const d = done[id];
+      return { id, qty: !d ? had(id) : "set" in d ? d.set : Math.max(had(id), Math.min(had(id) + d.add, LINE_MAX)) };
+    })
+    .filter((l) => l.qty > 0);
+}
 
 const guestWho = (id: string) => `guest=${encodeURIComponent(id)}`;
 
@@ -88,6 +122,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const guest = useGuest();
   const who = member && memberId ? `member=${encodeURIComponent(memberId)}` : !member && guest ? guestWho(guest.id) : "";
   const [lines, setLines] = useState<Line[]>(START);
+  const linesRef = useRef(lines); // always the latest, and what's kept for a reload
+  const mine = useRef<Mine>({ owner: "", done: {} });
+  /** Every change to this tab's lines goes through here. Kept at once: a reload must never find half of a change. */
+  const change = useCallback((next: Line[]) => {
+    linesRef.current = next;
+    saveLines(next);
+    setLines(next);
+  }, []);
   const [cartOpen, setCartOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [notices, setNotices] = useState<TextNotice[]>([]);
@@ -109,17 +151,20 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, [unreachable, ready, who]);
   useEffect(() => {
     try {
-      const saved = sessionStorage.getItem(KEY);
-      if (saved) setLines(JSON.parse(saved));
+      const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "[]") as Line[];
+      const was = JSON.parse(sessionStorage.getItem(MINE_KEY) ?? "null") as Mine | null;
+      // without a note of its own, a tab that never saw a saved cart holds only what was added in it
+      mine.current = was ?? {
+        owner: decodeURIComponent(lastAgreed()?.who.match(/^member=(.*)/)?.[1] ?? ""),
+        done: lastAgreed() ? {} : Object.fromEntries(saved.map((l) => [l.id, { add: l.qty }])),
+      };
+      if (saved.length) {
+        linesRef.current = saved;
+        setLines(saved);
+      }
     } catch {}
     setLoaded(true);
   }, []);
-  useEffect(() => {
-    if (!loaded) return; // don't write the empty starting cart over the saved one
-    try {
-      sessionStorage.setItem(KEY, JSON.stringify(plain(lines)));
-    } catch {}
-  }, [lines, loaded]);
 
   /*
    * Members share one cart with Val's text thread, the team and their other tabs and devices. Guests have
@@ -129,27 +174,34 @@ export function ShopProvider({ children }: { children: ReactNode }) {
    * changed elsewhere: a removed item stays removed, and nobody else's change is overwritten.
    * A guest who joins or signs in takes their cart with them.
    */
-  const linesRef = useRef(lines);
-  linesRef.current = lines;
   const agreed = useRef<Agreed | null>(null);
   const nudge = useRef<(() => void) | null>(null); // sends this tab's change without waiting for the next poll
 
-  // Each member has their own cart. When a different member signs in (or someone signs out), this
-  // tab's cart was someone else's: start empty. A guest who joins keeps their basket.
-  const lastMember = useRef<string | undefined>(undefined);
+  // Each member has their own cart. When a different member signs in (or someone signs out), also since this
+  // tab was last open, its cart was someone else's: start empty. A guest who joins keeps their basket.
   useEffect(() => {
-    if (!ready) return;
-    const now = member ? memberId : undefined;
-    if (lastMember.current && lastMember.current !== now) {
-      setLines([]);
-      linesRef.current = [];
+    if (!ready || !loaded) return;
+    const owner = (member && memberId) || "";
+    const last = lastAgreed();
+    if (!owner && !agreed.current && last?.who.startsWith("guest=") && !currentGuest()) {
+      // reopened after this guest's cart went into an account in another tab: it isn't this tab's to give to the next person
+      change(combine(last.lines, linesRef.current, []));
       forgetAgreed();
+      mine.current = { owner, done: Object.fromEntries(linesRef.current.map((l) => [l.id, { set: l.qty }])) };
+      saveMine(mine.current);
     }
-    lastMember.current = now;
-  }, [ready, member, memberId]);
+    if (mine.current.owner === owner) return;
+    if (mine.current.owner) {
+      change([]);
+      agreed.current = null;
+      forgetAgreed();
+      mine.current = { owner, done: {} };
+    } else mine.current = { ...mine.current, owner };
+    saveMine(mine.current);
+  }, [ready, loaded, member, memberId, change]);
 
   useEffect(() => {
-    if (ready && loaded && !member && !guest && lines.length) void ensureGuest();
+    if (ready && loaded && !member && !guest && linesRef.current.length) void ensureGuest(); // (as it is now: it may just have been emptied)
   }, [ready, loaded, member, guest, lines]);
 
   useEffect(() => {
@@ -168,10 +220,22 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     };
     const show = (ls: Line[], added?: Set<string>) => {
       if (same(ls, linesRef.current)) return;
-      const next = ls.map((l) => ({ ...l, fresh: !!added?.has(l.id) }));
-      linesRef.current = next;
-      setLines(next);
+      change(ls.map((l) => ({ ...l, fresh: !!added?.has(l.id) })));
     };
+    const settled = () => {
+      mine.current = { ...mine.current, done: {} };
+      saveMine(mine.current);
+    };
+    /** This tab's cart is still this shopper's, but the one it was agreed with is gone: put all of it in the next. */
+    const carryAll = () => {
+      mine.current = { ...mine.current, done: Object.fromEntries(linesRef.current.map((l) => [l.id, { set: l.qty }])) };
+      saveMine(mine.current);
+      agreed.current = null;
+      forgetAgreed();
+    };
+    /** The saved cart `theirs`, with what this tab changed since `from`, or since it opened if it never saw one. */
+    const withMine = (from: Agreed | null, theirs: Line[]) =>
+      from ? combine(from.lines, linesRef.current, theirs) : applyDone(mine.current.done, theirs);
     const put = (ls: Line[], base: number) =>
       fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: plain(ls), base }), keepalive: true });
 
@@ -200,22 +264,26 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       const r = await fetch(`${url}&since=${from?.v ?? 0}`, { cache: "no-store" });
       if (stop) return;
       if (r.status === 404 && !member) {
-        // The guest's cart expired, or they joined in another tab. What's in this tab starts a new one.
-        forgetAgreed();
+        // They joined in another tab, so it's in their account now; or it expired, and what's in this tab starts a new one.
+        if ((await recheck()) !== null || stop) return;
+        carryAll();
         clearGuest();
         return;
       }
-      if (r.status === 401 && member) return recheck();
+      if (r.status === 401 && member) return void (await recheck());
       if (!r.ok) throw new Error();
       const d: { v: number; lines: Line[]; events: CartEvent[]; live?: Live | null } = await r.json();
       if (stop) return;
       setFailed(false);
       hear(d.live);
       if (!from) {
-        // First time this tab meets the shared cart. What's in this tab wins (a guest who just joined
-        // keeps their basket); otherwise pick up the cart from the text thread.
+        // First time this tab meets this cart: it stays as it's saved, with only what was done in this tab applied.
+        // A guest's brand-new cart is this tab's own, made for what's in it.
+        const next = !member && d.v === 0 ? plain(linesRef.current) : withMine(lastAgreed(), d.lines);
+        show(next);
         agree(d.v, d.lines);
-        if (!linesRef.current.length) show(d.lines);
+        settled();
+        if (unsent()) again = true; // send it now
         return;
       }
       if (d.v === from.v) return;
@@ -241,27 +309,48 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       const guestUrl = `/api/val/cart?${guestWho(guestId)}`;
       let from = loadAgreed(guestWho(guestId));
       let sent = plain(linesRef.current);
+      const met = (v: number, ls: Line[]) => {
+        from = { who: guestWho(guestId), v, lines: ls };
+        saveAgreed(from);
+        settled();
+      };
+      if (!from) {
+        // a tab that never saw the guest's saved cart: that first, with what was done here
+        const r = await fetch(`${guestUrl}&since=0`, { cache: "no-store" });
+        if (!r.ok && r.status !== 404) throw new Error();
+        const d: { v: number; lines: Line[] } | null = r.ok ? await r.json() : null;
+        if (stop) return;
+        if (d) {
+          sent = d.v === 0 ? sent : withMine(null, d.lines);
+          show(sent);
+          met(d.v, d.lines);
+        }
+      }
       // First make sure the server has this tab's last changes, combined with any made by the team.
       for (let i = 0; (from ? !same(from.lines, sent) : sent.length > 0) && i < 4; i++) {
         const r = await fetch(guestUrl, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: sent, base: from?.v ?? 0 }) });
         if (r.status === 404) break; // already joined, or expired: join says which
         if (r.ok) {
-          from = { who: guestWho(guestId), v: (await r.json()).v, lines: sent };
+          met((await r.json()).v, sent);
           break;
         }
         if (r.status !== 409) throw new Error();
         const d: { v: number; lines: Line[] } = await r.json();
-        sent = combine(from?.lines ?? [], sent, d.lines);
-        from = { who: guestWho(guestId), v: d.v, lines: d.lines };
+        if (stop) return;
+        sent = withMine(from, d.lines);
+        show(sent);
+        met(d.v, d.lines);
       }
       if (stop) return;
       const r = await fetch("/api/val/guests/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ guest: guestId }) });
       if (stop) return;
       if (r.ok) {
         const d: { v: number; lines: Line[] } = await r.json();
-        show(combine(sent, linesRef.current, d.lines));
+        show(withMine(from, d.lines));
         agree(d.v, d.lines);
-      } else if (r.status !== 404) throw new Error(); // try again on the next tick
+        settled();
+      } else if (r.status === 404) carryAll();
+      else throw new Error(); // try again on the next tick
       clearGuest();
     };
 
@@ -288,6 +377,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     };
 
     agreed.current = loadAgreed(who); // after a reload: carry on from where this tab left off
+    if (agreed.current) settled();
     nudge.current = tick;
     // leaving the page: send what hasn't gone out yet
     const flush = () => {
@@ -307,7 +397,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", onVisible);
       window.clearTimeout(timer);
     };
-  }, [member, memberId, ready, loaded, who, recheck]);
+  }, [member, memberId, ready, loaded, who, recheck, change]);
 
   // send the site's own changes shortly after they're made (a cart that just came from the agent isn't a change)
   useEffect(() => {
@@ -316,19 +406,38 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(t);
   }, [lines]);
 
+  /** Notes what the shopper did, for a saved cart this tab hasn't seen yet. */
+  const note = useCallback((id: string, d: { add: number } | { set: number }) => {
+    if (agreed.current) return; // seen: what changed since is worked out from it
+    const was = mine.current.done[id];
+    const now = "set" in d || !was ? d : "set" in was ? { set: was.set + d.add } : { add: was.add + d.add };
+    mine.current = { ...mine.current, done: { ...mine.current.done, [id]: now } };
+    saveMine(mine.current);
+  }, []);
   const add = useCallback((id: string, qty = 1, openCart = true) => {
-    setLines((ls) =>
+    const ls = linesRef.current;
+    note(id, { add: qty });
+    change(
       ls.some((l) => l.id === id)
         ? ls.map((l) => (l.id === id ? { ...l, qty: l.qty + qty, fresh: true } : { ...l, fresh: false }))
         : [...ls.map((l) => ({ ...l, fresh: false })), { id, qty, fresh: true }],
     );
     if (openCart) setCartOpen(true);
-  }, []);
+  }, [change, note]);
   const setQty = useCallback(
-    (id: string, qty: number) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, qty, fresh: false } : l))),
-    [],
+    (id: string, qty: number) => {
+      note(id, { set: qty });
+      change(linesRef.current.map((l) => (l.id === id ? { ...l, qty, fresh: false } : l)));
+    },
+    [change, note],
   );
-  const remove = useCallback((id: string) => setLines((ls) => ls.filter((l) => l.id !== id)), []);
+  const remove = useCallback(
+    (id: string) => {
+      note(id, { set: 0 });
+      change(linesRef.current.filter((l) => l.id !== id));
+    },
+    [change, note],
+  );
 
   const value = useMemo(
     () => ({ lines, cartUnknown: failed && !lines.length, add, setQty, remove, cartOpen, setCartOpen, chatOpen, setChatOpen, notices, dismissNotice }),
