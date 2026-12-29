@@ -18,7 +18,7 @@ function Values({ title, rows }: { title: string; rows: [string, string][] }) {
   );
 }
 
-/** Cannabinoids and terpenes, exactly as Copper State's own menu lists them (cfs-backend/data/profiles.json).
+/** Cannabinoids and terpenes, exactly as Copperstate Farms' own menu lists them (cfs-backend/data/profiles.json).
  *  A product with no listed values shows nothing here; values are never estimated. */
 export function LabProfile({ lab: p }: { lab?: Lab }) {
   if (!p) return null;

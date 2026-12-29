@@ -13,7 +13,7 @@ export function SiteHeader({ variant = "public" }: { variant?: "public" | "membe
       }
     >
       {overlay ? (
-        // landing page: just the wordmark, centered
+        // landing page: just the logo, centered
         <div className="container-club flex h-[84px] items-center justify-center">
           <Wordmark />
         </div>
@@ -91,7 +91,7 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
         <div className="md:col-span-5">
           <p className="display text-[34px] leading-[1.08] sm:text-[40px]">A private house for the evening ahead.</p>
           <p className="mt-5 max-w-[38ch] text-[14px] text-[var(--color-muted)]">
-            Members-only delivery from Copper State Farms, an Arizona grower, with a concierge who knows the shelf.
+            Members-only delivery from Copperstate Farms, an Arizona grower, with a concierge who knows the shelf.
           </p>
         </div>
         <nav aria-label="Footer" className="grid grid-cols-2 gap-10 sm:grid-cols-3 md:col-span-6 md:col-start-7">
