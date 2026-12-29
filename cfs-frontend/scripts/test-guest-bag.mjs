@@ -19,7 +19,7 @@ const line = (...ids) => ids.map((id) => ({ id, qty: 1 }));
 
 const b = await chromium.launch({ channel: "chrome" });
 const open = async (init) => {
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+  const ctx = await b.newContext({ viewport: process.env.SIZE === "computer" ? { width: 1440, height: 1000 } : { width: 390, height: 844 } });
   if (init) await ctx.addInitScript(init);
   const p = await ctx.newPage();
   p.setDefaultTimeout(20000);

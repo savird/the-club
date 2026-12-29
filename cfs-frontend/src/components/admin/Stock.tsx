@@ -49,6 +49,7 @@ const SHOWN = 60;
 /** What's in stock, where that came from, and the two things the team can change: the match, and the switch. */
 export function Stock() {
   const { data, now } = useAdmin();
+  const nowS = now / 1000; // the backend's times are in seconds
   const may = (a: string) => !!data?.me.actions.includes(a);
   const [table, setTable] = useState<Table | null>(null);
   const [view, setView] = useState<(typeof VIEWS)[number][0]>("all");
@@ -90,9 +91,9 @@ export function Stock() {
     (r: Row, k: string) =>
       k === "all" ||
       (k === "match" ? live && !r.match
-        : k === "ending" ? !!r.manual?.until && r.manual.until - now < SOON && r.stock.status !== "out_of_stock" && r.stock.why !== "live"
+        : k === "ending" ? !!r.manual?.until && r.manual.until - nowS < SOON && r.stock.status !== "out_of_stock" && r.stock.why !== "live"
         : r.stock.status === k),
-    [live, now],
+    [live, nowS],
   );
   const shown = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -108,7 +109,7 @@ export function Stock() {
   const count = (k: string) => table.rows.filter((r) => is(r, k)).length;
   const values = (k: "brand" | "category") => [...new Set(table.rows.map((r) => r[k]))].sort((a, b) => a.localeCompare(b));
   const ending = table.rows.filter((r) => is(r, "ending"));
-  const ended = ending.filter((r) => r.manual!.until! <= now).length;
+  const ended = ending.filter((r) => r.manual!.until! <= nowS).length;
   const change = may("carts.change");
   const allPicked = shown.length > 0 && shown.every((r) => picked.has(r.id));
 
@@ -205,7 +206,7 @@ export function Stock() {
               <div className="lg:w-[190px]">
                 <Pill tone={r.stock.status === "in_stock" ? "good" : r.stock.status === "out_of_stock" ? "bad" : "warn"}>{LABEL[r.stock.status]}</Pill>
                 <p className="mt-1 text-[12px] text-[var(--color-muted)]">
-                  {r.stock.why === "live" ? `${r.stock.left} left` : r.stock.why === "manual" && r.manual ? `Set by ${r.manual.by}, ${ago(r.manual.at, now)}` : r.manual?.until && r.manual.until <= now ? "Set by hand, but that has ended" : (WHY[r.stock.why] ?? "")}
+                  {r.stock.why === "live" ? `${r.stock.left} left` : r.stock.why === "manual" && r.manual ? `Set by ${r.manual.by}, ${ago(r.manual.at, now)}` : r.manual?.until && r.manual.until <= nowS ? "Set by hand, but that has ended" : (WHY[r.stock.why] ?? "")}
                 </p>
               </div>
               {live ? (

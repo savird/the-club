@@ -7,7 +7,7 @@
 //   [ONLY=guest|member] [SHOTS=dir] node scripts/test-live-help.mjs
 import { chromium } from "playwright";
 import { signIn } from "./admin-sign-in.mjs";
-import { customer, lastCode } from "./customer-sign-in.mjs";
+import { customer, PASSWORD } from "./customer-sign-in.mjs";
 
 const U = process.env.SITE ?? "http://localhost:3241";
 const A = process.env.AGENT ?? "http://127.0.0.1:8241";
@@ -155,11 +155,13 @@ await sleep(1000);
 const m = await page(DESK, "/shop?nogate");
 await openHelp(m);
 await m.locator("[data-call-signin]").click();
-await m.locator("#phone").waitFor();
-await until(async () => { await m.fill("#phone", who.phone); await m.getByRole("button", { name: "Text me a code" }).click({ timeout: 1500 }); return true; });
-await m.locator("#code").waitFor();
-await m.fill("#code", await lastCode(A, who.phone));
-await m.getByRole("button", { name: "Confirm" }).click();
+await m.locator("#username").waitFor();
+await until(async () => {
+  await m.fill("#username", who.username);
+  await m.fill("#password", PASSWORD);
+  await m.locator("form", { has: m.locator("#password") }).locator("button[type=submit], button:not([type])").last().click({ timeout: 1500 });
+  return true;
+});
 await dialog(m).waitFor();
 const mine = await codeOn(m);
 ok(/^[A-Z0-9]{6}$/.test(mine) && mine !== fresh, `member: signing in brings them back to the screen with a code (${mine})`);

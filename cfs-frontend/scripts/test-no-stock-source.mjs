@@ -2,7 +2,8 @@
 // nothing can be added, on a phone and a computer. The team sees why, and can switch an item on by hand.
 //   cd cfs-backend && env -i PATH="$PATH" HOME="$HOME" .venv/bin/python -m tests.browser_server 8242 http://localhost:3242 8942 off
 //   cd cfs-frontend && NORA_AGENT_URL=http://127.0.0.1:8242 npx next dev -p 3242
-//   [SHOTS=dir] node scripts/test-no-stock-source.mjs
+// The website keeps the shop's data for up to a minute, so start both fresh.
+//   [ONLY=team] [SHOTS=dir] node scripts/test-no-stock-source.mjs
 import { chromium } from "playwright";
 import { adminHeader, signIn } from "./admin-sign-in.mjs";
 import { codeOf } from "./cart-code.mjs";
@@ -28,11 +29,11 @@ const open = async (opts, path) => {
 };
 const SIZES = { phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 1000 } } };
 const adds = (p) => p.getByRole("button", { name: /^add\b.*(cart|bag)|^add$/i }).count();
-for (const [size, opts] of Object.entries(SIZES)) {
+for (const [size, opts] of process.env.ONLY === "team" ? [] : Object.entries(SIZES)) {
   const p = await open(opts, `/shop/${ID}?nogate`);
   await p.getByRole("heading", { name }).first().waitFor();
   ok(await until(() => p.getByText("Out of stock").first().isVisible()), `${size}: the product is shown, and says out of stock`);
-  ok(!/unknown|to be confirmed/i.test(await p.locator("main").innerText()), `${size}: and nothing about it being unconfirmed`);
+  ok(!/unknown|to be confirmed/i.test(await p.locator("body").innerText()), `${size}: and nothing about it being unconfirmed`);
   ok((await adds(p)) === 0, `${size}: no way to add it`);
   if (shots) await p.screenshot({ path: `${shots}/off-product-${size}.png` });
   await p.goto(`${U}/shop?nogate`, { waitUntil: "domcontentloaded" });
@@ -74,6 +75,12 @@ for (const [size, [label, key, value]] of [["computer", ["Category", "category",
   ok(after.filter((r) => r[key] === value).every((r) => r.stock.status === "in_stock"), `${size}: all ${mine} in ${value} set in stock at once`);
   ok(after.every((r, i) => r[key] === value || r.stock.status === before[i].stock.status), `${size}: and nothing else changed`);
   ok(await s.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${size}: nothing runs off the screen`);
+}
+{
+  const s = await (async () => { const c = await b.newContext(SIZES.computer); await c.addCookies(cookies); return c.newPage(); })();
+  await s.goto(`${U}/admin/stock?nogate`, { waitUntil: "domcontentloaded" });
+  await s.locator("[data-stock-row]").first().waitFor();
+  ok((await s.locator("[data-ending]").count()) === 0, "just set: no warning yet");
 }
 // a day later
 await fetch(`${A}/test/age-switches`, { method: "POST" });
