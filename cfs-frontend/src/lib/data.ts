@@ -30,8 +30,8 @@ export type Product = {
   flavor: string[];
   retail_price: number;
   member_price: number;
+  /** Confirmed in stock just now. False when it's unknown too: `stock` tells the two apart. */
   in_stock: boolean;
-  /** From the backend's getStock(). Read it through lib/stock.ts. */
   stock?: { status: "in_stock" | "out_of_stock" | "unknown"; checkedAt: string | null };
   description: string;
   image: string;
