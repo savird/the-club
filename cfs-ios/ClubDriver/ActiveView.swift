@@ -311,7 +311,7 @@ struct ProblemView: View {
                 }
             }
             .padding(.top, 16)
-            SlideToConfirm(title: "Slide to return to Val", tint: Palette.ink, busy: busy) { onPick(reason) }
+            SlideToConfirm(title: "Slide to return to Val", tint: Palette.ink, on: Palette.canvas, busy: busy) { onPick(reason) }
                 .disabled(reason.isEmpty).padding(.top, 24)
             Button("Back to ID check", action: onBack)
                 .buttonStyle(TextButtonStyle()).disabled(busy)
@@ -335,7 +335,7 @@ struct FinishedView: View {
             Image(systemName: ok ? "checkmark" : "xmark")
                 .font(.system(size: 26, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: 56, height: 56)
-                .background(Circle().fill(ok ? Palette.sage : Palette.clay))
+                .background(Circle().fill(ok ? Palette.sageFill : Palette.clayFill))
                 .scaleEffect(shown || reduceMotion ? 1 : 0.4)
                 .opacity(shown ? 1 : 0)
             Group {
@@ -359,7 +359,7 @@ struct FinishedView: View {
                     .font(.system(size: 14)).foregroundStyle(Palette.muted).padding(.top, 12)
             }
             Button("Back to dashing") { Haptics.tap(); onDone() }
-                .buttonStyle(PrimaryButtonStyle(tint: Palette.ink)).padding(.top, 32)
+                .buttonStyle(PrimaryButtonStyle(dark: true)).padding(.top, 32)
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)

@@ -47,6 +47,7 @@ export function SignIn({ next }: { next: string }) {
             {resetting ? (
               <ResetPassword onDone={finish} onBack={() => setResetting(false)} />
             ) : (
+              // The fields have no names, so a click before the page is ready can't put a password in the address.
               <form
                 className="mt-8 space-y-5"
                 noValidate
@@ -62,8 +63,8 @@ export function SignIn({ next }: { next: string }) {
                   else setError(r.message);
                 }}
               >
-                <Field id="username" label="Username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={60} value={username} aria-invalid={!!error} onChange={(e) => { setUsername(e.target.value); setError(""); }} />
-                <PasswordField id="password" label="Password" name="password" autoComplete="current-password" value={password} error={error} onChange={(e) => { setPassword(e.target.value); setError(""); }} />
+                <Field id="username" label="Username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={60} value={username} aria-invalid={!!error} onChange={(e) => { setUsername(e.target.value); setError(""); }} />
+                <PasswordField id="password" label="Password" autoComplete="current-password" value={password} error={error} onChange={(e) => { setPassword(e.target.value); setError(""); }} />
                 <button className="btn btn-lg btn-primary w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
                 <button type="button" className="btn-text text-left text-[13px]" onClick={() => { setError(""); setPassword(""); setResetting(true); }}>Forgot your password, or never set one?</button>
               </form>

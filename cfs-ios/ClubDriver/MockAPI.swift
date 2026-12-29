@@ -10,8 +10,6 @@ final class MockAPI: DriverAPI {
     private var owner: [String: String] = [:]
     private let drivers = [
         Driver(id: "d1", name: "Marco Alvarez", vehicle: "Gray Toyota Prius", plate: "CLB 1042"),
-        Driver(id: "d2", name: "Dana Whitfield", vehicle: "White Honda Civic", plate: "CLB 2210"),
-        Driver(id: "d3", name: "Priya Nandakumar", vehicle: "Black Kia Niro", plate: "CLB 3318"),
     ]
 
     init() {
@@ -38,17 +36,16 @@ final class MockAPI: DriverAPI {
         }
     }
 
-    func sendCode(phone: String) async throws -> String { "mock" }
-
-    func signIn(phone: String, request: String, code: String) async throws {
+    func signIn(username: String, password: String) async throws {
         try await Task.sleep(for: .milliseconds(300))
+        guard password != "wrong" else { throw APIError(status: 401, message: "That username and password don’t match. Ask the Val team if you need a new password.") }
         signedIn = true
     }
     func signOut() async { signedIn = false }
 
     func roster() async throws -> Roster {
         guard signedIn else { throw APIError(status: 401, message: "Sign in again.") }
-        return Roster(drivers: drivers, onfleet: false)
+        return Roster(drivers: [drivers[0]], onfleet: false)
     }
 
     func board(driver: String) async throws -> Board {

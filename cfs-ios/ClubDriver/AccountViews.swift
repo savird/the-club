@@ -120,6 +120,8 @@ struct AccountView: View {
                 }
                 VStack(spacing: 0) {
                     Hairline()
+                    AppearanceRow()
+                    Hairline()
                     row("Vehicle", dash.driver.vehicle ?? "—")
                     Hairline()
                     row("Plate", dash.driver.plate ?? "—")
@@ -141,11 +143,9 @@ struct AccountView: View {
                 }
                 .padding(.top, 32)
 
-                Button("Switch driver") { session.pick(nil) }
-                    .buttonStyle(OutlineButtonStyle()).disabled(busy).padding(.top, 32)
                 if busy {
-                    Text("Finish your delivery first.").font(.system(size: 12)).foregroundStyle(Palette.muted)
-                        .frame(maxWidth: .infinity).padding(.top, 8)
+                    Text("Finish your delivery before you sign out.").font(.system(size: 13)).foregroundStyle(Palette.muted)
+                        .frame(maxWidth: .infinity).padding(.top, 24)
                 }
                 // Mid-delivery, signing out would leave the member waiting with no one following the order.
                 Button { Task { await session.signOut() } } label: {

@@ -7,12 +7,10 @@ struct APIError: Error {
     var signedOut: Bool { status == 401 }
 }
 
-/// The calls the app makes. Sign-in is a code Val texts to an approved number (/api/driver/login), which
-/// sets an httpOnly cookie; URLSession keeps it in the shared cookie store and sends it with each call.
+/// The calls the app makes. Sign-in is the username and password Val's team gave the driver (/api/driver/login),
+/// which sets an httpOnly cookie; URLSession keeps it in the shared cookie store and sends it with each call.
 protocol DriverAPI {
-    /// Has Val text a code. Returns the request's id, which goes back with the code.
-    func sendCode(phone: String) async throws -> String
-    func signIn(phone: String, request: String, code: String) async throws
+    func signIn(username: String, password: String) async throws
     func signOut() async
     func roster() async throws -> Roster
     func board(driver: String) async throws -> Board
@@ -41,17 +39,12 @@ final class LiveAPI: DriverAPI {
         session = URLSession(configuration: config)
     }
 
-    func sendCode(phone: String) async throws -> String {
-        struct Reply: Decodable { let request: String }
-        return try decode(Reply.self, try await send("api/driver/login/code", body: ["phone": phone])).request
-    }
-
-    func signIn(phone: String, request: String, code: String) async throws {
-        _ = try await send("api/driver/login/verify", body: ["phone": phone, "request": request, "code": code])
+    func signIn(username: String, password: String) async throws {
+        _ = try await send("api/driver/login", body: ["username": username, "password": password])
     }
 
     func signOut() async {
-        _ = try? await send("api/admin/logout", body: [:])
+        _ = try? await send("api/driver/login/out", body: [:])
         if let cookies = HTTPCookieStorage.shared.cookies(for: base) {
             cookies.forEach(HTTPCookieStorage.shared.deleteCookie)
         }

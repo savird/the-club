@@ -54,7 +54,7 @@ struct Notice: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 16).padding(.vertical, button == nil ? 10 : 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.clay)
+        .background(Palette.clayFill)
     }
 }
 
@@ -83,7 +83,7 @@ struct ShiftView: View {
             }
             .padding(.top, 20)
             Spacer(minLength: 20)
-            Button("Done") { dismiss() }.buttonStyle(PrimaryButtonStyle(tint: Palette.ink))
+            Button("Done") { dismiss() }.buttonStyle(PrimaryButtonStyle(dark: true))
         }
         .padding(.horizontal, 24).padding(.top, 32).padding(.bottom, 16)
         .background(Palette.canvas)

@@ -1,8 +1,7 @@
 import Foundation
 import Observation
 
-/// Who's signed in and which driver they are. Sign-in is a texted code; then the driver is picked
-/// from the roster (demo: any signed-in number may pick any driver).
+/// Who's signed in. The server says which driver that is; the app never chooses.
 @MainActor
 @Observable
 final class Session {
@@ -11,33 +10,25 @@ final class Session {
     let api: DriverAPI
     let location = LocationService()
     var auth: Auth = .checking
-    var roster: [Driver] = []
+    var driver: Driver?
     var onfleet = false
-    var driverId: String? {
-        didSet { UserDefaults.standard.set(driverId, forKey: Keys.driver) }
-    }
     var loadError: String?
-
-    var driver: Driver? { roster.first { $0.id == driverId } }
+    var notice: String? // why they were signed out, when it wasn't their doing
 
     enum Keys {
-        static let driver = "club-driver"
         static let online = "club-driver-online"
-        static let phone = "club-driver-phone" // the last number that signed in, filled in next time
+        static let username = "club-driver-username" // the last one that signed in, filled in next time
     }
 
-    init(api: DriverAPI) {
-        self.api = api
-        driverId = UserDefaults.standard.string(forKey: Keys.driver)
-    }
+    init(api: DriverAPI) { self.api = api }
 
     func load() async {
         do {
             let r = try await api.roster()
-            roster = r.drivers
+            driver = r.drivers.first
             onfleet = r.onfleet ?? false
             loadError = nil
-            auth = .signedIn
+            auth = driver == nil ? .signedOut : .signedIn
         } catch let e as APIError where e.signedOut {
             auth = .signedOut
         } catch let e as APIError {
@@ -48,28 +39,29 @@ final class Session {
         }
     }
 
-    func signIn(phone: String, request: String, code: String) async throws {
-        try await api.signIn(phone: phone, request: request, code: code)
+    func signIn(username: String, password: String) async throws {
+        try await api.signIn(username: username, password: password)
+        notice = nil
         await load()
-    }
-
-    func pick(_ id: String?) {
-        if let old = driverId, old != id { Task { await api.endShift(driver: old) } }
-        location.stop()
-        UserDefaults.standard.removeObject(forKey: Keys.online)
-        driverId = id
     }
 
     func signOut() async {
         location.stop()
-        if let driverId { await api.endShift(driver: driverId) } // while still signed in
+        if let driver { await api.endShift(driver: driver.id) } // while still signed in
         await api.signOut()
-        UserDefaults.standard.removeObject(forKey: Keys.online)
-        auth = .signedOut
+        forget()
     }
 
+    /// The server no longer accepts this sign-in: disabled, a new password, or signed out elsewhere.
     func expired() {
         location.stop()
+        notice = "You were signed out. Sign in again, or ask the Val team for help."
+        forget()
+    }
+
+    private func forget() {
+        UserDefaults.standard.removeObject(forKey: Keys.online)
+        driver = nil
         auth = .signedOut
     }
 }

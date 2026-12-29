@@ -128,27 +128,29 @@ struct DashView: View {
 private struct TopBar: View {
     let dash: Dash
     var body: some View {
-        HStack {
+        HStack(spacing: 8) {
             HStack(spacing: 10) {
-                Monogram(size: 28, color: .white)
-                Text("DRIVER").font(.system(size: 13, weight: .medium)).tracking(2.3).foregroundStyle(.white)
+                Monogram(size: 28)
+                Text("DRIVER").font(.system(size: 13, weight: .medium)).tracking(2.3).foregroundStyle(Palette.ink)
             }
-            Spacer()
+            Spacer(minLength: 0)
             HStack(spacing: 8) {
-                Circle().fill(dash.online ? .white : .white.opacity(0.5)).frame(width: 6, height: 6)
+                Circle().fill(dash.online ? .white : Palette.muted).frame(width: 6, height: 6)
                 Text(dash.online ? "Online · \(dash.onlineMinutes)m" : "Offline")
-                    .font(.system(size: 12, weight: .medium)).monospacedDigit()
+                    .font(.system(size: 12, weight: .medium)).monospacedDigit().lineLimit(1)
             }
-            .foregroundStyle(dash.online ? .white : .white.opacity(0.8))
+            .foregroundStyle(dash.online ? .white : Palette.ink)
             .padding(.horizontal, 12).padding(.vertical, 5)
-            .background(Capsule().fill(dash.online ? Palette.sage : .white.opacity(0.12)))
-            Spacer()
+            .background(Capsule().fill(dash.online ? Palette.sageFill : Palette.plate))
+            Spacer(minLength: 0)
             Text(Format.money(dash.earned))
-                .font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(.white)
+                .font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(Palette.ink)
                 .accessibilityLabel("Earned today \(Format.money(dash.earned))")
+            AppearanceButton()
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(Color(hex: 0x111111).ignoresSafeArea(edges: .top))
+        .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 4)
+        .background(Palette.canvas.ignoresSafeArea(edges: .top))
+        .overlay(alignment: .bottom) { Hairline() }
     }
 }
 

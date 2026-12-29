@@ -93,7 +93,7 @@ private struct Car: View {
     var body: some View {
         ZStack {
             Circle().fill(Palette.sage.opacity(0.25)).frame(width: 30, height: 30).scaleEffect(ping ? 1.6 : 1).opacity(ping ? 0 : 1)
-            Circle().fill(.white).frame(width: 16, height: 16).overlay(Circle().stroke(Palette.ink, lineWidth: 2))
+            Circle().fill(Palette.canvas).frame(width: 16, height: 16).overlay(Circle().stroke(Palette.ink, lineWidth: 2))
             Circle().fill(Palette.ink).frame(width: 7, height: 7)
         }
         .onAppear { withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { ping = true } }

@@ -15,7 +15,7 @@ struct MessageRow: View {
                 Spacer(minLength: 8)
                 if unread > 0 {
                     Text("\(unread)").font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
-                        .frame(minWidth: 22, minHeight: 22).background(Capsule().fill(Palette.copper))
+                        .frame(minWidth: 22, minHeight: 22).background(Capsule().fill(Palette.copperFill))
                 } else {
                     Image(systemName: "chevron.right").font(.system(size: 13)).foregroundStyle(Palette.faint)
                 }

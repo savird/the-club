@@ -3,6 +3,8 @@
 export async function signIn(page, agent, phone) {
   const codes = async () => (await fetch(`${agent}/sms/status`).then((r) => r.json())).outbox.filter((m) => m.to === `+1${phone}` && /sign-in code/.test(m.text));
   const before = (await codes()).length;
+  await page.locator("#a-phone").waitFor();
+  await page.waitForFunction(() => Object.keys(document.querySelector("#a-phone")).some((k) => k.startsWith("__reactProps"))); // the page answers to typing
   await page.fill("#a-phone", phone);
   await page.locator("form", { has: page.locator("#a-phone") }).locator("button[type=submit], button:not([type])").first().click();
   await page.locator("#a-code").waitFor();

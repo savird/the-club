@@ -39,7 +39,7 @@ const run = async (size, viewport, name) => {
   await p.getByLabel(`Message ${first}`).fill("Gate code is 4412");
   await p.getByRole("button", { name: "Send", exact: true }).click();
   say(await sees(p.getByText("Gate code is 4412")), "the member's message shows");
-  const mine = (await call(`/driver/${did}/board`)).active.find((x) => x.id === o.id);
+  const mine = (await call(`/driver/${courier.id}/board`, "GET", undefined, courier)).active.find((x) => x.id === o.id);
   say(mine.unread === 1 && mine.last_message === "Gate code is 4412", "the driver's app is told");
   const began = Date.now();
   await call(`${path}/messages`, "POST", { text: "Thanks, 5 minutes away." });
