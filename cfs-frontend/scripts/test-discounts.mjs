@@ -48,13 +48,13 @@ try {
   for (let i = 0; i < 9 && !/20%/.test(line); i++) { if (i) await c.waitForTimeout(8000); await c.goto(`${U}/checkout?nogate`); await c.locator('[data-breakdown="discount"]').first().waitFor(); line = await box(); }
   ok(/20% off/.test(line), `checkout uses the new box discount (${line.replace(/\s+/g, " ")})`);
   const place = c.locator('[data-val="place-order"]');
-  const use = async (code) => { await c.getByLabel("Promo code").fill(code); await c.getByRole("button", { name: "Apply" }).click(); };
-  await use("TEN");
+  const enter = async (code) => { await c.getByLabel("Promo code").fill(code); await c.getByRole("button", { name: "Apply" }).click(); };
+  await enter("TEN");
   await c.getByText("10% off. Bank payment isn’t available yet").waitFor();
   ok(/TEN \(10% off\)/.test(await c.locator('[data-line="promo"]').innerText()) && await place.isDisabled(), "a 10% code comes off, and can't place an order without a bank");
   if (OUT) await c.screenshot({ path: `${OUT}/discounts-checkout.png`, fullPage: true });
   await c.getByRole("button", { name: "Remove code" }).click();
-  await use("friends");
+  await enter("friends");
   await c.getByText("This order is free").waitFor();
   if (await c.locator("[data-limit]").count()) await c.getByRole("button", { name: "Decrease quantity" }).first().click();
   ok(await until(() => place.isEnabled()), "a new 100% code can place one");
@@ -63,4 +63,5 @@ try {
   await put({ ...BEFORE, codes: [] });
   await p.reload(); await p.locator("[data-nobody]").waitFor();
   ok(true, "with no 100% code on, the page warns that nobody can order");
-} finally { await put(BEFORE); await b.close(); }
+} finally { await put(BEFORE); await Promise.race([b.close(), new Promise((r) => setTimeout(r, 5000))]); }
+process.exit();

@@ -106,7 +106,7 @@ const cases = {
     await setCart("scott", [X, Y]);
     const one = await open("scott", "/shop");
     const two = await open("scott", "/shop");
-    const label = (p) => p.locator("#cart-button").getAttribute("aria-label");
+    const label = (p) => p.locator("#cart-button:visible").getAttribute("aria-label");
     await until(async () => (await label(one.p)).includes("2 items") && (await label(two.p)).includes("2 items"));
     await one.p.locator("#cart-button").click();
     await removeBtn(one.p, X).click();

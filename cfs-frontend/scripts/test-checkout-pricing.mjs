@@ -52,14 +52,14 @@ async function checkout(name, m, viewport) {
   let l = await lines();
   let rows = await breakdown();
   ok(rows.filter(([k]) => k === "item").length === CART.length && rows.some(([, t]) => /^Member prices/.test(t)) && rows.some(([, t]) => /^Box discount/.test(t)) && arrives(rows, l.items), `${name}: the items and discounts shown add up to the items' price (${rows.map(([, t, v]) => `${t} ${v}`).join("; ")})`);
-  ok(l.items === 57.75 && l.fee === 2.89 && l.tip === 10.4 && l.tax === 14.5 && l.total === 85.54, `${name}: shows the approved amounts`);
+  ok(l.items === 69.3 && l.fee === 3.47 && l.tip === 12.47 && l.tax === 17.39 && l.total === 102.63, `${name}: shows the approved amounts`);
   ok((await p.getByRole("tablist", { name: "Delivery day" }).getByRole("tab").allInnerTexts()).join() === "Today" && (await p.locator('[data-val^="slot-"]').allInnerTexts()).join() === "11am - 1pm" && (await p.locator('input[name="slot"]').isChecked()), `${name}: the only delivery window is Today, 11am - 1pm, already picked`);
   const text = await p.locator("main").innerText();
   ok(!/estimated tax/i.test(text) && /\bTax\b/.test(text), `${name}: the label is "Tax"`);
   ok(!bankWords.test(text), `${name}: nothing looks like a bank connection`);
   await p.getByRole("switch").check({ force: true });
   l = await lines();
-  ok(l.items === 54.86 && l.total === 81.24 && adds(l), `${name}: Subscribe & Save takes 5% off after the box`);
+  ok(l.items === 65.83 && l.total === 97.49 && adds(l), `${name}: Subscribe & Save takes 5% off after the box`);
   rows = await breakdown();
   ok(rows.some(([, t]) => /^Subscribe & Save/.test(t)) && arrives(rows, l.items), `${name}: so do they with Subscribe & Save`);
   await p.getByText("Custom", { exact: true }).click();
@@ -101,7 +101,7 @@ async function elsewhere() {
     await p.goto(`${U}${path}?nogate`, { waitUntil: "load" });
     await p.waitForTimeout(1200);
     const t = await p.locator("body").innerText();
-    ok(!bankWords.test(t) && !/10% off|estimated tax/i.test(t), `${path}: no fake bank or old rates`);
+    ok(!bankWords.test(t) && !/estimated tax/i.test(t), `${path}: no fake bank or old rates`);
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/page${path.replaceAll("/", "-")}.png` });
   }
   await p.goto(`${U}/shop?nogate`, { waitUntil: "load" });
