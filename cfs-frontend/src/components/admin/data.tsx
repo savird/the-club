@@ -88,6 +88,9 @@ export const usPhone = (d: string) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.s
 export const fullName = (m: Pick<Member, "first" | "last">) => [m.first, m.last].filter(Boolean).join(" ");
 export const initials = (m: Pick<Member, "first" | "last">) => (m.first[0] ?? "") + (m.last[0] ?? "");
 
+/** A paid, free or delivered order's items leaving the cart. It's the only "sync" the system makes: a real reset is a "reset". */
+const isOrdered = (e: CartEvent) => e.kind === "sync" && e.source === "system";
+
 export function eventText(e: CartEvent) {
   const name = (e.id && byId(e.id)?.name) || e.id || "";
   switch (e.kind) {
@@ -102,7 +105,7 @@ export function eventText(e: CartEvent) {
     case "reset":
       return "cart cleared";
     case "sync":
-      return "cart replaced";
+      return isOrdered(e) ? "ordered items left the cart" : "cart replaced";
     default:
       return "updated the cart";
   }
@@ -114,6 +117,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   admin: "by the Val team",
   system: "reset during testing",
 };
+export const eventSource = (e: CartEvent) => (isOrdered(e) ? "ordered" : (SOURCE_LABEL[e.source] ?? e.source));
 
 /* ---------------------------------------------------------------- context */
 
