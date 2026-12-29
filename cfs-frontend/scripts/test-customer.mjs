@@ -18,8 +18,15 @@ const page = async (viewport) => {
   p.on("pageerror", (e) => ok(false, `page error: ${e.message}`));
   // no real address lookups
   await p.route("**/api/address?*", (r) => r.fulfill({ json: { results: [{ label: "77 Test Street", line: "77 Test Street, Phoenix, AZ 85004" }] } }));
+  // the test backend has no number to text
+  await p.route("**/api/val/sms/info", (r) => r.fulfill({ json: { texting: true, nora_number: "+18085550100" } }));
   return p;
 };
+/** What a camera reads from a code, from a picture of the screen. */
+const scan = async (p, l) => p.evaluate(async (png) => {
+  const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+  return (await new window.BarcodeDetector({ formats: ["qr_code"] }).detect(img))[0]?.rawValue ?? "nothing read";
+}, (await l.screenshot()).toString("base64"));
 const fits = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 async function whole() {
@@ -43,6 +50,10 @@ async function whole() {
   await shot(p, "id"); await next();
   await p.getByRole("button", { name: /Start membership/ }).waitFor();
   ok(/nothing is charged/i.test(await p.locator("main").innerText()), "join: says nothing is charged today");
+  const code = p.getByRole("link", { name: /^Text Val: opens Messages/ });
+  await code.locator("svg").first().scrollIntoViewIfNeeded();
+  ok((await scan(p, code.locator("> svg"))) === "SMSTO:+18085550100:Hi Val", "join: the code on the page scans, to Val's number with Hi Val typed in");
+  ok((await code.getAttribute("href")) === "sms:+18085550100?&body=Hi%20Val", "join: tapping it does the same");
   await shot(p, "plan");
   await p.getByRole("button", { name: /Start membership/ }).click();
   await p.getByRole("button", { name: "Continue to delivery" }).click();

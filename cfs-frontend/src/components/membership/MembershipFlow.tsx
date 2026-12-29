@@ -10,6 +10,7 @@ import { Field, PASSWORD_HELP, PasswordField } from "@/components/PasswordField"
 import { DeliveryNote } from "@/components/DeliveryNote";
 import { BirthDate, birthDateProblem } from "./BirthDate";
 import { SignupHelp } from "./SignupHelp";
+import { TextValCode, textHref } from "./TextValCode";
 import { CaptureFrame, Checklist, FailCard, ResultCard, useDocCheck, verifyDocument, type DocResult } from "@/app/join/Verify";
 
 /*
@@ -277,18 +278,21 @@ export function MembershipFlow({
                 </button>
               ))}
             </div>
-            <div className="mt-8 rounded-[var(--radius-card)] border border-[var(--color-hairline-strong)] p-5">
-              <p className="flex items-center gap-2 text-[15px] font-medium">
-                <MessageCircle size={17} strokeWidth={1.6} className="text-[var(--color-brass)]" aria-hidden /> Text {PERSONA.name} anytime
-              </p>
-              <p className="mt-1 text-[14px] text-[var(--color-muted)]">
-                Save her number and text her to shop, reorder or check on a delivery. No login needed.
-              </p>
-              {valNumber && (
-                <a href={`sms:${valNumber}`} className="num mt-4 inline-block text-[28px] leading-none tracking-tight hover:text-[var(--color-brass)]">
-                  +1 {formatPhone(valNumber)}
-                </a>
-              )}
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-6 rounded-[var(--radius-card)] border border-[var(--color-hairline-strong)] p-5">
+              <div className="min-w-0 flex-1 basis-[240px]">
+                <p className="flex items-center gap-2 text-[15px] font-medium">
+                  <MessageCircle size={17} strokeWidth={1.6} className="text-[var(--color-brass)]" aria-hidden /> Text {PERSONA.name} anytime
+                </p>
+                <p className="mt-1 text-[14px] text-[var(--color-muted)]">
+                  Save her number and text her to shop, reorder or check on a delivery. No login needed.
+                </p>
+                {valNumber && (
+                  <a href={textHref(valNumber)} className="num mt-4 inline-block text-[28px] leading-none tracking-tight hover:text-[var(--color-brass)]">
+                    +1 {formatPhone(valNumber)}
+                  </a>
+                )}
+              </div>
+              {valNumber && <TextValCode number={valNumber} className="mx-auto sm:mx-0" />}
             </div>
           </>
         )}
