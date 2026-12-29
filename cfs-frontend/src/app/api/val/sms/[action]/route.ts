@@ -54,9 +54,10 @@ async function sendblue(req: Request) {
   const from = origin(req);
   after(async () => {
     try {
-      await agentFetch(`/sms/sendblue?key=${encodeURIComponent(key)}`, {
+      await agentFetch(`/sms/sendblue`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-club-origin": from },
+        // in a header, not the address: addresses end up in request logs
+        headers: { "Content-Type": "application/json", "x-club-origin": from, "x-sendblue-key": /^[\x21-\x7e]*$/.test(key) ? key : "" },
         body,
       });
     } catch {}

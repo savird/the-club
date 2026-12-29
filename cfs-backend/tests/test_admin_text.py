@@ -7,8 +7,14 @@ import json
 import logging
 import os
 import re
+import socket
+import subprocess
+import sys
+import tempfile
 import time
 import unittest
+import urllib.error
+import urllib.request
 from types import SimpleNamespace
 from unittest import mock
 
@@ -264,6 +270,52 @@ class ProviderProof(Base):
         self.nothing_happened()
         self.assertEqual(api.post(f"/sms/sendblue?key={key}", json=body).status_code, 200)  # the forgeries didn't use up its id
         self.assertEqual(orders.get(self.o["id"])["status"], "packed")
+
+    def test_sendblue_key_in_a_header(self):
+        body, key = {"from_number": OWNER, "content": f"packed {self.o['id']}", "message_handle": "h1"}, sendblue_sms.webhook_key()
+        for bad in ("wrong", key + "x", "caf\u00e9".encode()):
+            self.assertEqual(api.post("/sms/sendblue", json=body, headers={"x-sendblue-key": bad}).status_code, 403)
+        self.assertEqual(api.post("/sms/sendblue?key=caf\u00e9", json=body).status_code, 403)
+        self.nothing_happened()
+        self.assertEqual(api.post("/sms/sendblue", json=body, headers={"x-sendblue-key": key}).status_code, 200)
+        self.assertEqual(orders.get(self.o["id"])["status"], "packed")
+
+    def test_no_query_string_reaches_the_logs(self):
+        """The real server on a spare port, since it's uvicorn that writes these lines."""
+        key, port = "k3y-in-the-address", 0
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", ""), "NORA_SMS_DRY_RUN": "1", "SENDBLUE_API_SECRET": "test-only", "PYTHONDONTWRITEBYTECODE": "1",
+               **{k: "" for k in ("KV_REST_API_URL", "KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "ANTHROPIC_API_KEY")}}
+        with tempfile.TemporaryFile("w+") as out:
+            p = subprocess.Popen([sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port)], env=env, stdout=out, stderr=subprocess.STDOUT,
+                                 cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            try:
+                at = f"http://127.0.0.1:{port}"
+                for _ in range(100):
+                    try:
+                        urllib.request.urlopen(f"{at}/health?probe={key}", timeout=2)
+                        break
+                    except urllib.error.HTTPError:
+                        break
+                    except OSError:
+                        time.sleep(0.1)
+                for path in (f"/sms/sendblue?key={key}", f"/orders/VL-1/messages?k={key}", f"/nowhere?a=1&b={key}?{key}"):
+                    with self.assertRaises(urllib.error.HTTPError):
+                        urllib.request.urlopen(urllib.request.Request(at + path, data=b"{}", method="POST"), timeout=5)
+                with socket.create_connection(("127.0.0.1", port), 5) as ws:  # a live connection is logged separately
+                    ws.sendall((f"GET /live/nowhere?t={key} HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"
+                                "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n").encode())
+                    ws.recv(200)
+            finally:
+                p.terminate()
+                p.wait(10)
+            out.seek(0)
+            logged = out.read()
+        self.assertIn('"POST /sms/sendblue?... HTTP/1.1" 403', logged)
+        self.assertIn("/live/nowhere", logged)
+        self.assertNotIn(key, logged)
 
     def test_twilio(self):
         import asyncio

@@ -86,8 +86,9 @@ async def sms_twilio(request: Request):
 @router.post("/sms/sendblue")
 async def sms_sendblue(request: Request, key: str = ""):
     """Sendblue's webhook for incoming messages (NORA_SMS_PROVIDER=sendblue), passed on by the shop.
-    The ?key= in the URL we registered proves it was Sendblue."""
-    if not sendblue_sms.key_ok(key):
+    The ?key= in the URL we registered proves it was Sendblue. The shop passes it on in a header, so it isn't in
+    this service's address logs; ?key= still works here too."""
+    if not sendblue_sms.key_ok(request.headers.get("x-sendblue-key") or key):
         log.warning("rejected a Sendblue webhook with a bad key")
         return JSONResponse({"message": "Bad key."}, status_code=403)
     try:
