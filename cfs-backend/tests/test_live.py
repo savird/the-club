@@ -79,17 +79,19 @@ class Socket(unittest.TestCase):
         with self.member(None, self.o["key"]) as page:
             self.assertTrue(page.receive_json()["open"])
 
-    def test_a_disabled_driver_is_cut_off(self):
+    def test_a_disabled_driver_or_a_new_password_closes_the_chat_at_once(self):
         from app.channels import team
         from app.store import admins
-        with self.driver() as phone:
-            phone.receive_json()
-            began = time.monotonic()
-            asyncio.run(team.set_driver_active(admins.get("6025550101"), "d1", False))
-            with self.assertRaises(WebSocketDisconnect) as e:
+        owner = admins.get("6025550101")
+        for cut in (lambda: team.set_driver_password(owner, "d1", "amber-harbor-19"), lambda: team.set_driver_active(owner, "d1", False)):
+            with self.driver(token=people.driver("d1")["x-driver-session"]) as phone:
                 phone.receive_json()
-        self.assertEqual(e.exception.code, api_live.GONE)
-        self.assertLess(time.monotonic() - began, api_live.LOOK_S / 2)
+                began = time.monotonic()
+                asyncio.run(cut())
+                with self.assertRaises(WebSocketDisconnect) as e:
+                    phone.receive_json()
+            self.assertEqual(e.exception.code, api_live.GONE)
+            self.assertLess(time.monotonic() - began, api_live.LOOK_S / 2)
 
     def test_ends_with_the_order(self):
         for a in ("at_store", "picked_up", "arrived"):

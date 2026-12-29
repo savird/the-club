@@ -1,9 +1,11 @@
 """Drivers' accounts: signing in, keeping to their own deliveries, and what staff can do to them."""
+import re
 from unittest import mock
 
 from app.channels import team
 from app.core import passwords
 from app.store import admins, drivers, kv, orders
+from main import app
 from tests import people
 from tests.test_admin_access import OWNER, STAFF, Base, api
 
@@ -182,3 +184,27 @@ class OldOrders(Drivers):
             self.assertEqual(self.assign(o["id"], "d1").status_code, 200)
         self.assertEqual(api.post(f"/orders/{done['id']}/rating", headers=people.session("scott"), json={"stars": 5}).status_code, 200)
 
+
+
+class NotStaff(Drivers):
+    """Customers and drivers can't reach anything the dashboard uses, with their own sign-in in any header."""
+
+    def test_every_admin_route_refuses_them(self):
+        open_ = {"/admin/auth/code", "/admin/auth/verify", "/admin/auth/logout"}
+        bodies = {"/admin/cart": {"member": "scott", "op": "add", "id": "x"}, "/admin/team": {"phone": "6025550199", "name": "X", "role": "owner"},
+                  "/admin/team/{phone}": {"role": "staff"}, "/admin/payments/phone": {"order_id": "x"}, "/admin/payments/{pid}": {"action": "settle"},
+                  "/admin/calls/{cid}": {"resolved": True}, "/admin/guests/{code}/cart": {"op": "add", "id": "x"}, "/admin/drivers": NEW,
+                  "/admin/drivers/{did}/password": {"password": "amber-harbor-19"}, "/admin/drivers/{did}/active": {"active": False}}
+        member, driver = people.session("scott"), self.as_driver
+        seen = 0
+        for path, ops in app.openapi()["paths"].items():
+            if not path.startswith("/admin") or path in open_:
+                continue
+            for method in ops:
+                for token in (member["x-member-session"], driver["x-driver-session"]):
+                    h = {**member, **driver, "x-admin-session": token}
+                    r = api.request(method, re.sub(r"\{\w+\}", "d1", path), headers=h, json=bodies.get(path, {}))
+                    self.assertEqual(r.status_code, 401, f"{method} {path}: {r.text}")
+                    seen += 1
+        self.assertGreater(seen, 40)
+        self.assertEqual([d["id"] for d in drivers.active()], ["d1"])

@@ -1,11 +1,16 @@
-// Signs in as a driver, for scripts that call the backend directly: the header to send with /driver requests.
-// Only works against a dry-run backend started with VAL_DRIVER_PHONES=+16025550160.
-export async function driverHeader(agent, phone = "6025550160") {
-  const post = (path, body) => fetch(agent + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
-  const { request } = await post("/driver/login/code", { phone });
-  const { outbox } = await fetch(`${agent}/sms/status`).then((r) => r.json());
-  const code = outbox?.findLast((m) => m.to === `+1${phone}` && /Driver sign-in code/.test(m.text))?.text.slice(0, 6);
-  const { token } = await post("/driver/login/verify", { phone, request, code: code ?? "none" });
-  if (!token) throw new Error(`Couldn't sign the driver in. Start the backend with NORA_SMS_DRY_RUN=1 and VAL_DRIVER_PHONES=+1${phone}; a number gets one code every 30 seconds.`);
-  return { "x-driver-session": token };
+// Adds a driver and signs in as them, for scripts that call the backend directly: their id, and the header to
+// send with /driver requests. `admin` is the header from admin-sign-in.mjs.
+import { randomInt } from "node:crypto";
+
+export async function driver(agent, admin, { name = "Marco Alvarez", vehicle = "Gray Toyota Prius", plate = "TST1234" } = {}) {
+  const post = async (path, body, headers = {}) => {
+    const r = await fetch(agent + path, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(`${path}: ${r.status} ${JSON.stringify(d)}`);
+    return d;
+  };
+  const username = `driver.${randomInt(1e6, 1e7)}`, password = "copper-kettle-47";
+  const { driver: d } = await post("/admin/drivers", { name, username, password, vehicle, plate }, admin);
+  const { token } = await post("/driver/login", { username, password });
+  return { id: d.id, name, username, password, headers: { "x-driver-session": token } };
 }

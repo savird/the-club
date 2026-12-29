@@ -2,7 +2,7 @@
 // Same throwaway setup as test-bag-remove.mjs.
 import { chromium } from "playwright";
 import { adminHeader } from "./admin-sign-in.mjs";
-import { customer, lastCode } from "./customer-sign-in.mjs";
+import { customer, PASSWORD } from "./customer-sign-in.mjs";
 const U = process.env.SITE ?? "http://localhost:3203";
 const A = process.env.AGENT ?? "http://127.0.0.1:8203";
 const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok   " : "FAIL ", m); };
@@ -44,11 +44,9 @@ const addX = () => addTo(p);
 const count = async (n) => (await p.locator("#cart-button").getAttribute("aria-label")).includes(`, ${n} item`);
 const go = (path) => p.goto(`${U}${path}`, { waitUntil: "domcontentloaded" });
 const signIn = async (m) => {
-  await p.fill("#phone", m.phone);
-  await p.getByRole("button", { name: "Text me a code" }).click();
-  await p.locator("#code").waitFor();
-  await p.fill("#code", await lastCode(A, m.phone));
-  await p.getByRole("button", { name: "Confirm" }).click();
+  await p.fill("#username", m.username);
+  await p.fill("#password", PASSWORD);
+  await p.getByRole("button", { name: "Sign in", exact: true }).click();
 };
 for (const m of members) await post("/cart", { lines: line(Z) }, "PUT", m); // nobody's cart may change by accident
 await go(`/shop/${X}?nogate`);
@@ -68,7 +66,7 @@ ok((await Promise.all(members.map((m) => cart(m)))).every((c) => c === `${Z}x1`)
 
 // signing in: the guest cart comes along, with a team edit the page hasn't seen yet
 await go("/signin?next=/shop");
-await hydrated(p.locator("#phone"));
+await hydrated(p.locator("#username"));
 await p.route("**/api/val/cart**", (r) => (r.request().url().includes("guest=") && r.request().method() === "GET" ? r.abort() : r.continue()));
 await post(`/admin/guests/${g.code}/cart`, { op: "add", id: X, qty: 2 });
 await signIn(members[1]);

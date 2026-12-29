@@ -4,7 +4,7 @@
 //   SITE=http://localhost:3210 AGENT=http://127.0.0.1:8210 [SHOTS=dir] [ONLY=phone|computer] node scripts/test-guest-cart.mjs
 import { chromium } from "playwright";
 import { signIn } from "./admin-sign-in.mjs";
-import { customer, lastCode, newPhone } from "./customer-sign-in.mjs";
+import { customer, newPhone, newUsername, PASSWORD } from "./customer-sign-in.mjs";
 
 const U = process.env.SITE ?? "http://localhost:3210";
 const A = process.env.AGENT ?? "http://127.0.0.1:8210";
@@ -101,14 +101,12 @@ for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ON
   if (shots) await p.screenshot({ path: `${shots}/signup-${size}.png`, fullPage: true });
   await help.getByRole("button", { name: "Use these" }).click();
   ok((await p.inputValue("#name")) === "Dana Test" && (await p.inputValue("#email")) === "dana@example.com" && (await p.inputValue("#mobile")).replace(/\D/g, "").endsWith(mobile), `${size}: tapping fills in the three details`);
-  await next();
-  await p.locator("#code").waitFor();
-  secrets.push(await lastCode(A, mobile));
-  await p.fill("#code", secrets[0]);
+  secrets.push(PASSWORD);
+  await p.fill("#username", newUsername()); await p.fill("#password", PASSWORD); await p.fill("#confirm", PASSWORD);
   await sleep(3500); // long enough for the team's page to refresh
-  ok(!(await t.content()).includes(secrets[0]), `${size}: the code never reaches the team's screen`);
+  ok(!(await t.content()).includes(secrets[0]), `${size}: the password never reaches the team's screen`);
   ok((await t.locator('input[type="password"]').count()) === 0, `${size}: the team's page has nowhere to type a password`);
-  await p.getByRole("button", { name: "Confirm" }).click();
+  await next();
   await p.getByLabel("Date of birth", { exact: true }).fill("01/01/1990");
   await p.getByRole("button", { name: /sample ID/ }).click();
   await p.getByText("ID verified").waitFor();
