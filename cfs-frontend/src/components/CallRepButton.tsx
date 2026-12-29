@@ -165,6 +165,7 @@ function CallDialog({
                 {state === "error" ? message : "US numbers only. We use it to reach you about this, nothing else."}
               </p>
             </form>
+            <CartCode />
           </>
         ) : (
           <>

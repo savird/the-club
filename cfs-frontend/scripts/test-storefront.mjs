@@ -28,7 +28,7 @@ async function open(path, [width, height], { dark = false, reducedMotion = "no-p
   p.setDefaultTimeout(30000);
   p.on("pageerror", (e) => ok(false, `page error on ${path}: ${e.message}`));
   await p.goto(U + path, { waitUntil: "domcontentloaded" });
-  await p.waitForFunction(() => document.querySelector("[data-val-portrait]")?.complete ?? true);
+  await p.waitForFunction(() => document.querySelector("[data-val-by] img")?.complete ?? true);
   await p.waitForTimeout(500); // hydration
   if (dark) {
     // a click before the page is ready does nothing, so try until it takes
@@ -66,14 +66,20 @@ async function home() {
     const n = `home-${s.join("x")}-${dark ? "dark" : "light"}`;
     const p = await open("/", s, { dark });
     await shot(p, n);
-    const start = p.locator("[data-start-shopping]"), hint = p.locator("[data-scroll-hint]");
-    ok(await clear(p.locator("[data-val-portrait]")), `${n}: Val is in view on load`);
+    const start = p.locator("[data-start-shopping]"), hint = p.locator(s[0] < 640 ? ".btn-primary + [data-scroll-hint]" : ".sticky > [data-scroll-hint]");
+    ok(await clear(p.locator("[data-val-by]")), `${n}: "– Val" is in view on load`);
+    const face = await p.locator("[data-val-by] img").boundingBox();
+    ok(face.width <= 48 && Math.abs(face.width - face.height) < 1, `${n}: her picture is a small circle beside her name`);
+    ok((await p.locator(".val-hero a[aria-label] img, .val-hero a[href^='/shop/'] img").count()) === 3, `${n}: the three Copperstate products are in the hero`);
+    const order = await p.locator("main h2, .page-in h2").allInnerTexts();
+    ok(order.findIndex((t) => /^The shelf$/i.test(t.trim())) === 0, `${n}: the shelf comes first (${order[0]})`);
     ok(await clear(start), `${n}: Start Shopping is in full view, uncovered`);
     ok(/^“Tell us what you want, we bring it to your door\.”$/.test((await p.locator("[data-val-quote]").innerText()).trim()), `${n}: the quote is exact`);
     ok(await clear(hint), `${n}: the scroll hint is in view, uncovered`);
     ok((await wide(p)) <= 0, `${n}: nothing runs off the side`);
     const text = await p.locator("body").innerText();
-    ok(!OLD.test(text), `${n}: no old names (${text.match(OLD)?.[0] ?? "none"})`);
+    const other = text.replace(/Copperstate Farms/gi, ""); // the company keeps its name
+    ok(!OLD.test(other), `${n}: no old names (${other.match(OLD)?.[0] ?? "none"})`);
     await start.click();
     await p.waitForTimeout(1200);
     const top = await p.locator("#products").evaluate((e) => e.getBoundingClientRect().top);
@@ -83,8 +89,8 @@ async function home() {
     await p.context().close();
   });
   const still = await open("/", SIZES[0], { reducedMotion: "reduce" });
-  ok((await still.locator("[data-scroll-hint] svg").evaluate((e) => getComputedStyle(e).animationName)) === "none", "home: reduced motion, the hint doesn't move");
-  ok(await clear(still.locator("[data-scroll-hint]")), "home: reduced motion, the hint is still shown");
+  ok((await still.locator("[data-scroll-hint] svg").first().evaluate((e) => getComputedStyle(e).animationName)) === "none", "home: reduced motion, the hint doesn't move");
+  ok(await clear(still.locator("[data-scroll-hint]").first()), "home: reduced motion, the hint is still shown");
   await still.context().close();
   await each([SIZES[0], SIZES[2], SIZES[3]], async (s, dark) => {
     const p = await open("/", s, { dark, reducedMotion: "reduce" });

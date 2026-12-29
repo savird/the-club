@@ -83,7 +83,7 @@ await openHelp(g);
 const words = await dialog(g).innerText();
 ok(words.includes("Please sign in or provide your phone number below"), "guest: the new line is there");
 ok(!/How should we reach you|We.ll call you, then ring/.test(words), "guest: the old lines are gone");
-ok((await g.locator("[data-cart-code]").count()) === 0, "guest: no code before they've given a number");
+ok((await codeOn(g))?.length === 6, "guest: the cart code shows as soon as the screen opens");
 await shot(g, "guest-ask");
 await behave({});
 const num = `60255501${20 + (Date.now() % 70)}`;

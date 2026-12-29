@@ -56,12 +56,11 @@ export function SiteHeader({ variant = "public" }: { variant?: "public" | "membe
 const footerColumns = (): { title: string; links: [string, string][] }[] => [
   {
     title: "The shelf",
-    links: [["Shop everything", "/shop"], ...CATEGORIES.slice(0, 5).map((c) => [c.name, `/shop?category=${encodeURIComponent(c.name)}`] as [string, string])],
+    links: [["Everything", "/shop"], ...CATEGORIES.slice(0, 5).map((c) => [c.name, `/shop?category=${encodeURIComponent(c.name)}`] as [string, string])],
   },
   {
     title: "Val",
     links: [
-      ["Meet Val", "/welcome"],
       ["Request membership", "/join"],
       ["Sign in", "/signin"],
       ["Subscribe & Save", "/account/subscriptions"],
