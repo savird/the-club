@@ -4,7 +4,7 @@
 // address of a throwaway Redis (and STORE_TOKEN), it also reads the saved rows.  node scripts/test-accounts.mjs [screenshot folder]
 import { chromium } from "playwright";
 import { signIn as teamSignIn } from "./admin-sign-in.mjs";
-import { newPhone, newUsername, PASSWORD } from "./customer-sign-in.mjs";
+import { customer, lastCode, newPhone, newUsername, PASSWORD } from "./customer-sign-in.mjs";
 const U = process.env.SITE ?? "http://localhost:3150", A = process.env.AGENT ?? "http://127.0.0.1:8150", OUT = process.argv[2], STORE = process.env.STORE;
 const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok  " : "FAIL", m); };
 const until = async (fn, ms = 10000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
@@ -151,7 +151,36 @@ async function strangers(p) {
   ok(tries[0] === 401 && tries.at(-1) === 429, `sign-in is limited: ${tries.join(" ")}`);
 }
 const run = (f, ...a) => f(...a).catch((e) => ok(false, `${f.name}: ${e.message.split("\n").slice(0, 8).join(" ").slice(0, 700)}`));
+/** A code texted to the account's number sets a new password; an account from before passwords picks a username there. */
+async function forgotten() {
+  const c = await customer(A, { first: "Gus", address: null });
+  const old = !!STORE; // make them like a customer from before passwords: a number, and no username or password
+  if (old) {
+    await row("DEL", `club:account-login:${c.username}`);
+    const { username: _, login_v: __, ...rest } = JSON.parse(await row("GET", `club:account:${c.id}`));
+    await row("SET", `club:account:${c.id}`, JSON.stringify(rest));
+  }
+  const p = await open({ width: 390, height: 844 });
+  await go(p, "/signin?nogate", "#username");
+  await p.getByRole("button", { name: /Forgot your password/ }).click();
+  await p.fill("#reset-phone", c.phone); await p.getByRole("button", { name: "Text me a code" }).click();
+  await p.locator("#reset-code").waitFor();
+  await p.fill("#reset-code", "000000"); await p.getByRole("button", { name: "Continue" }).click();
+  ok((await error(p, "reset-code")).length > 5, "reset: a wrong code is refused");
+  await p.fill("#reset-code", await lastCode(A, c.phone)); await p.getByRole("button", { name: "Continue" }).click();
+  await p.locator("#reset-password").waitFor();
+  const username = old ? newUsername("Gus") : c.username;
+  if (old) await p.fill("#reset-username", username);
+  await p.fill("#reset-password", "amber-harbor-19"); await p.fill("#reset-confirm", "amber-harbor-18");
+  await p.getByRole("button", { name: "Save and sign in" }).click();
+  ok(/don.t match/.test(await error(p, "reset-confirm")), "reset: the two passwords must match");
+  await shot(p, "reset");
+  await p.fill("#reset-confirm", "amber-harbor-19"); await p.getByRole("button", { name: "Save and sign in" }).click();
+  ok(await until(async () => (await me(p))?.id === c.id), old ? "reset: a customer from before passwords gets into the same account" : "reset: they're back in");
+  const r = await fetch(`${U}/api/account/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password: "amber-harbor-19" }) });
+  ok(r.status === 200, "reset: and the new password signs them in");
+}
 const signedIn = async () => { const p = await open(); await join(p, "Fay", newUsername("Fay"), newPhone()); await finish(p); return p; };
-await Promise.all([run(customers), run(drivers), run(async () => strangers(await signedIn()))]);
+await Promise.all([run(customers), run(drivers), run(forgotten), run(async () => strangers(await signedIn()))]);
 await Promise.race([b.close(), new Promise((r) => setTimeout(r, 5000))]); // Chrome can hang while closing
 process.exit();
