@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { SlidersHorizontal, X } from "lucide-react";
 import { BRANDS, EFFECTS, PERSONA, PRODUCTS } from "@/lib/data";
@@ -32,6 +32,7 @@ function Filters({
   inStock: boolean;
   setInStock: (v: boolean) => void;
 }) {
+  const priceId = useId(); // the drawer and the sidebar are both on the page
   return (
     <div className="space-y-8">
       <fieldset>
@@ -63,10 +64,10 @@ function Filters({
       </fieldset>
 
       <div>
-        <label htmlFor="price" className="flex items-baseline justify-between text-[13px] font-medium">
+        <label htmlFor={priceId} className="flex items-baseline justify-between text-[13px] font-medium">
           Max price <span className="num text-[14px]">{maxPrice < TOP_PRICE ? `$${maxPrice}` : "Any"}</span>
         </label>
-        <input id="price" type="range" min={10} max={TOP_PRICE} value={maxPrice} onChange={(e) => setMaxPrice(+e.target.value)} className="mt-3 w-full accent-[var(--color-brass)]" />
+        <input id={priceId} type="range" min={10} max={TOP_PRICE} value={maxPrice} onChange={(e) => setMaxPrice(+e.target.value)} className="mt-3 w-full accent-[var(--color-brass)]" />
         <div className="tnum mt-1 flex justify-between text-[12px] text-[var(--color-faint)]">
           <span>$10</span>
           <span>${TOP_PRICE}+</span>
@@ -88,6 +89,11 @@ export function ShopGrid({ category, q }: { category: string | null; q: string }
   const [inStock, setInStock] = useState(false);
   const [sort, setSort] = useState<Sort>("featured");
   const [drawer, setDrawer] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const closeDrawer = useCallback(() => {
+    setDrawer(false);
+    requestAnimationFrame(() => opener.current?.focus({ preventScroll: true }));
+  }, []);
 
   const toggle = (list: string[], set: (v: string[]) => void) => (v: string) =>
     set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -161,7 +167,7 @@ export function ShopGrid({ category, q }: { category: string | null; q: string }
             <DeliveryNote className="mt-1.5 max-w-[60ch]" />
           </div>
           <div className="flex items-center gap-2">
-            <button className="btn btn-sm btn-outline lg:hidden" onClick={() => setDrawer(true)}>
+            <button ref={opener} className="btn btn-sm btn-outline lg:hidden" onClick={() => setDrawer(true)}>
               <SlidersHorizontal size={13} strokeWidth={1.5} aria-hidden /> Filters{filterCount > 0 && ` (${filterCount})`}
             </button>
             <label htmlFor="sort" className="sr-only">Sort by</label>
@@ -204,25 +210,57 @@ export function ShopGrid({ category, q }: { category: string | null; q: string }
       </main>
 
       {drawer && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Filters">
-          <button className="absolute inset-0 animate-[fade-in_300ms_var(--ease-out)_both] bg-[#111111]/30" onClick={() => setDrawer(false)} aria-label="Close" tabIndex={-1} />
-          <div className="absolute inset-y-0 left-0 flex w-[320px] max-w-[88vw] animate-[fade-up_220ms_var(--ease-out)_both] flex-col bg-[var(--color-canvas)]">
-            <div className="flex items-center justify-between px-5 pt-4">
-              <h2 className="display text-[28px]">Refine</h2>
-              <button className="icon-btn" onClick={() => setDrawer(false)} aria-label="Close" autoFocus>
-                <X size={18} strokeWidth={1.25} />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto px-5 py-5">
-              <Filters {...filterProps} />
-            </div>
-            <div className="flex gap-3 border-t border-[var(--color-hairline)] p-4">
-              <button className="btn btn-outline flex-1" onClick={clear}>Clear</button>
-              <button className="btn btn-primary flex-1" onClick={() => setDrawer(false)}>Show {items.length}</button>
-            </div>
-          </div>
-        </div>
+        <FilterDrawer count={items.length} onClear={clear} onClose={closeDrawer}>
+          <Filters {...filterProps} />
+        </FilterDrawer>
       )}
+    </div>
+  );
+}
+
+/** The filters on a phone or tablet. While it's open the page behind stays still and the keyboard stays inside. */
+function FilterDrawer({ count, onClear, onClose, children }: { count: number; onClear: () => void; onClose: () => void; children: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const html = document.documentElement, before = html.style.overflow;
+    html.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return onClose();
+      if (e.key !== "Tab" || !root.current) return;
+      const all = [...root.current.querySelectorAll<HTMLElement>('button:not([tabindex="-1"]), input')];
+      const first = all[0], last = all[all.length - 1], inside = root.current.contains(document.activeElement);
+      if (e.shiftKey ? !inside || document.activeElement === first : !inside || document.activeElement === last) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    };
+    // turned sideways or widened, the filters are beside the products and this is hidden
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    window.addEventListener("keydown", onKey);
+    desktop.addEventListener("change", onClose);
+    return () => {
+      html.style.overflow = before;
+      window.removeEventListener("keydown", onKey);
+      desktop.removeEventListener("change", onClose);
+    };
+  }, [onClose]);
+
+  return (
+    <div ref={root} className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Filters">
+      <button className="absolute inset-0 animate-[fade-in_300ms_var(--ease-out)_both] bg-[#111111]/30" onClick={onClose} aria-label="Close" tabIndex={-1} />
+      <div className="absolute inset-y-0 left-0 flex w-[320px] max-w-[88vw] animate-[fade-up_220ms_var(--ease-out)_both] flex-col bg-[var(--color-canvas)]">
+        <div className="flex items-center justify-between px-5 pt-4">
+          <h2 className="display text-[28px]">Refine</h2>
+          <button className="icon-btn" onClick={onClose} aria-label="Close" autoFocus>
+            <X size={18} strokeWidth={1.25} />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">{children}</div>
+        <div className="flex gap-3 border-t border-[var(--color-hairline)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+          <button className="btn btn-outline flex-1" onClick={onClear}>Clear</button>
+          <button className="btn btn-primary flex-1" onClick={onClose}>Show {count}</button>
+        </div>
+      </div>
     </div>
   );
 }
