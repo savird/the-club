@@ -16,7 +16,7 @@ import json
 import urllib.error
 import urllib.request
 
-from app.agent.prompt import SYSTEM_PROMPT
+from app.agent.prompt import system_prompt
 from app.agent.tools import _TOOLS
 from app.core import config
 
@@ -67,7 +67,7 @@ def _tools() -> list[dict]:
 
 
 def instructions(account: dict | None, transcript: list[dict]) -> str:
-    return SYSTEM_PROMPT + "\n" + LIVE_VOICE + _account_line(account) + _recent(transcript)
+    return system_prompt() + "\n" + LIVE_VOICE + _account_line(account) + _recent(transcript)
 
 
 async def client_secret(account: dict | None, transcript: list[dict]) -> dict:

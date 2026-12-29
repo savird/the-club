@@ -19,7 +19,7 @@
   "box": {
     "_note": "Mix and match: any `size` items in one order take `pct` percent off the member subtotal. Replaces the old per-brand bundles.",
     "size": 3,
-    "pct": 25
+    "pct": 10
   },
   "subscribe": {
     "_note": "Subscribe & Save: each item repeats on its own schedule, `pct` off every subscribed delivery. Taken after the member price and the box.",

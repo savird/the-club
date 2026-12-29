@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, Lock, MapPin, Plus, Repeat } from "lucide-react";
-import { BOX, DELIVERY_SLOTS, MEMBER_SAVE_PCT, PERSONA, SERVICE_FEE_PCT, SUBSCRIBE, byId, cardBrand, everyLabel, facts, limitProblem, money } from "@/lib/data";
+import { BANK_CONNECTED, BOX, DELIVERY_SLOTS, MEMBER_SAVE_PCT, PERSONA, SERVICE_FEE_PCT, SUBSCRIBE, byId, cardBrand, everyLabel, facts, limitProblem, money } from "@/lib/data";
 import { canAdd, mostOf, stockOf, stockProblem } from "@/lib/stock";
 import { orderTotals } from "@/lib/pricing";
 import { isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
@@ -166,9 +166,11 @@ export default function Checkout() {
     if (SUBSCRIBE.weeks.includes(w)) setSubWeeks(w);
   }, []);
   const [placing, setPlacing] = useState(false);
-  // A promo code that makes the order free. The server checks it now, and again when the order is placed.
+  // A promo code and the percentage it takes off. The server checks it now, and again when the order is placed.
   const [codeText, setCodeText] = useState("");
-  const [promo, setPromo] = useState<string | null>(null);
+  const [promo, setPromo] = useState<{ code: string; pct: number } | null>(null);
+  const free = promo?.pct === 100;
+  const payable = free || (BANK_CONNECTED && !!promo); // what can be placed on this page
   const [codeError, setCodeError] = useState<string | null>(null);
   const [codeBusy, setCodeBusy] = useState(false);
   const applyCode = async () => {
@@ -176,10 +178,10 @@ export default function Checkout() {
     setCodeBusy(true);
     setCodeError(null);
     const r = await fetch("/api/promo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: codeText }) }).catch(() => null);
-    const d = (await r?.json().catch(() => null)) as { code?: string; message?: string } | null;
+    const d = (await r?.json().catch(() => null)) as { code?: string; pct?: number; message?: string } | null;
     setCodeBusy(false);
     if (r?.ok && d?.code) {
-      setPromo(d.code);
+      setPromo({ code: d.code, pct: d.pct ?? 100 });
       setCodeText("");
     } else setCodeError((r?.status === 404 && d?.message) || "Couldn\u2019t check the code. Please try again.");
   };
@@ -282,7 +284,7 @@ export default function Checkout() {
   const o = orderTotals(lines, {
     subscribed: subWeeks !== null,
     tip: tip === "custom" ? { amount: Math.max(0, Number(custom) || 0) } : { pct: tip },
-    free: !!promo,
+    off: promo?.pct,
   });
   const amount = (v: number) => (cartUnknown ? "–" : money(v)); // not $0.00 for a cart we haven't seen
   // Out of stock, or not confirmed: it stays in the bag, and the order waits until it's removed.
@@ -305,7 +307,8 @@ export default function Checkout() {
       lines: lines.map((l) => ({ id: l.id, qty: l.qty })),
       tip: o.tip,
       subscribed: subWeeks !== null,
-      promo: promo ?? "",
+      promo: promo?.code ?? "",
+      shown: o.total,
     });
     // No answer doesn't mean no order: it may have been placed and the reply lost. Ask again with the same key,
     // which gives back that order instead of placing another.
@@ -521,7 +524,7 @@ export default function Checkout() {
                 {promo ? (
                   <div className="flex items-center justify-between gap-4 border border-[var(--color-hairline-strong)] p-4" role="status">
                     <p>
-                      <span className="font-medium">{promo}</span> applied. <span className="text-[var(--color-muted)]">This order is free, so there&rsquo;s nothing to pay.</span>
+                      <span className="font-medium">{promo.code}</span> applied. <span className="text-[var(--color-muted)]">{free ? "This order is free, so there’s nothing to pay." : `${promo.pct}% off.${BANK_CONNECTED ? "" : " Bank payment isn’t available yet, so the rest can’t be paid."}`}</span>
                     </p>
                     <button type="button" className="btn-text text-[14px]" onClick={() => setPromo(null)}>Remove code</button>
                   </div>
@@ -621,7 +624,7 @@ export default function Checkout() {
                 </div>
                 {promo && (
                   <div className="flex justify-between gap-4" data-line="promo">
-                    <dt className="text-[var(--color-muted)]">Code {promo}</dt>
+                    <dt className="text-[var(--color-muted)]">Code {promo.code}{free ? "" : ` (${promo.pct}% off)`}</dt>
                     <dd className="tnum">{cartUnknown ? "–" : `−${money(o.promo)}`}</dd>
                   </div>
                 )}
@@ -638,7 +641,7 @@ export default function Checkout() {
                   <dd className="tnum">{amount(o.tip)}</dd>
                 </div>
               </dl>
-              {!promo && (
+              {!free && (
               <fieldset>
                 <legend className="sr-only">Driver tip, as a share of the discounted items</legend>
                 <div className="mt-3 grid grid-cols-4 gap-2">
@@ -740,11 +743,11 @@ export default function Checkout() {
                   {limit} Remove something from your cart to order.
                 </p>
               )}
-              <p className="mt-4 text-center text-[13px] text-[var(--color-muted)]">{!chosen ? "Add a delivery address to place this order." : promo || !lines.length ? "Your driver will check your ID at the door." : "Enter a promo code under Payment to place this order."}</p>
+              <p className="mt-4 text-center text-[13px] text-[var(--color-muted)]">{!chosen ? "Add a delivery address to place this order." : payable || !lines.length ? "Your driver will check your ID at the door." : "Enter a promo code under Payment to place this order."}</p>
               <button
                 data-val="place-order"
                 className="btn btn-lg btn-primary mt-4 w-full"
-                disabled={placing || lines.length === 0 || !promo || !!limit || gone.length > 0 || short.length > 0 || !chosen}
+                disabled={placing || lines.length === 0 || !payable || !!limit || gone.length > 0 || short.length > 0 || !chosen}
                 onClick={() => void placeOrder()}
               >
                 {placing ? (

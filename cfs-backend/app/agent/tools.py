@@ -350,6 +350,8 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
                     return Outcome(content="Not placed: bank payment isn't available yet, so an order needs a promo code. Ask if they have one. Don't suggest or hint at a code.", is_error=True)
                 if code.strip() and not shop.promo(code):
                     return Outcome(content="Not placed: that promo code isn't valid. Tell them, and ask them to check it. Don't suggest a code.", is_error=True)
+                if why := shop.code_problem(code):
+                    return Outcome(content=f"Not placed: {why} Tell them.", is_error=True)
             plan = {"day": day, "window": window, "address": a.get("address"), "pay": wanted_pay and member}
             if phone:
                 plan["promo"] = a.get("promo_code") or ""

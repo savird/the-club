@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 const data = (f) => JSON.parse(readFileSync(new URL(`../../cfs-backend/data/${f}.json`, import.meta.url)));
+// what the examples in PRICING.md are worked with
 const settings = data("settings"), catalog = data("catalog"), bundles = data("bundles");
 const byId = (id) => examplePrices[id] ?? catalog.find((p) => p.id === id);
 // PRICING.md's examples are worked at these prices; the live menu's own prices move.
@@ -16,13 +17,13 @@ const G = { id: "edb-003", qty: 1 }, F = { id: "flw-001", qty: 2 };
 const examples = [
   [[G], false, false, [21, 1.05, 3.78, 5.27, 31.1]],
   [[G], true, false, [19.95, 1, 3.59, 5.01, 29.55]],
-  [[G, F], false, false, [55.65, 2.78, 10.02, 13.97, 82.42]],
-  [[G, F], true, false, [52.87, 2.64, 9.52, 13.27, 78.3]],
-  [[G, F], false, true, [55.65, 0, 0, 0, 0]],
+  [[G, F], false, false, [66.78, 3.34, 12.02, 16.76, 98.9]],
+  [[G, F], true, false, [63.44, 3.17, 11.42, 15.92, 93.95]],
+  [[G, F], false, true, [66.78, 0, 0, 0, 0]],
 ];
 let bad = 0;
 for (const [lines, subscribed, free, want] of examples) {
-  const t = orderTotals(lines, { subscribed, free, tip: { pct: 18 } });
+  const t = orderTotals(lines, { subscribed, off: free ? 100 : 0, tip: { pct: 18 } });
   const got = [t.items, t.fee, t.tip, t.tax, t.total];
   if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log("FAIL  example", want, "got", got); }
 }
@@ -30,13 +31,14 @@ examplePrices = {}; // from here on, the real menu
 const rnd = (n) => Math.floor(Math.random() * n);
 const carts = Array.from({ length: 5000 }, () => {
   const lines = [...new Set(Array.from({ length: 1 + rnd(6) }, () => catalog[rnd(catalog.length)].id))].map((id) => ({ id, qty: 1 + rnd(8) }));
-  const o = { subscribed: rnd(2) === 1, free: rnd(5) === 0, tip: rnd(2) ? { pct: [15, 18, 20][rnd(3)] } : { amount: rnd(5000) / 100 } };
+  const o = { subscribed: rnd(2) === 1, off: [0, 0, 100, 10, 35][rnd(5)], tip: rnd(2) ? { pct: [15, 18, 20][rnd(3)] } : { amount: rnd(5000) / 100 } };
   return { lines, o, t: orderTotals(lines, o) };
 });
 const py = `
 import json,sys
-from app.agent.shop import order_totals
-print(json.dumps([order_totals(c["lines"], subscribed=c["o"]["subscribed"], tip=c["t"]["tip"], code="PILOT" if c["o"]["free"] else None) for c in json.load(sys.stdin)]))`;
+from app.agent.shop import PROMOS, order_totals
+PROMOS.update({"OFF%d" % n: {"pct": n, "active": True} for n in (10, 35, 100)})
+print(json.dumps([order_totals(c["lines"], subscribed=c["o"]["subscribed"], tip=c["t"]["tip"], code="OFF%d" % c["o"]["off"] if c["o"]["off"] else None) for c in json.load(sys.stdin)]))`;
 const server = JSON.parse(execFileSync(process.env.PYTHON ?? ".venv/bin/python", ["-c", py], { cwd: new URL("../../cfs-backend/", import.meta.url), input: JSON.stringify(carts), maxBuffer: 1e8 }));
 carts.forEach(({ t }, i) => {
   const s = server[i];

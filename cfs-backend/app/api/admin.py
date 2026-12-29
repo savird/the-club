@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from app.agent import shop
 from app.channels import onfleet, support, team
 from app.core import admin_auth, trip_report
-from app.store import accounts, admin_log, admin_pins, admins, call_log, cart_codes, cart_store, guests, kv, orders, pilot
+from app.store import accounts, admin_log, admin_pins, admins, call_log, cart_codes, cart_store, discounts, guests, kv, orders, pilot
 
 router = APIRouter(prefix="/admin")
 
@@ -282,6 +282,47 @@ def pilot_put(req: PilotSettings, _me: dict = Depends(admin_auth.require("pilot.
         return JSONResponse({"message": str(e)}, status_code=400)
     except OSError:
         return JSONResponse({"message": "Couldn't save the order hours. Nothing changed. Try again."}, status_code=503)
+
+
+# ---------- discounts and promo codes (owners only) ----------
+
+
+class PromoCode(BaseModel):
+    code: str = Field(max_length=40)
+    pct: int
+    active: bool = True
+
+
+class Discounts(BaseModel):
+    member: int
+    box: int
+    subscribe: int
+    codes: list[PromoCode] = Field(max_length=200)
+
+
+def _discounts() -> dict:
+    return {"discounts": discounts.current(), "box_size": shop.BOX["size"], "bank": shop.SETTINGS["payments"]["bank_connected"],
+            "nobody_can_order": discounts.nobody_can_order()}
+
+
+@router.get("/discounts")
+def discounts_get(_me: dict = Depends(admin_auth.require("discounts.settings"))):
+    try:
+        discounts.refresh()
+    except OSError:
+        return JSONResponse({"message": "Couldn't read the discounts. Try again."}, status_code=503)
+    return _discounts()
+
+
+@router.put("/discounts")
+def discounts_put(req: Discounts, _me: dict = Depends(admin_auth.require("discounts.settings"))):
+    try:
+        discounts.save(req.member, req.box, req.subscribe, [c.model_dump() for c in req.codes])
+    except ValueError as e:
+        return JSONResponse({"message": str(e)}, status_code=400)
+    except OSError:
+        return JSONResponse({"message": "Couldn't save the discounts. Nothing changed. Try again."}, status_code=503)
+    return _discounts()
 
 
 # ---------- your own PIN for admin by text ----------

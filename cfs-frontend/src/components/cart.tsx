@@ -19,6 +19,7 @@ export function totals(lines: Line[]) {
 export function BoxMeter({ lines, className = "" }: { lines: Line[]; className?: string }) {
   const { member } = useSession();
   const t = totals(lines);
+  if (!BOX.pct) return null; // no box discount right now
   const units = lines.flatMap((l) => Array.from({ length: l.qty }, () => l.id));
   const extra = Math.max(0, units.length - BOX.size);
   return (
@@ -256,7 +257,7 @@ export function SavingsBreakdown({
             <dt className="flex items-center gap-2.5">{chip(`−${BOX.pct}%`)} Box discount</dt>
             <dd className="tnum font-medium text-[var(--color-brass)]">−{money(t.box)}</dd>
           </div>
-        ) : (
+        ) : BOX.pct > 0 && (
           <div className="flex items-center justify-between gap-3 text-[var(--color-muted)]">
             <dt className="flex items-center gap-2.5">{chip(`−${BOX.pct}%`, false)} Box discount</dt>
             <dd className="text-[13px]">Add {t.toBox} more to unlock</dd>

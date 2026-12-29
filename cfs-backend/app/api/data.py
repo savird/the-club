@@ -2,6 +2,7 @@
 from fastapi import APIRouter
 
 from app import stock
+from app.agent import shop
 from app.core import config
 from app.store import cart_store
 
@@ -12,6 +13,7 @@ router = APIRouter()
 # of bundling its own copy. GET /data is everything the website needs in one round trip.
 # It goes to every visitor, so nothing about a customer or a promo code belongs in it.
 SHOP_DATA = {name: config.load(f"{name}.json") for name in ("catalog", "bundles", "persona", "settings", "limits", "compliance", "profiles")}
+SHOP_DATA["catalog"], SHOP_DATA["settings"] = list(shop.BY_ID.values()), shop.SETTINGS  # where the discounts in use are (store/discounts.py)
 # Placeholder licensee and vehicles (compliance.json says so): the site must not show them as real.
 SHOP_DATA["compliance"] = {k: v for k, v in SHOP_DATA["compliance"].items() if k not in ("premises", "fleet", "registers_confirmed") and not k.startswith("_")}
 

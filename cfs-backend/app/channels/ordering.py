@@ -7,7 +7,7 @@ from typing import Any
 from app import stock
 from app.agent import shop
 from app.channels import delivery
-from app.store import cart_store, pilot
+from app.store import cart_store, discounts, pilot
 
 SLOTS: dict[str, list[str]] = shop.SETTINGS["delivery_slots"]
 
@@ -29,20 +29,25 @@ def refusal(cart: list[shop.Line], code: str, subscribed: bool = False) -> str |
             return why
     if code and not shop.promo(code):
         return "That promo code isn't valid."
+    if why := shop.code_problem(code):
+        return why
     if not code and not shop.SETTINGS["payments"]["bank_connected"]:
         return "Bank payment isn't available yet, so this order needs a promo code."
     return shop.limit_problem(cart, subscribed)
 
 
 async def place(account: dict[str, Any], cart: list[shop.Line], *, source: str, day: str, slot: str, address: dict[str, Any],
-                code: str = "", tip: float = 0, subscribed: bool = False, key: str = "") -> dict[str, Any]:
-    """Place an order for a customer and start its delivery. Raises Refused."""
+                code: str = "", tip: float = 0, subscribed: bool = False, key: str = "", shown: float | None = None) -> dict[str, Any]:
+    """Place an order for a customer and start its delivery. Raises Refused. `shown` is the total their page showed them."""
+    await asyncio.to_thread(discounts.refresh)
     await asyncio.to_thread(stock.recheck, [l["id"] for l in cart])  # the store may have sold the last one since
     if why := refusal(cart, code, subscribed):
         raise Refused(why)
     if slot not in SLOTS.get(day, []):
         raise Refused("Pick a delivery window.")
     amounts = shop.order_totals(cart, subscribed=subscribed, tip=tip, code=code)
+    if shown is not None and abs(shown - amounts["total"]) > 0.02:  # a cent or so is only rounding
+        raise Refused("Our prices changed while this page was open. Refresh it in a minute to see the new total.")
     free = amounts["promo"]
     try:
         o = pilot.place({

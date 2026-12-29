@@ -99,7 +99,7 @@ def cart_view(cart: list[Line]) -> dict:
         "retail_value": retail,
         "member_price_total": before_box,
         "box": {"size": BOX["size"], "pct": BOX["pct"], "applied": box_discount > 0,
-                "discount": box_discount, "items_to_go": max(0, BOX["size"] - count)},
+                "discount": box_discount, "items_to_go": max(0, BOX["size"] - count)} if BOX["pct"] else None,
         "member_savings": money(retail - subtotal),
         "delivery": "Free",
         "subtotal": subtotal,
@@ -111,7 +111,21 @@ def promo(code: str | None) -> str | None:
     """The promo code as it's written on orders, if it's one that works today."""
     c = (code or "").strip().upper()
     p = PROMOS.get(c)
-    return c if isinstance(p, dict) and p.get("active") and p.get("free") else None
+    return c if isinstance(p, dict) and p.get("active") else None
+
+
+def promo_pct(code: str | None) -> int:
+    """What the code takes off, 0 if it isn't one that works. 100 makes the whole order free."""
+    c = promo(code)
+    return PROMOS[c]["pct"] if c else 0
+
+
+def code_problem(code: str | None) -> str | None:
+    """Why this working code can't pay for an order today, or None: without a bank, only a free order can be placed."""
+    pct = promo_pct(code)
+    if pct and pct < 100 and not SETTINGS["payments"]["bank_connected"]:
+        return f"That code takes {pct}% off, and bank payment isn't available yet for the rest."
+    return None
 
 
 def _cents(n: float) -> int:
@@ -123,28 +137,36 @@ def _pct(cents: int, pct: float) -> int:
     return (cents * round(pct * 100) + 5000) // 10000
 
 
+def pct_off(price: float, pct: float) -> float:
+    return _pct(_cents(price), 100 - pct) / 100
+
+
 def order_totals(cart: list[Line], *, subscribed: bool = False, tip: float = 0, code: str | None = None) -> dict:
     """What an order costs, line by line. The approved rule (PRICING.md); same maths as the site's lib/pricing.ts.
 
     member price, then the box discount, then Subscribe & Save, each off what's left. The service fee and tax
-    are worked out on that. A free promo code makes everything $0, the tip included."""
+    are worked out on that, less what a promo code takes off. A 100% code makes everything $0, the tip included."""
     known = [(BY_ID[l["id"]], l["qty"]) for l in cart if l["id"] in BY_ID]
     retail = sum(_cents(p["retail_price"]) * q for p, q in known)
     member = sum(_cents(unit_price(p, q)) * q for p, q in known)
     box = _pct(member, BOX["pct"]) if sum(q for _, q in known) >= BOX["size"] else 0
     sub = _pct(member - box, SETTINGS["subscribe"]["pct"]) if subscribed else 0
     items = member - box - sub
-    free = promo(code)
-    fee, tax, tip_c = (0, 0, 0) if free else (_pct(items, SETTINGS["service_fee_pct"]), _pct(items, SETTINGS["tax_rate"] * 100), _cents(tip))
-    off = items if free else 0
+    used, code_pct = promo(code), promo_pct(code)
+    free = used if code_pct == 100 else None
+    off = _pct(items, code_pct)
+    due = items - off
+    fee, tax, tip_c = (0, 0, 0) if free else (_pct(due, SETTINGS["service_fee_pct"]), _pct(due, SETTINGS["tax_rate"] * 100), _cents(tip))
     out = {"retail": retail, "member": member, "box": box, "subscribe": sub, "items": items, "promo_off": off,
-           "service_fee": fee, "tip": tip_c, "tax": tax, "total": items - off + fee + tip_c + tax}
-    return {**{k: v / 100 for k, v in out.items()}, "delivery": 0, "promo": free}
+           "service_fee": fee, "tip": tip_c, "tax": tax, "total": due + fee + tip_c + tax}
+    return {**{k: v / 100 for k, v in out.items()}, "delivery": 0, "promo": free, "code": used, "code_pct": code_pct}
 
 
 def box_offer(cart: list[Line]) -> dict:
     """The Box: mix and match any BOX["size"] items for BOX["pct"]% off. Replaces per-brand bundles."""
     count = sum(l["qty"] for l in cart)
+    if not BOX["pct"]:
+        return {"offer": None, "note": "There is no Box discount right now."}
     return {
         "offer": f"Any {BOX['size']} items in one order take {BOX['pct']}% off the member subtotal. Mix and match any products.",
         "size": BOX["size"], "pct": BOX["pct"], "items_in_cart": count,

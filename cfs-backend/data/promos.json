@@ -1,4 +1,4 @@
 {
-  "_note": "Promo codes. Checked on the server and never sent to the website (not part of GET /data). free: the whole order is $0. Anyone with the code can use it on any number of orders, on the website, by text and when the team orders for them, until active is false.",
-  "PILOT": { "free": true, "active": true }
+  "_note": "The promo codes until an owner saves the Discounts page (/admin/discounts), which then replaces these. Checked on the server and never sent to the website (not part of GET /data). pct: what the code takes off; 100 makes the whole order $0. Anyone with the code can use it on any number of orders, on the website, by text and when the team orders for them, while it's active.",
+  "PILOT": { "pct": 100, "active": true }
 }

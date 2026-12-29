@@ -288,7 +288,7 @@ export function Storefront() {
           <Rail id="rail-best" title="Best sellers" note="Most ordered by members this month" items={best} />
         </div>
 
-        <BoxBand />
+        {BOX.pct > 0 && <BoxBand />}
 
         <Rail id="rail-house" title="From Copperstate Farms" note="Grown and made in Arizona" href="/shop?q=Copperstate" items={house} limit={4} />
 

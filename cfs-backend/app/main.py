@@ -5,6 +5,7 @@
 Routes live in app/api/, Val herself in app/agent/, texting and calls in app/channels/, and
 the shared store (Supabase Postgres, or memory locally) in app/store/.
 """
+import asyncio
 import hmac
 import logging
 import os
@@ -18,7 +19,7 @@ from app.api import account, admin, calls, cart, chat, data, driver, driver_rese
 from app.api import ezepay as ezepay_api
 from app.channels import sms_bridge
 from app.core import quiet_logs
-from app.store import admins, kv
+from app.store import admins, discounts, kv
 
 log = logging.getLogger("val")
 quiet_logs.start()
@@ -70,6 +71,8 @@ async def require_shop_secret(request: Request, call_next):
     if AGENT_SECRET and request.url.path != "/health":
         if not hmac.compare_digest(request.headers.get("x-nora-secret", ""), AGENT_SECRET):
             return JSONResponse({"message": "Not allowed."}, status_code=401)
+    if request.url.path != "/health":
+        await asyncio.to_thread(discounts.keep_fresh)
     return await call_next(request)
 
 

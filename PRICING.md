@@ -1,13 +1,15 @@
 # How an order is priced
 
-Approved by the owner on 2026-12-26. The server works out every website order with this rule
+Approved by the owner on 2026-12-26; the box went from 25% to 10% on 2026-12-29. The server works out every website order with this rule
 (`shop.order_totals` in `cfs-backend/app/agent/shop.py`); the site shows the same maths
-(`cfs-frontend/src/lib/pricing.ts`). The numbers live in `cfs-backend/data/settings.json`.
+(`cfs-frontend/src/lib/pricing.ts`). Owners set the member, box and Subscribe & Save percentages and the promo codes
+at `/admin/discounts`. Until they save that page, `cfs-backend/data/settings.json` and `promos.json` apply, and the
+percentages below are those.
 
 ## The rule
 
 1. **Member price.** Each item at its member price (30% off retail today).
-2. **Box.** 3 or more items in the order: 25% off what's left.
+2. **Box.** 3 or more items in the order: 10% off what's left.
 3. **Subscribe & Save.** Switched on at checkout: a flat 5% off what's left, however many subscriptions the member has.
 
 That gives the **items** line. Then, each worked out on the items line:
@@ -25,7 +27,8 @@ The membership fee ($12 a month or $99 a year) is separate. It is never part of 
 
 Makes the whole order $0: items, service fee, tip and tax. Any signed-in member can use it on any number of
 orders. It covers that order only: not the membership fee, and not later Subscribe & Save deliveries.
-To turn it off, set `active` to `false` in `cfs-backend/data/promos.json`.
+To turn it off, or add others, use `/admin/discounts`. A code that takes off less than 100% comes off the items line, and
+the service fee, tip and tax are worked out on what's left. It can only be used once a bank is connected.
 
 No bank is connected yet, so the website takes only orders that a code makes free.
 
@@ -35,14 +38,14 @@ No bank is connected yet, so the website takes only orders that a code makes fre
 |---|---|---|---|---|---|
 | Retail | $30.00 | $30.00 | $106.00 | $106.00 | $106.00 |
 | Member price | $21.00 | $21.00 | $74.20 | $74.20 | $74.20 |
-| Box, 25% off | – | – | −$18.55 | −$18.55 | −$18.55 |
-| Subscribe & Save, 5% off | – | −$1.05 | – | −$2.78 | – |
-| **Items** | **$21.00** | **$19.95** | **$55.65** | **$52.87** | **$55.65** |
-| PILOT | – | – | – | – | −$55.65 |
-| Service fee, 5% | $1.05 | $1.00 | $2.78 | $2.64 | $0.00 |
-| Tip, 18% | $3.78 | $3.59 | $10.02 | $9.52 | $0.00 |
-| Tax, 25.1% | $5.27 | $5.01 | $13.97 | $13.27 | $0.00 |
-| **Total** | **$31.10** | **$29.55** | **$82.42** | **$78.30** | **$0.00** |
+| Box, 10% off | – | – | −$7.42 | −$7.42 | −$7.42 |
+| Subscribe & Save, 5% off | – | −$1.05 | – | −$3.34 | – |
+| **Items** | **$21.00** | **$19.95** | **$66.78** | **$63.44** | **$66.78** |
+| PILOT | – | – | – | – | −$66.78 |
+| Service fee, 5% | $1.05 | $1.00 | $3.34 | $3.17 | $0.00 |
+| Tip, 18% | $3.78 | $3.59 | $12.02 | $11.42 | $0.00 |
+| Tax, 25.1% | $5.27 | $5.01 | $16.76 | $15.92 | $0.00 |
+| **Total** | **$31.10** | **$29.55** | **$98.90** | **$93.95** | **$0.00** |
 
 ## Where the tax rate comes from
 

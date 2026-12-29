@@ -25,6 +25,7 @@ class OrderNew(BaseModel):
     tip: float = Field(default=0, ge=0, le=1000)  # the driver's tip (shown in the driver app)
     subscribed: bool = False  # Subscribe & Save was switched on for these items
     promo: str = Field(default="", max_length=40)
+    shown: float | None = None  # the total the page showed, so nobody is charged a price they haven't seen
 
 
 class PromoCheck(BaseModel):
@@ -35,7 +36,7 @@ class PromoCheck(BaseModel):
 def promo_check(req: PromoCheck):
     """Does this code work? Codes stay on the server; the site only learns about one the member typed."""
     code = shop.promo(req.code)
-    return {"code": code, "free": True} if code else JSONResponse({"message": "That code isn't valid."}, status_code=404)
+    return {"code": code, "pct": shop.promo_pct(code), "free": shop.promo_pct(code) == 100} if code else JSONResponse({"message": "That code isn't valid."}, status_code=404)
 
 
 @router.post("/orders")
@@ -45,7 +46,7 @@ async def orders_add(req: OrderNew, me: dict = Depends(member_auth.signed_in)):
     lines = [l.model_dump() for l in req.lines]
     known = next((x for x in me["addresses"] if x["line"] == req.address_line), None)
     try:
-        o = await ordering.place(me, lines, source="web", day=req.day, slot=req.slot, code=req.promo, tip=req.tip, subscribed=req.subscribed, key=req.key,
+        o = await ordering.place(me, lines, source="web", day=req.day, slot=req.slot, code=req.promo, tip=req.tip, subscribed=req.subscribed, key=req.key, shown=req.shown,
                                  address=known or {"label": req.address_label or req.address_line.split(",")[0][:40], "line": req.address_line})
     except ordering.Refused as e:
         return JSONResponse({"message": str(e), "closed": e.closed}, status_code=409)

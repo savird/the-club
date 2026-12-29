@@ -46,6 +46,7 @@ ACTIONS: dict[str, frozenset[str]] = {
     "payments.update": _team,  # settle, return
     "admins.manage": _owner,
     "pilot.settings": _owner,  # order hours and the order cap
+    "discounts.settings": _owner,  # discount percentages and promo codes
 }
 
 

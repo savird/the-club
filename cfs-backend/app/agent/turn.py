@@ -12,7 +12,7 @@ from fastapi import Request
 from pydantic import BaseModel, Field
 
 from app.agent import shop
-from app.agent.prompt import CHAT_OPENED, PHONE_PREFIX, REFUSAL_TEXT, SYSTEM_PROMPT, VOICE_PREFIX
+from app.agent.prompt import CHAT_OPENED, PHONE_PREFIX, REFUSAL_TEXT, VOICE_PREFIX, system_prompt
 from app.agent.tools import TOOLS, run_tool
 from app.core import config
 from app.store import accounts
@@ -91,7 +91,7 @@ async def run_turn(req: ChatRequest, request: Request) -> AsyncIterator[str]:
                 async with client.beta.messages.stream(
                     model=config.MODEL,
                     max_tokens=16000,
-                    system=SYSTEM_PROMPT,
+                    system=system_prompt(),
                     tools=TOOLS,
                     messages=[*req.history, *produced],
                     output_config={"effort": config.VOICE_EFFORT if req.channel == "voice" else config.EFFORT},

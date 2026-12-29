@@ -163,7 +163,7 @@ class Roles(Base):
         bodies = {"/admin/cart": {"member": "scott", "op": "add", "id": "x"}, "/admin/team": {"phone": STRANGER, "name": "X", "role": "owner"},
                   "/admin/team/{phone}": {"role": "staff"}, "/admin/payments/phone": {"order_id": "x"}, "/admin/payments/{pid}": {"action": "settle"},
                   "/admin/calls/{cid}": {"resolved": True}, "/admin/pin": {"pin": "407193"}, "/admin/guests/{code}/cart": {"op": "add", "id": "x"},
-                  "/orders/checkout": {"member": "scott"}, "/orders/{oid}/notify": {"status": "packed"}}
+                  "/admin/discounts": {"member": 30, "box": 10, "subscribe": 5, "codes": []}, "/orders/checkout": {"member": "scott"}, "/orders/{oid}/notify": {"status": "packed"}}
         for path, ops in app.openapi()["paths"].items():
             if path in open_ or not (path.startswith("/admin") or path in ("/orders/checkout", "/orders/{oid}/notify")):
                 continue

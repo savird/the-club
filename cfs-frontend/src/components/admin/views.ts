@@ -1,4 +1,4 @@
-import { CarFront, Clock, FileText, KeyRound, Landmark, LayoutGrid, PackageCheck, Phone, ShieldCheck, Truck, Users, type LucideIcon } from "lucide-react";
+import { CarFront, Clock, FileText, KeyRound, Landmark, LayoutGrid, PackageCheck, Percent, Phone, ShieldCheck, Truck, Users, type LucideIcon } from "lucide-react";
 import { ACTIVE, needsFollowUp, type Overview } from "./data";
 
 /**
@@ -18,6 +18,7 @@ export const VIEWS: View[] = [
   { href: "/admin/trips", label: "Trip reports", Icon: FileText, action: "trips.view" },
   { href: "/admin/payments", label: "Payments", Icon: Landmark, action: "payments.view" },
   { href: "/admin/hours", label: "Order hours", Icon: Clock, action: "pilot.settings" },
+  { href: "/admin/discounts", label: "Discounts", Icon: Percent, action: "discounts.settings" },
   { href: "/admin/team", label: "Team", Icon: ShieldCheck, action: "admins.manage" },
   { href: "/admin/pin", label: "Text PIN", Icon: KeyRound, action: "orders.view" },
 ];
