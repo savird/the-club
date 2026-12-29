@@ -74,8 +74,10 @@ function Welcome({ savings, onContinue }: { savings: number; onContinue: () => v
   );
 }
 
-/** Every item was removed: nothing to order until something is added. */
+/** Every item was removed: nothing to order until something is added. Or the cart couldn't be loaded, which isn't the same. */
 function EmptyBag({ className = "" }: { className?: string }) {
+  const { cartUnknown } = useShop();
+  if (cartUnknown) return <p role="status" className={`text-[15px] text-[var(--color-muted)] ${className}`}>We can&rsquo;t load your cart right now. Trying again.</p>;
   return (
     <p role="status" className={`text-[15px] text-[var(--color-muted)] ${className}`}>
       Your cart is empty. <Link href="/shop" className="btn-text text-[var(--color-ivory)]">Back to the shop</Link>
@@ -85,8 +87,10 @@ function EmptyBag({ className = "" }: { className?: string }) {
 
 /** Before joining: what this cart costs at retail, and what it costs as a member. */
 function GateSummary({ joined = false }: { joined?: boolean }) {
-  const { lines, remove } = useShop();
+  const { lines, cartUnknown, remove } = useShop();
+  const { unreachable } = useSession();
   const t = totals(lines);
+  const amount = (v: number) => (cartUnknown ? "–" : money(v)); // not $0.00 for a cart we haven't seen
   return (
     <aside className="lg:sticky lg:top-8 lg:self-start" aria-label="Order summary">
       <div className="rounded-[var(--radius-panel)] border border-[var(--color-hairline)] bg-[var(--color-raised)] p-6 sm:p-7">
@@ -115,7 +119,7 @@ function GateSummary({ joined = false }: { joined?: boolean }) {
         <dl className="mt-6 space-y-2.5 border-t border-[var(--color-hairline)] pt-5 text-[15px]">
           <div className="flex justify-between">
             <dt className="text-[var(--color-muted)]">Retail price</dt>
-            <dd className="tnum text-[var(--color-muted)] line-through">{money(t.retail)}</dd>
+            <dd className="tnum text-[var(--color-muted)] line-through">{amount(t.retail)}</dd>
           </div>
           <div className="flex justify-between">
             <dt className="text-[var(--color-muted)]">Delivery</dt>
@@ -127,13 +131,14 @@ function GateSummary({ joined = false }: { joined?: boolean }) {
               Member price
               {joined && <Check size={15} strokeWidth={2.5} className="text-[var(--color-brass)]" aria-label="applied" />}
             </dt>
-            <dd className="num text-[30px] leading-none">{money(t.member)}</dd>
+            <dd className="num text-[30px] leading-none">{amount(t.member)}</dd>
           </div>
         </dl>
-        <SavingsBreakdown lines={lines} pitch={!joined} className="mt-5" />
-        <p className="mt-6 rounded-none bg-[var(--color-canvas)] p-3.5 text-[13px] leading-relaxed text-[var(--color-muted)]">
+        {!cartUnknown && <SavingsBreakdown lines={lines} pitch={!joined} className="mt-5" />}
+        {/* they may well be a member already */}
+        {!unreachable && <p className="mt-6 rounded-none bg-[var(--color-canvas)] p-3.5 text-[13px] leading-relaxed text-[var(--color-muted)]">
           {joined ? "Next, choose where and when it arrives. Tax, a service fee and your tip are added there." : "Finish joining to choose a delivery window and place the order. Tax, a service fee and your tip are added on the next step."}
-        </p>
+        </p>}
       </div>
     </aside>
   );
@@ -141,7 +146,7 @@ function GateSummary({ joined = false }: { joined?: boolean }) {
 
 export default function Checkout() {
   const router = useRouter();
-  const { lines, setQty: setLineQty, remove } = useShop();
+  const { lines, cartUnknown, setQty: setLineQty, remove } = useShop();
   const session = useSession();
   // gate: not a member yet, so joining comes first · welcome: the membership turn · order: delivery and payment
   const [phase, setPhase] = useState<"loading" | "gate" | "welcome" | "order">("loading");
@@ -279,6 +284,7 @@ export default function Checkout() {
     tip: tip === "custom" ? { amount: Math.max(0, Number(custom) || 0) } : { pct: tip },
     free: !!promo,
   });
+  const amount = (v: number) => (cartUnknown ? "–" : money(v)); // not $0.00 for a cart we haven't seen
   // Out of stock, or not confirmed: it stays in the bag, and the order waits until it's removed.
   const gone = lines.map((l) => byId(l.id)).filter((p) => !canAdd(p)).map((p) => p.name);
   const limit = lines.length ? limitProblem(lines, o.items) : null;
@@ -546,7 +552,7 @@ export default function Checkout() {
               </div>
             </Section>
 
-            <Section title={`Items (${t.count})`} action={<Link href="/shop" className="btn-text text-[14px]">Keep shopping</Link>}>
+            <Section title={cartUnknown ? "Items" : `Items (${t.count})`} action={<Link href="/shop" className="btn-text text-[14px]">Keep shopping</Link>}>
               {lines.length === 0 && <EmptyBag />}
               <ul className="divide-y divide-[var(--color-hairline)]">
                 {lines.map((l) => {
@@ -587,13 +593,13 @@ export default function Checkout() {
               {/* every line here adds up to the total (lib/pricing.ts) */}
               <dl className="mt-5 space-y-3 text-[15px]" data-totals>
                 <div className="flex justify-between gap-4" data-line="items">
-                  <dt className="text-[var(--color-muted)]">Items ({o.count}), after discounts</dt>
-                  <dd className="tnum">{money(o.items)}</dd>
+                  <dt className="text-[var(--color-muted)]">Items{cartUnknown ? "" : ` (${o.count})`}, after discounts</dt>
+                  <dd className="tnum">{amount(o.items)}</dd>
                 </div>
                 {promo && (
                   <div className="flex justify-between gap-4" data-line="promo">
                     <dt className="text-[var(--color-muted)]">Code {promo}</dt>
-                    <dd className="tnum">−{money(o.promo)}</dd>
+                    <dd className="tnum">{cartUnknown ? "–" : `−${money(o.promo)}`}</dd>
                   </div>
                 )}
                 <div className="flex justify-between gap-4">
@@ -602,11 +608,11 @@ export default function Checkout() {
                 </div>
                 <div className="flex justify-between gap-4" data-line="fee">
                   <dt className="text-[var(--color-muted)]">Service fee ({SERVICE_FEE_PCT}%)</dt>
-                  <dd className="tnum">{money(o.fee)}</dd>
+                  <dd className="tnum">{amount(o.fee)}</dd>
                 </div>
                 <div className="flex justify-between gap-4" data-line="tip">
                   <dt className="text-[var(--color-muted)]">Driver tip</dt>
-                  <dd className="tnum">{money(o.tip)}</dd>
+                  <dd className="tnum">{amount(o.tip)}</dd>
                 </div>
               </dl>
               {!promo && (
@@ -634,15 +640,15 @@ export default function Checkout() {
               <dl className="mt-3 space-y-3 text-[15px]">
                 <div className="flex justify-between gap-4" data-line="tax">
                   <dt className="text-[var(--color-muted)]">Tax</dt>
-                  <dd className="tnum">{money(o.tax)}</dd>
+                  <dd className="tnum">{amount(o.tax)}</dd>
                 </div>
                 <div className="flex items-baseline justify-between border-t border-[var(--color-hairline)] pt-4" data-line="total">
                   <dt className="text-[17px] font-medium">Total</dt>
-                  <dd className="num text-[36px] leading-none">{money(o.total)}</dd>
+                  <dd className="num text-[36px] leading-none">{amount(o.total)}</dd>
                 </div>
               </dl>
 
-              <SavingsBreakdown lines={lines} className="mt-6" subscribe={o.subscribe ? { pct: SUBSCRIBE.pct, amount: o.subscribe } : undefined} />
+              {!cartUnknown && <SavingsBreakdown lines={lines} className="mt-6" subscribe={o.subscribe ? { pct: SUBSCRIBE.pct, amount: o.subscribe } : undefined} />}
 
               <section className="mt-6 border-t border-[var(--color-hairline)] pt-5" data-subscribe-save>
                 <label className="flex cursor-pointer items-start justify-between gap-4">

@@ -11,7 +11,7 @@ import { Monogram } from "@/components/brand";
 import { useShop } from "./ShopState";
 
 export function CartDrawer() {
-  const { lines, setQty, remove, cartOpen, setCartOpen, setChatOpen } = useShop();
+  const { lines, cartUnknown, setQty, remove, cartOpen, setCartOpen, setChatOpen } = useShop();
   const router = useRouter();
   const { member } = useSession();
   const t = totals(lines);
@@ -65,7 +65,7 @@ export function CartDrawer() {
           <div className="grid flex-1 place-items-center px-6 text-center">
             <div>
               <ShoppingBag size={28} strokeWidth={1.1} className="mx-auto text-[var(--color-faint)]" aria-hidden />
-              <p className="mt-4 text-[15px]">Your cart is empty</p>
+              <p className="mt-4 text-[15px]">{cartUnknown ? "We can’t load your cart right now. Trying again." : "Your cart is empty"}</p>
               <button
                 className="btn-text mt-2 text-[14px] text-[var(--color-muted)]"
                 onClick={() => {

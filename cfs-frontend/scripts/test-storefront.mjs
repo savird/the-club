@@ -1,5 +1,5 @@
 // The first page, "Shop everything", product cards and checkout labels, on phone, tablet and desktop, light and dark.
-// Same throwaway setup as test-bag-remove.mjs. SHOTS=<folder> saves screenshots. ONLY=home|shop|drawer|checkout runs one part.
+// Same throwaway setup as test-bag-remove.mjs. SHOTS=<folder> saves screenshots. ONLY=home|shop|drawer|checkout|outage runs one part.
 // The drawer is also checked in WebKit (npx playwright install webkit). ENGINE=chrome|webkit picks one.
 // ONLY=refused needs a backend with no stock source, and a site just started on it:
 //   .venv/bin/python -m tests.browser_server 8232 http://localhost:3232 8932 off
@@ -303,7 +303,68 @@ async function drawer() {
   }
 }
 
-const parts = { home, shop, drawer, checkout };
+/** The backend answers 503 (or stops answering for the cart alone): what isn't known is never shown as "signed out" or "empty". */
+async function outage() {
+  const EMPTY = /your cart is empty/i, WAIT = "We can’t load your cart right now. Trying again.";
+  const who = await customer(A);
+  await fetch(`${A}/cart`, { method: "PUT", headers: { "Content-Type": "application/json", ...who.headers }, body: JSON.stringify({ lines: [{ id: "edb-003", qty: 1 }, { id: "flw-001", qty: 2 }] }) });
+  for (const size of [SIZES[1], SIZES[3]]) for (const what of ["everything", "the cart"]) for (const path of ["/checkout", "/shop"]) {
+    const n = `outage-${size[0]}, ${what} is down, ${path}`;
+    const ctx = await b.newContext({ viewport: { width: size[0], height: size[1] } });
+    await signInAs(ctx, U, who);
+    await ctx.addInitScript(() => {
+      localStorage.setItem("club-age-ok", "1");
+      // everything the page ever says, so a moment of "empty" on the way back isn't missed
+      window.said = new Set();
+      new MutationObserver(() => {
+        const t = document.querySelector("main")?.innerText ?? "", bag = document.querySelector("#cart-button")?.innerText ?? "";
+        if (window.watching) { if (/your cart is empty/i.test(t)) window.said.add("empty"); if (/\(0\)/.test(bag)) window.said.add("(0)"); if (/sign in/i.test(document.querySelector("#account-button")?.innerText ?? "")) window.said.add("sign in"); }
+      }).observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    let down = true;
+    const refuse = (route) => (down ? route.fulfill({ status: 503, contentType: "application/json", body: '{"message":"Down for a moment."}' }) : route.continue());
+    await ctx.route("**/api/val/cart?*", refuse);
+    if (what === "everything") await ctx.route("**/api/account/**", refuse);
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(20000);
+    p.on("pageerror", (e) => ok(false, `${n}: page error: ${e.message}`));
+    await p.goto(U + path, { waitUntil: "domcontentloaded" });
+    await p.waitForTimeout(3000);
+    await shot(p, `outage-${size[0]}-${what.replace(" ", "-")}-${path.slice(1)}`);
+    if (path === "/checkout") {
+      const t = await p.locator("main").innerText();
+      ok(!/\$0(\.00)?\b/.test(t), `${n}: no $0.00 totals`);
+      if (what === "everything") ok(!/finish joining/i.test(t), `${n}: doesn't tell a member to finish joining`);
+      ok(!EMPTY.test(t) && !/items \(0\)/i.test(t) && t.includes(WAIT), `${n}: says the cart can't be loaded, not that it's empty`);
+    } else {
+      const bag = p.locator("#cart-button"), account = p.locator("#account-button");
+      ok(!/\d/.test(`${await bag.innerText()} ${await bag.getAttribute("aria-label")}`), `${n}: no count on the bag (${(await bag.innerText()).replace(/\s+/g, " ")})`);
+      if (what === "everything") ok(!/join at checkout/i.test(await p.locator("header").first().innerText()), `${n}: the header doesn't ask them to join`);
+      const says = `${await account.innerText()} ${await account.getAttribute("aria-label")}`;
+      ok(what === "everything" ? !/sign in/i.test(says) : says.includes(who.first), `${n}: the account button doesn't say "Sign in" (${says.replace(/\s+/g, " ")})`);
+    }
+    if (path === "/shop") {
+      await p.locator("#cart-button").click();
+      const drawer = await p.getByRole("dialog", { name: "Cart" }).innerText();
+      ok(!EMPTY.test(drawer) && drawer.includes(WAIT), `${n}: the bag drawer says so too`);
+      await shot(p, `outage-${size[0]}-${what.replace(" ", "-")}-drawer`);
+      await p.keyboard.press("Escape");
+    }
+    await p.evaluate(() => { window.watching = true; });
+    down = false;
+    if (path === "/checkout") ok(await p.getByRole("heading", { name: "Items (3)" }).waitFor().then(() => true, () => false), `${n}: it comes back by itself, with all 3 items`);
+    else ok(await p.waitForFunction((first) => document.querySelector("#cart-button").getAttribute("aria-label").includes("3 items") && document.querySelector("#account-button").getAttribute("aria-label").includes(first), who.first).then(() => true, () => false), `${n}: it comes back by itself, signed in with 3 items`);
+    const said = await p.evaluate(() => [...window.said]);
+    ok(said.length === 0, `${n}: never "empty" or "Sign in" on the way back ${said.join(", ")}`);
+    await ctx.close();
+  }
+  // a guest with nothing in their bag is told so, once that's known
+  const g = await open("/checkout", SIZES[3]);
+  ok(EMPTY.test(await g.locator("main").innerText()), "outage: with the backend up, a guest's empty cart still says it's empty");
+  await g.context().close();
+}
+
+const parts = { home, shop, drawer, checkout, outage };
 if (ONLY === "refused") Object.assign(parts, { refused });
 await Promise.all(Object.entries(parts).filter(([k]) => !ONLY || k === ONLY).map(([k, f]) => f().catch((e) => ok(false, `${k}: ${e.message.split("\n").slice(0, 3).join(" ")}`))));
 await Promise.race([b.close(), new Promise((r) => setTimeout(r, 5000))]);
