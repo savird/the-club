@@ -18,12 +18,15 @@ export function CartEditor({
 }: {
   lines: Line[];
   price: (p: Product, qty: number) => number;
+  /** Answers with why it wasn't saved, if it wasn't. */
   onChange: (op: CartOp, id: string, qty: number) => Promise<unknown>;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
   const change = async (op: CartOp, id: string, qty = 1) => {
     setBusy(id);
-    await onChange(op, id, qty);
+    const failed = await onChange(op, id, qty);
+    setError(typeof failed === "string" ? failed : "");
     setBusy(null);
   };
   return (
@@ -64,6 +67,7 @@ export function CartEditor({
           })}
         </ul>
       )}
+      {error && <p role="alert" className="mt-3 text-[13px] text-[var(--color-clay)]" data-cart-error>{error}</p>}
       <AddProduct onAdd={(id) => change("add", id, 1)} />
     </>
   );
@@ -109,10 +113,12 @@ function AddProduct({ onAdd }: { onAdd: (id: string) => void }) {
                 <span className="block truncate text-[14px]">{p.name}</span>
                 <span className="tnum block text-[12px] text-[var(--color-muted)]">
                   {p.brand} · {p.category} · {money(p.member_price)}
+                  {!p.in_stock && ` · ${p.stock?.status === "unknown" ? "Out of stock (not confirmed)" : "Out of stock"}`}
                 </span>
               </span>
               <button
                 className="btn btn-sm btn-outline h-8 px-3"
+                disabled={!p.in_stock}
                 onClick={() => {
                   onAdd(p.id);
                   setQ("");

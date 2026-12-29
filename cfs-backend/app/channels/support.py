@@ -4,9 +4,10 @@ import re
 import time
 from typing import Any
 
+from app import stock
 from app.agent import shop
 from app.channels.team import TeamError
-from app.store import accounts, admins, call_log, cart_store, guests, kv, shifts
+from app.store import accounts, admins, call_log, cart_codes, cart_store, guests, kv, shifts
 
 log = logging.getLogger("val.support")
 
@@ -129,22 +130,39 @@ def current_call(admin: dict[str, Any]) -> dict[str, Any] | None:
                  and time.time() - c["at"] < 60 * 60 * 4), None)
 
 
-def cart_named(code: str) -> tuple[str, str]:
-    """(cart id, what to call it) for a guest's cart code. If they've joined since, it's their member cart."""
-    g = guests.by_code(code)
-    if not g:
-        raise TeamError(404, f"No cart has the code {code.upper()}. Check it with them.")
-    return g["member"] or g["id"], f"cart {g['code']}"
+def open_code(code: str, admin: dict[str, Any]) -> dict[str, Any]:
+    """The cart a code names, {"cart", "code", "expires"}, for a signed-in team member. Every lookup by code
+    goes through here, so wrong guesses are counted however they're made. Raises TeamError."""
+    who = admin["phone"]
+    if cart_codes.limited(who) and not cart_codes.opened(who, code):
+        raise TeamError(429, "Too many wrong codes. Wait 10 minutes, then try again.")
+    found = cart_codes.find(code)
+    if not found:
+        cart_codes.missed(who)
+        raise TeamError(404, f"No cart has the code {cart_codes.clean(code)[:12]}. Check it with them.")
+    if found["expires"] <= time.time():
+        raise TeamError(410, f"The code {found['code']} has expired. Ask them to tap Speak to someone again for a new one.")
+    if not cart_codes.opened(who, code):
+        cart_codes.opened(who, code, now=True)
+    return found
+
+
+def cart_named(code: str, admin: dict[str, Any]) -> tuple[str, str]:
+    """(cart id, what to call it) for the code a guest or member read out. If a guest has joined since, it's
+    their member cart."""
+    found = open_code(code, admin)
+    g = guests.get(found["cart"])
+    return (g["member"] or g["id"]) if g else found["cart"], f"cart {found['code']}"
 
 
 def callers_cart(admin: dict[str, Any]) -> tuple[str, str]:
     """The cart of whoever this person is on the phone with."""
     c = current_call(admin)
     if c and c.get("guest"):
-        return cart_named(c["guest"])
+        return cart_named(c["guest"], admin)
     if c and c.get("member"):
         return c["member"], f"{(accounts.get(c['member']) or {}).get('first', 'their')}'s cart"
-    raise TeamError(400, "Whose cart? Add the 4-character code on their screen, like: add 2 gummies to K7PM")
+    raise TeamError(400, "Whose cart? Add the 6-character code on their screen, like: add 2 gummies to K7PMQ4")
 
 
 def change_cart(cart: str, op: str, pid: str, qty: int) -> None:
@@ -153,8 +171,13 @@ def change_cart(cart: str, op: str, pid: str, qty: int) -> None:
         raise TeamError(400, "No such product.")
     if op == "set" and qty <= 0:
         op = "remove"
-    if op == "add" and not p["in_stock"]:
-        raise TeamError(409, f"{p['name']} is out of stock.")
+    # more of something is an add too, whichever button it came from
+    had = next((l["qty"] for l in cart_store.lines(cart) if l["id"] == pid), 0)
+    want = had + qty if op == "add" else qty if op == "set" else 0
+    if want > had and (why := stock.problem(pid, p["name"], want)):
+        if stock.get_stock(pid)["status"] == "unknown":
+            why += " We couldn't confirm it. If you have it, set it to in stock on the Stock page first."
+        raise TeamError(409, why)
     cart_store.apply(cart, op, pid, qty, source="admin")
 
 

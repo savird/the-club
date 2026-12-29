@@ -14,7 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.agent.turn import run_turn
-from app.api import account, admin, calls, cart, chat, data, driver, drivers, guests, live, onfleet, orders, sms, voice
+from app.api import account, admin, calls, cart, chat, data, driver, drivers, guests, live, onfleet, orders, sms, stock, voice
 from app.api import ezepay as ezepay_api
 from app.channels import sms_bridge
 from app.store import admins, kv
@@ -65,9 +65,10 @@ async def require_shop_secret(request: Request, call_next):
     return await call_next(request)
 
 
-for module in (account, chat, data, cart, guests, calls, orders, sms, admin, drivers, onfleet, driver, voice, ezepay_api):
+for module in (account, chat, data, cart, guests, calls, orders, sms, admin, drivers, onfleet, driver, voice, ezepay_api, stock):
     app.include_router(module.router)
 app.include_router(guests.team)
 app.include_router(calls.team)
+app.include_router(stock.team)
 app.include_router(driver.signin)
 app.include_router(live.router)

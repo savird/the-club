@@ -4,6 +4,7 @@
 //   SITE=http://localhost:3210 AGENT=http://127.0.0.1:8210 [SHOTS=dir] [ONLY=phone|computer] node scripts/test-guest-cart.mjs
 import { chromium } from "playwright";
 import { signIn } from "./admin-sign-in.mjs";
+import { codeOf, guestId } from "./cart-code.mjs";
 import { customer, newPhone, newUsername, PASSWORD } from "./customer-sign-in.mjs";
 
 const U = process.env.SITE ?? "http://localhost:3210";
@@ -39,13 +40,13 @@ const guestPage = async (opts, id) => {
   await until(() => p.evaluate(() => !!localStorage.getItem("club-guest")));
   // adding something opens the cart over the page; close it, as a shopper would
   await until(async () => { if (!(await p.getByRole("dialog", { name: "Cart" }).isVisible())) return true; await p.keyboard.press("Escape"); await sleep(400); return false; });
-  return { p, code: await p.evaluate(() => JSON.parse(localStorage.getItem("club-guest") ?? "{}").code) };
+  return { p, code: await codeOf(A, await guestId(p)) };
 };
 
 for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ONLY || s === process.env.ONLY)) {
   const { p, code } = await guestPage(opts, X);
   const other = await guestPage(SIZES.computer, Y); // someone else shopping at the same time
-  ok(/^[A-Z0-9]{4}$/.test(code ?? "") && code !== other.code, `${size}: each guest gets their own code (${code}, ${other.code})`);
+  ok(/^[A-Z0-9]{6}$/.test(code ?? "") && code !== other.code, `${size}: each guest gets their own code (${code}, ${other.code})`);
   await p.evaluate(() => (window.__sameTab = true));
   const scott = await member();
 

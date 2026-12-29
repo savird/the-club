@@ -4,6 +4,7 @@
 //   SITE=http://localhost:3210 AGENT=http://127.0.0.1:8210 PHONE=http://127.0.0.1:8899 [SHOTS=dir] [ONLY=phone|computer] node scripts/test-support.mjs
 import { chromium } from "playwright";
 import { signIn } from "./admin-sign-in.mjs";
+import { codeOf } from "./cart-code.mjs";
 
 const U = process.env.SITE ?? "http://localhost:3210";
 const A = process.env.AGENT ?? "http://127.0.0.1:8210";
@@ -49,6 +50,7 @@ for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ON
   await t.evaluate(() => Promise.all(["6025550111", "6025550112"].map((off) => fetch("/api/admin/shift", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ off }) }))));
 
   const g = await post(`${U}/api/val/guests`, {}), other = await post(`${U}/api/val/guests`, {});
+  g.code = await codeOf(A, g.id);
   const ring = async () => {
     const num = `60255502${String(10 + (n++ % 90)).padStart(2, "0")}`;
     const r = await fetch(`${U}/api/call-rep`, { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": `10.1.${n}.${size.length}` }, body: JSON.stringify({ phone: num, guest: g.id }) }).then((x) => x.json());

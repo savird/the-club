@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.channels import rep_call, support
 from app.core import admin_auth, member_auth
-from app.store import accounts, admins, call_log, guests, shifts
+from app.store import accounts, admins, call_log, cart_codes, guests, shifts
 
 router = APIRouter()
 team = APIRouter(prefix="/admin")
@@ -26,7 +26,7 @@ def calls_place(req: CallPlace, request: Request, m: dict | None = Depends(membe
     sends; a guest gives the number to call."""
     guest = None if m else guests.get(req.guest)
     r = rep_call.place(
-        phone=m["phone"] if m else req.phone, member=m["id"] if m else None, guest=guest["code"] if guest else None, via="button",
+        phone=m["phone"] if m else req.phone, member=m["id"] if m else None, guest=cart_codes.issue(guest["id"])["code"] if guest else None, via="button",
         visitor=request.headers.get("x-club-visitor", ""), origin=request.headers.get("x-club-origin", ""),
     )
     return JSONResponse(r, status_code=200 if r["ok"] else 502 if r["call"] else 400)

@@ -3,23 +3,22 @@ at /cart?guest=<id> (cart.py), the same as a member's."""
 import time
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.channels import support
 from app.channels.team import TeamError
 from app.core import admin_auth, member_auth
-from app.store import admins, call_log, cart_store, guests, kv
+from app.store import accounts, admins, call_log, cart_codes, cart_store, guests, kv
 
 router = APIRouter(prefix="/guests")
 
 
 @router.post("")
 def guest_new():
-    """`code` is what the guest reads out to the team; `id` opens the cart and stays in their browser."""
-    g = guests.create()
-    return {"id": g["id"], "code": g["code"]}
+    """`id` opens the cart and stays in their browser. What they read out to the team is a cart code (POST /cart/code)."""
+    return {"id": guests.create()["id"]}
 
 
 class GuestJoin(BaseModel):
@@ -51,27 +50,43 @@ RECENT_S = 60 * 60 * 12
 RECENT_MAX = 12
 
 
-def _team_view(g: dict, phone: str = "", at: float | None = None) -> dict:
+def _team_view(code: str, g: dict, phone: str = "", at: float | None = None) -> dict:
     """A guest as the team sees them. Never the id: that would open the cart as the guest."""
-    return {"code": g["code"], "phone": phone, "at": at or g["at"], "member": g["member"],
+    return {"code": code, "phone": phone, "at": at or g["at"], "member": g["member"], "guest": True,
             "cart": cart_store.since(g["member"] or g["id"], 0), "details": g.get("details") or {}}
 
 
+def _opened(code: str, me: dict) -> dict:
+    """The one cart a code opens, a guest's or a member's. Raises TeamError."""
+    found = support.open_code(code, me)
+    if g := guests.get(found["cart"]):
+        return _team_view(found["code"], g)
+    m = accounts.get(found["cart"])
+    if not m:
+        raise TeamError(404, "That cart is gone. Ask them to open the screen again for a new code.")
+    return {"code": found["code"], "phone": m["phone"], "at": found["expires"] - cart_codes.TTL_S, "member": m["id"], "guest": False,
+            "cart": cart_store.since(m["id"], 0), "details": {}}
+
+
 @team.get("")
-def team_guests(code: str = "", _me: dict = Depends(admin_auth.require("carts.view"))):
-    """The guests who called lately, newest first, each with their live cart; plus the one whose
-    code the team typed in."""
+def team_guests(code: str = Query("", max_length=12), me: dict = Depends(admin_auth.require("carts.view"))):
+    """The guests who called lately, newest first, each with their live cart; plus the cart whose code the
+    team typed in. `problem` says why that code opened nothing: wrong, expired, or too many tries."""
     seen: dict[str, dict] = {}
     now = time.time()
     for c in call_log.all_calls():
         if len(seen) >= RECENT_MAX or now - c["at"] > RECENT_S:
             break
         if c.get("guest") and c["guest"] not in seen and (g := guests.by_code(c["guest"])):
-            seen[c["guest"]] = _team_view(g, c["phone"], c["at"])
-    found = guests.by_code(code)
-    if found and found["code"] not in seen:
-        seen[found["code"]] = _team_view(found)
-    return {"guests": list(seen.values()), "found": found["code"] if found else None}
+            seen[c["guest"]] = _team_view(c["guest"], g, c["phone"], c["at"])
+    found, problem = None, ""
+    if code:
+        try:
+            found = _opened(code, me)
+            seen.setdefault(found["code"], found)
+        except TeamError as e:
+            problem = e.message
+    return {"guests": list(seen.values()), "found": found["code"] if found else None, "problem": problem}
 
 
 class GuestCartChange(BaseModel):
@@ -81,15 +96,15 @@ class GuestCartChange(BaseModel):
 
 
 @team.post("/{code}/cart")
-def team_change_cart(code: str, req: GuestCartChange, _me: dict = Depends(admin_auth.require("carts.change"))):
+def team_change_cart(code: str, req: GuestCartChange, me: dict = Depends(admin_auth.require("carts.change"))):
     """The team changes a guest's cart while they're on the phone; it shows on the guest's screen
     right away. If the guest has joined since, it's their member cart that changes. (By text:
     channels/support_text.py, through the same support.change_cart.)"""
     try:
-        support.change_cart(support.cart_named(code)[0], req.op, req.id, req.qty or (1 if req.op == "add" else 0))
+        support.change_cart(support.cart_named(code, me)[0], req.op, req.id, req.qty or (1 if req.op == "add" else 0))
+        return {"ok": True, "guest": _opened(code, me)}
     except TeamError as e:
         return JSONResponse({"message": e.message}, status_code=e.status)
-    return {"ok": True, "guest": _team_view(guests.by_code(code))}
 
 
 # ------------------------------------------------------------ help with signing up
@@ -121,15 +136,18 @@ class Details(BaseModel):
 
 
 @team.patch("/{code}/details")
-def team_details(code: str, req: Details, _me: dict = Depends(admin_auth.require("calls.handle"))):
+def team_details(code: str, req: Details, me: dict = Depends(admin_auth.require("calls.handle"))):
     """Suggest a guest's name, email or mobile. Their screen offers it; they decide whether to use it."""
-    g = guests.by_code(code)
+    try:
+        g = guests.get(support.open_code(code, me)["cart"])
+    except TeamError as e:
+        return JSONResponse({"message": e.message}, status_code=e.status)
     if not g:
-        raise HTTPException(404, "No guest has that cart code.")
+        raise HTTPException(409, "They've already joined.")  # a member's code
     if g["member"]:
         raise HTTPException(409, "They've already joined.")
     guests.update(g["id"], details={**(g.get("details") or {}), **req.model_dump(exclude_none=True)})
-    return {"ok": True, "guest": _team_view(guests.get(g["id"]))}
+    return {"ok": True, "guest": _team_view(cart_codes.clean(code), guests.get(g["id"]))}
 
 
 class GuestAsk(BaseModel):
