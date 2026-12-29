@@ -19,6 +19,7 @@ class Base(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         assert not kv.SHARED and sms_bridge.DRY_RUN and not onfleet.ENABLED
         people.fresh(), people.add("scott")
+        self.as_driver = people.driver("d1")
         sms_bridge.state.update(outbox=[], replies=0, active=True)
         sms_bridge.state["threads"].clear()
         self.customer = []  # texts that reached Val as a customer
@@ -170,11 +171,12 @@ class Roles(Base):
             if path in open_ or not (path.startswith("/admin") or path in ("/orders/checkout", "/orders/{oid}/notify")):
                 continue
             for method in ops:
-                for h in ({}, {"x-admin-session": "made-up"}):
+                member, driver = people.session("scott"), self.as_driver
+                for h in ({}, {"x-admin-session": "made-up"}, {**member, "x-admin-session": member["x-member-session"]}, {**driver, "x-admin-session": driver["x-driver-session"]}):
                     r = api.request(method, re.sub(r"\{\w+\}", "x", path), headers=h, json=bodies.get(path, {}))
                     self.assertEqual(r.status_code, 401, f"{method} {path}: {r.text}")
                     seen += 1
-        self.assertGreater(seen, 24)
+        self.assertGreater(seen, 48)
 
     def test_staff_work_orders_but_not_the_team_list(self):
         self.staff()

@@ -2,7 +2,8 @@
 
 Works on the same orders as the admin's Deliveries board, so every step shows there, on the member's
 tracking page and in Onfleet (assignments), and Val texts the member as the status moves.
-Every call needs a driver signed in with a texted code (core/driver_auth.py).
+Every call needs a driver signed in with their username and password (core/driver_auth.py), and a driver can
+only read and work their own deliveries. An order nobody has yet is offered with its area, not its address.
 Drivers never see a member's phone number or full surname.
 """
 import asyncio
@@ -15,13 +16,13 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agent import shop
-from app.api.admin import drivers
 from app.channels import delivery, onfleet, sms_bridge
-from app.core import config, driver_auth, stops, trip_report
-from app.store import admins, kv, messages, orders
+from app.core import config, driver_auth, passwords, stops, trip_report
+from app.store import drivers, kv, messages, orders
 
 signin = APIRouter(prefix="/driver/login")
-router = APIRouter(prefix="/driver", dependencies=[Depends(driver_auth.signed_in)])
+router = APIRouter(prefix="/driver")
+ME = Depends(driver_auth.own)  # the signed-in driver; 403 when the path names another one
 
 PREMISES = config.load("compliance.json")["premises"]
 PREMISES_AT = stops.VAL_AT
@@ -34,27 +35,19 @@ PER_MILE = 0.65
 # ---------- signing in ----------
 
 
-class CodeRequest(BaseModel):
-    phone: str = Field(min_length=7, max_length=30)
+class Login(BaseModel):
+    username: str = Field(max_length=60)
+    password: str = Field(max_length=200)
 
 
-@signin.post("/code")
-async def login_code(req: CodeRequest, request: Request):
-    if not admins.phone10(req.phone):
-        return JSONResponse({"message": "Enter a 10-digit US mobile number."}, status_code=400)
-    return {"ok": True, "request": await driver_auth.send_code(req.phone, request.headers.get("x-club-visitor", ""))}
-
-
-class CodeCheck(CodeRequest):
-    request: str = Field(max_length=60)  # what /login/code answered
-    code: str = Field(min_length=1, max_length=12)
-
-
-@signin.post("/verify")
-def login_verify(req: CodeCheck):
-    token = driver_auth.sign_in(req.phone, req.request, req.code)
+@signin.post("")
+def login(req: Login, request: Request):
+    try:
+        token = driver_auth.sign_in(req.username, req.password, request.headers.get("x-club-visitor", ""))
+    except passwords.TooMany as e:
+        return JSONResponse({"message": str(e)}, status_code=429, headers={"Retry-After": str(passwords.WINDOW_S)})
     if not token:
-        return JSONResponse({"message": "That code didn't work. Check it, or send a new one."}, status_code=401)
+        return JSONResponse({"message": "That username and password don't match. Ask the Val team if you need a new password."}, status_code=401)
     return {"token": token}
 
 
@@ -145,14 +138,18 @@ def _view(o: dict) -> dict:
     }
 
 
-def _driver(did: str) -> dict | None:
-    return next((d for d in drivers() if d["id"] == did), None)
+def _offer(o: dict) -> dict:
+    """An order nobody has yet, as every online driver sees it: the pay, the bag and the area. The street,
+    the exact spot and the member's surname come once it's theirs."""
+    v = _view(o)
+    parts = [p.strip() for p in v["address_line"].split(",") if p.strip()]
+    return {**v, "customer_full": v["customer"], "address_line": ", ".join(parts[-2:]) if len(parts) > 2 else "", "location": None}
 
 
 @router.get("/roster")
-def roster():
-    """Who can drive (the Onfleet drivers when Onfleet is connected, otherwise the demo roster)."""
-    return {"drivers": drivers(), "onfleet": onfleet.ENABLED}
+def roster(me: dict = Depends(driver_auth.signed_in)):
+    """Who is signed in, as a list of one: the app has always read it that way."""
+    return {"drivers": [me], "onfleet": onfleet.ENABLED}
 
 
 PHOENIX = timezone(timedelta(hours=-7))  # Arizona keeps this all year
@@ -172,11 +169,8 @@ def _week(mine: list[dict]) -> list[dict]:
 
 
 @router.get("/{did}/board")
-def board(did: str):
+def board(did: str, me: dict = ME):
     """Everything the driver app shows: open offers, this driver's active order, today's finished ones."""
-    d = _driver(did)
-    if not d:
-        return JSONResponse({"message": "Unknown driver."}, status_code=404)
     day_start = time.time() - 60 * 60 * 18
     all_o = orders.all_orders()
     offers = [o for o in all_o if o["status"] in ("confirmed", "packed") and not o.get("driver") and orders.payable(o)]
@@ -186,8 +180,8 @@ def board(did: str):
     done = [o for o in mine if o["status"] in ("delivered", "canceled") and (o.get("updated") or 0) > day_start]
     return {
         "at": int(time.time() * 1000),
-        "driver": d,
-        "offers": [_view(o) for o in sorted(offers, key=lambda o: o.get("placed_at") or 0)],
+        "driver": me,
+        "offers": [_offer(o) for o in sorted(offers, key=lambda o: o.get("placed_at") or 0)],
         "active": [{**_view(o), **chats[o["id"]]} for o in active],
         "done": [{**_view(o), "finished_at": o.get("updated")} for o in sorted(done, key=lambda o: -(o.get("updated") or 0))],
         "week": _week(mine),
@@ -208,14 +202,14 @@ NOT_YOURS = JSONResponse({"message": "This isn't your order any more."}, status_
 
 
 @router.get("/{did}/orders/{oid}/messages")
-def read_messages(did: str, oid: str):
+def read_messages(did: str, oid: str, _me: dict = ME):
     """The driver has the conversation with this order's member open."""
     o = _theirs(did, oid)
     return {"messages": messages.read(oid, "driver"), "open": messages.is_open(o)} if o else NOT_YOURS
 
 
 @router.post("/{did}/orders/{oid}/messages")
-async def send_message(did: str, oid: str, req: Message):
+async def send_message(did: str, oid: str, req: Message, _me: dict = ME):
     """The driver writes to the member. It shows on their order page, and Val texts it to them if they aren't looking."""
     o = await asyncio.to_thread(_theirs, did, oid)
     if not o:
@@ -236,19 +230,15 @@ class Spot(BaseModel):
 
 
 @router.post("/{did}/location")
-def location(did: str, req: Spot):
+def location(did: str, req: Spot, _me: dict = ME):
     """The driver app says where the driver is, every few seconds while they're online."""
-    if not _driver(did):
-        return JSONResponse({"message": "Unknown driver."}, status_code=404)
     kv.put(_spot_key(did), {**req.model_dump(), "at": time.time()}, SPOT_FRESH_S)
     return {"ok": True}
 
 
 @router.post("/{did}/offline")
-def offline(did: str):
+def offline(did: str, _me: dict = ME):
     """The driver went offline: forget where they were."""
-    if not _driver(did):
-        return JSONResponse({"message": "Unknown driver."}, status_code=404)
     kv.put(_spot_key(did), None, 1)
     return {"ok": True}
 
@@ -312,11 +302,8 @@ def _file_trip(oid: str) -> dict | None:
 
 
 @router.post("/{did}/orders/{oid}")
-async def step(did: str, oid: str, req: Step):
+async def step(did: str, oid: str, req: Step, d: dict = ME):
     """One step of the delivery. Each moves the order the same way the admin's board would."""
-    d = _driver(did)
-    if not d:
-        return JSONResponse({"message": "Unknown driver."}, status_code=404)
     o = orders.get(oid)
     if not o:
         return JSONResponse({"message": "That order is gone."}, status_code=404)
@@ -332,7 +319,7 @@ async def step(did: str, oid: str, req: Step):
             return JSONResponse({"message": "This order isn't paid yet."}, status_code=409)
         if task:
             try:
-                await asyncio.to_thread(onfleet.assign, task, did)
+                await asyncio.to_thread(onfleet.assign, task, drivers.worker(did))
             except onfleet.OnfleetError as e:
                 return JSONResponse({"message": f"Couldn't assign you in Onfleet. {e}"}, status_code=502)
         o = await delivery.move(oid, driver=d, set_driver=True)

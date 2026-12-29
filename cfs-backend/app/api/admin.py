@@ -13,7 +13,6 @@ from pydantic import BaseModel, Field
 
 from app.agent import shop
 from app.channels import onfleet, team
-from app.channels.team import drivers  # noqa: F401  (the driver app imports it from here)
 from app.core import admin_auth, trip_report
 from app.store import accounts, admins, call_log, cart_store, guests, kv, orders, pilot
 
@@ -26,14 +25,14 @@ def overview(me: dict = Depends(admin_auth.require("orders.view"))):
     people = {a["id"]: a for a in accounts.recent()}
     people |= accounts.some({o.get("member") for o in placed} - set(people))
     carts = cart_store.many(list(people))
-    members = [{**a, "cart": carts[mid]} for mid, a in people.items()]
+    members = [{**{k: v for k, v in a.items() if k != "login_v"}, "cart": carts[mid]} for mid, a in people.items()]
     return {
         "at": int(time.time() * 1000),
         "me": admin_auth.profile(me),  # the dashboard shows only what this role can use
         "members": members,
         "calls": call_log.all_calls(),
         "orders": [{k: v for k, v in o.items() if k != "key"} for o in placed],
-        "drivers": drivers(),
+        "drivers": team.drivers(),
         "shared": kv.SHARED,  # False: carts and orders live in this process only (no Upstash)
         "onfleet": onfleet.ENABLED,
     }
@@ -83,16 +82,16 @@ SEARCHED = 5000  # accounts a name or email search looks through, newest first
 
 
 def find_members(q: str) -> list[dict]:
-    """Members a search names. A username (the member's id), email or phone matches exactly;
+    """Members a search names. A username, member id, email or phone matches exactly;
     otherwise a part of the username, email or name will do."""
     q = q.strip().lower().lstrip("@")
     if not q:
         return []
-    if one := accounts.by_phone(q) or accounts.get(q):
+    if one := accounts.by_phone(q) or accounts.by_username(q) or accounts.get(q):
         return [one]
     everyone = accounts.recent(SEARCHED)
     return ([a for a in everyone if q == a["email"].lower()]
-            or [a for a in everyone if q in a["id"].lower() or q in a["email"].lower() or q in accounts.name(a).lower()])
+            or [a for a in everyone if q in a["id"].lower() or q in (a.get("username") or "").lower() or q in a["email"].lower() or q in accounts.name(a).lower()])
 
 
 def _trip_row(o: dict) -> dict:

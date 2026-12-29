@@ -13,7 +13,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.api.orders import _seen
 from app.core import driver_auth, member_auth
-from app.store import admins, kv, live, messages, orders
+from app.store import kv, live, messages, orders
 
 log = logging.getLogger("val.live")
 router = APIRouter(prefix="/api/live")
@@ -86,9 +86,8 @@ async def member(ws: WebSocket, oid: str, k: str = ""):
 async def driver(ws: WebSocket, did: str, oid: str):
     """The driver app, with this order's messages on screen."""
     def look():
-        try:
-            driver_auth.signed_in(ws.cookies.get("val_driver", ""))
-        except admins.Refused:
+        me = driver_auth.who(ws.cookies.get("val_driver", ""))
+        if not me or me["id"] != did:
             return None
         o = orders.get(oid)
         if not o or (o.get("driver") or {}).get("id") != did:

@@ -13,7 +13,6 @@ from starlette.websockets import WebSocketDisconnect
 from app.agent import shop
 from app.api import live as api_live
 from app.channels import sms_bridge
-from app.core import driver_auth
 from app.main import app
 from app.store import kv, live, messages, orders
 from tests import people
@@ -24,7 +23,7 @@ class Socket(unittest.TestCase):
         assert not kv.SHARED and sms_bridge.DRY_RUN
         people.fresh(), people.add("scott", "idris")
         sms_bridge.state.update(outbox=[])
-        self.token = driver_auth.start("6025550160")
+        self.token = people.driver("d1")["x-driver-session"]
         self.h = {"x-driver-session": self.token}
         self.o = orders.add({"member": "scott", "customer": {"first": "Scott", "last": "Tester"}, "lines": [{"id": next(iter(shop.BY_ID)), "qty": 1}], "total": 20,
                              "address_line": people.HOME["scott"], "address_at": people.AT["scott"]})
@@ -79,6 +78,18 @@ class Socket(unittest.TestCase):
         self.assertEqual(self.code(self.driver(token="made-up")), api_live.GONE)
         with self.member(None, self.o["key"]) as page:
             self.assertTrue(page.receive_json()["open"])
+
+    def test_a_disabled_driver_is_cut_off(self):
+        from app.channels import team
+        from app.store import admins
+        with self.driver() as phone:
+            phone.receive_json()
+            began = time.monotonic()
+            asyncio.run(team.set_driver_active(admins.get("6025550101"), "d1", False))
+            with self.assertRaises(WebSocketDisconnect) as e:
+                phone.receive_json()
+        self.assertEqual(e.exception.code, api_live.GONE)
+        self.assertLess(time.monotonic() - began, api_live.LOOK_S / 2)
 
     def test_ends_with_the_order(self):
         for a in ("at_store", "picked_up", "arrived"):

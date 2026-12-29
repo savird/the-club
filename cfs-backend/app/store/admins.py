@@ -32,6 +32,8 @@ ACTIONS: dict[str, frozenset[str]] = {
     "orders.deliver": _team,
     "orders.cancel": _team,
     "orders.assign_driver": _team,
+    "drivers.view": _team,
+    "drivers.manage": _team,  # add, change, disable, delete, set a password
     "orders.checkout": _team,  # check out a member's cart for them
     "orders.text_member": _team,
     "trips.view": _team,

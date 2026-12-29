@@ -16,7 +16,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app.channels import delivery, onfleet
-from app.store import orders
+from app.store import drivers, orders
 
 log = logging.getLogger("val")
 
@@ -62,13 +62,15 @@ async def webhook(request: Request):
         except onfleet.OnfleetError as e:
             log.warning("onfleet task %s: %s", task_id, e)
             return JSONResponse({"message": "Couldn't check the task."}, status_code=502)  # Onfleet sends it again
-        if wid == (o.get("driver") or {}).get("id"):
+        if wid == drivers.worker((o.get("driver") or {}).get("id")):
             return {"ok": True, "applied": False}
         if o["status"] == "out":
             note("The driver was changed in Onfleet after pickup. The driver who has the bag keeps this order.")
         else:
-            driver = next((d for d in onfleet.drivers() if d["id"] == wid), None) if wid else None
+            driver = drivers.by_worker(wid) if wid else None
+            driver = drivers.public(driver) if driver else None
             if wid and not driver:
+                note("Assigned in Onfleet to someone who isn't linked to a Val driver. Link them under Drivers, or assign it here.")
                 return {"ok": True, "applied": False}
             await delivery.move(o["id"], driver=driver, set_driver=True)
             if driver:
