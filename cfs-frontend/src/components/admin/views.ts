@@ -1,4 +1,4 @@
-import { Clock, FileText, Landmark, LayoutGrid, Phone, ShieldCheck, Truck, Users, type LucideIcon } from "lucide-react";
+import { Clock, FileText, KeyRound, Landmark, LayoutGrid, Phone, ShieldCheck, Truck, Users, type LucideIcon } from "lucide-react";
 import { ACTIVE, needsFollowUp, type Overview } from "./data";
 
 /**
@@ -17,6 +17,7 @@ export const VIEWS: View[] = [
   { href: "/admin/payments", label: "Payments", Icon: Landmark, action: "payments.view" },
   { href: "/admin/hours", label: "Order hours", Icon: Clock, action: "pilot.settings" },
   { href: "/admin/team", label: "Team", Icon: ShieldCheck, action: "admins.manage" },
+  { href: "/admin/pin", label: "Text PIN", Icon: KeyRound, action: "orders.view" },
 ];
 
 export const isOn = (href: string, path: string) => (href === "/admin" ? path === "/admin" : path === href || path.startsWith(`${href}/`));

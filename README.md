@@ -70,7 +70,10 @@ Customers and the Val team use the same number. The approved list (`cfs-backend/
 - **First owner:** set `VAL_OWNER_PHONES`. Owners add and remove everyone else at `/admin/team`.
 - **Roles:** `ACTIONS` in `admins.py` lists every staff action and who may do it. Staff do everything on orders, carts, calls, payments and deliveries; owners also manage the list and the order hours.
 - **Dashboard:** sign in at `/admin` with an approved number and the code Val texts to it. Add a view with a page under `cfs-frontend/src/app/admin/` and a line in `cfs-frontend/src/components/admin/views.ts`.
-- **By text:** text `admin`, then `help`. `exit`, or 30 minutes without a text, goes back to shopping. Add commands in `cfs-backend/app/channels/admin_text.py`.
+- **By text:** each person sets their own PIN at `/admin/pin`, then texts `admin` and the PIN. `help` lists the commands and plain English works too. `exit`, or 15 minutes without a text, ends it; 5 wrong PINs lock it for 30 minutes.
+  - Anything that deletes, cancels, disables, charges, refunds or messages someone is summed up first and needs `YES` (one use, 5 minutes). Every action is logged with before and after: text `log` (owners).
+  - Add commands in `cfs-backend/app/channels/admin_commands.py` or `support_text.py`, calling the same functions as `/admin`. The PIN, YES and "which one?" steps are in `admin_text.py`, and lookups by name are in `admin_find.py`. `admin_ai.py` only suggests a command for wording the patterns miss; it never runs one.
+  - Driver passwords are never texted: `reset password for Marcus` replies with a one-time link to `/driver-password`, good for 30 minutes.
 - **Order hours and daily cap:** owners set them at `/admin/hours`; unset means no limit. Every new order goes through `cfs-backend/app/store/pilot.py`, which refuses it outside the limits. Everything else keeps working.
 - **Driver app:** drivers sign in with a number listed in `VAL_DRIVER_PHONES` and the code Val texts to it. It opens the driver app only, and removing a number signs it out right away.
 - **Stop order:** `cfs-backend/app/core/stops.py` puts each driver's orders in order (earlier window first, then the shortest drive). The driver app and Onfleet both follow it.
