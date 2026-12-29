@@ -53,8 +53,18 @@ export async function ensureGuest(): Promise<Guest | null> {
   return making;
 }
 
-/** Forget the guest: they joined, or the server no longer has their cart. */
-export const clearGuest = () => write(null);
+let expired = "";
+/** Whether this tab found that guest's cart gone from the server. Otherwise another tab let it go: it joined an account. */
+export const hasExpired = (id: string) => expired === id;
+
+/** Forget this guest: they joined, or (gone) the server no longer has their cart. A newer guest, made by another tab, stays. */
+export function clearGuest(id: string, gone = false) {
+  if (gone) expired = id;
+  loaded = false;
+  guest = null;
+  if (read()?.id === id) write(null);
+  else listeners.forEach((l) => l());
+}
 
 export function useGuest(): Guest | null {
   return useSyncExternalStore(
@@ -94,7 +104,7 @@ export async function cartCode(memberId?: string): Promise<CartCode | null> {
       const r = await ask(`guest=${encodeURIComponent(g.id)}`);
       if (r.ok) return await r.json();
       if (r.status !== 404 || again) return null;
-      clearGuest(); // the server no longer has that cart: start a new one, which the page fills with what's here
+      clearGuest(g.id, true); // the server no longer has that cart: start a new one, which the page fills with what's here
     }
   } catch {
     return null;

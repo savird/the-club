@@ -1,8 +1,9 @@
 // A saved cart is never lost, doubled or handed to someone else because a tab started without it: slow first answers,
 // outages, reloads, two tabs, changes by the team or by text meanwhile, signing in and out. For members and guests.
 // Same throwaway setup as test-bag-remove.mjs. AGENT2=<another copy of the backend> makes the team's changes there.
+// BROWSER=webkit needs SITE to be https (a front for it will do): Safari keeps the sign-in only there.
 //   SITE=http://localhost:3203 AGENT=http://127.0.0.1:8203 [ONLY=<part of a case's name>] node scripts/test-saved-cart.mjs
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { adminHeader } from "./admin-sign-in.mjs";
 import { customer as join, PASSWORD, signInAs } from "./customer-sign-in.mjs";
 
@@ -23,7 +24,7 @@ const { catalog } = await fetch(`${A}/data`).then((r) => r.json());
 const name = (id) => catalog.find((p) => p.id === id).name;
 const text = (lines) => lines.map((l) => `${l.id}x${l.qty}`).sort().join() || "nothing";
 const want = (o) => text(Object.entries(o).map(([id, qty]) => ({ id, qty })));
-const b = await chromium.launch({ channel: "chrome" });
+const b = await (process.env.BROWSER === "webkit" ? webkit.launch() : chromium.launch({ channel: "chrome" }));
 
 /** Someone with a saved cart, and a browser of theirs whose connection can be held, cut or restored. */
 async function shopper(as, saved) {
@@ -32,7 +33,7 @@ async function shopper(as, saved) {
   const server = () => fetch(`${A}/cart${q}`, { headers }).then((r) => r.json()).then((d) => text(d.lines));
   const save = (o) => fetch(`${A}/cart${q}`, { method: "PUT", headers, body: JSON.stringify({ lines: Object.entries(o).map(([id, qty]) => ({ id, qty })) }) });
   if (saved) await save(saved);
-  const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, ignoreHTTPSErrors: true });
   await ctx.addInitScript((id) => {
     if (location.protocol === "about:") return;
     localStorage.setItem("club-age-ok", "1");
@@ -54,7 +55,8 @@ async function shopper(as, saved) {
   const tab = async (path = "/shop") => {
     const p = await ctx.newPage();
     p.setDefaultTimeout(15000);
-    p.on("pageerror", (e) => ok(false, `page error: ${e.message}`));
+    // (what WebKit says of a request that a new page cut short isn't an error of ours)
+    p.on("pageerror", (e) => /due to access control checks|^Load failed$/.test(e.message) || ok(false, `page error: ${e.message}`));
     await p.goto(U + path, { waitUntil: "load" });
     await sleep(800);
     return p;
@@ -66,6 +68,8 @@ async function shopper(as, saved) {
   };
   return { who, ctx, tab, set, net, server, save, byTeam, close: () => Promise.race([ctx.close(), sleep(4000)]) };
 }
+/** Sends a held request on to the site and gives its answer. The test tool leaves a Secure cookie off on http://localhost. */
+const relay = async (ctx, route) => route.fetch({ headers: { ...route.request().headers(), cookie: (await ctx.cookies()).map((c) => `${c.name}=${c.value}`).join("; ") } });
 const bag = (p) => p.evaluate(() => JSON.parse(sessionStorage.getItem("club-cart") ?? "[]")).then(text);
 /** Adds the product whose page this is. */
 const add = async (p) => {
@@ -87,7 +91,7 @@ const signIn = async (p, who) => {
   await p.fill("#username", who.username);
   await p.fill("#password", PASSWORD);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
-  await p.waitForURL("**/shop");
+  await p.waitForURL((u) => u.pathname === "/shop");
 };
 
 const cases = [];
@@ -222,7 +226,7 @@ for (const lost of [false, true]) cases.push([`signing in to an account with a s
   await s.ctx.route("**/api/val/guests/join", async (r) => {
     if (!losing) return r.continue();
     losing = false;
-    await r.fetch().catch(() => {});
+    ok((await relay(s.ctx, r)).ok(), "(joined, and the tab doesn't know)");
     return r.fulfill({ status: 502, contentType: "application/json", body: "{}" });
   });
   const p = await s.tab("/shop");
@@ -231,6 +235,74 @@ for (const lost of [false, true]) cases.push([`signing in to an account with a s
   await ends(`${n}: both carts, once`, p, { server: theirs }, { [X]: 2, [Y]: 2, [Z]: 1 });
   await p.reload({ waitUntil: "load" });
   await ends(`${n}: and after a reload`, p, { server: theirs }, { [X]: 2, [Y]: 2, [Z]: 1 });
+  await s.close();
+}]);
+const cartOf = (m) => () => fetch(`${A}/cart`, { headers: m.headers }).then((r) => r.json()).then((d) => text(d.lines));
+const withCart = async (o) => {
+  const m = await customer(A);
+  await fetch(`${A}/cart`, { method: "PUT", headers: { ...json, ...m.headers }, body: JSON.stringify({ lines: Object.entries(o).map(([id, qty]) => ({ id, qty })) }) });
+  return m;
+};
+cases.push(["a member's tab meets another tab's new, empty guest cart", async (n) => {
+  const s = await shopper("member", { [Y]: 2 });
+  const p = await s.tab("/shop");
+  await until(async () => (await bag(p)) === want({ [Y]: 2 }));
+  const other = await s.ctx.newPage();
+  await s.ctx.route("**/nothing-here", (r) => r.fulfill({ contentType: "text/html", body: "<p>another tab" }));
+  await other.goto(`${U}/nothing-here`);
+  for (let i = 0; i < 3; i++) { // it doubled every time
+    const { id } = await fetch(`${A}/guests`, { method: "POST" }).then((r) => r.json());
+    await other.evaluate((g) => localStorage.setItem("club-guest", JSON.stringify({ id: g })), id);
+    ok(await until(() => p.evaluate(() => !localStorage.getItem("club-guest"))), "(the tab took it in)");
+  }
+  await ends(`${n}: nothing is added`, p, s, { [Y]: 2 });
+  await s.close();
+}]);
+cases.push(["adding while the join is on its way", async (n) => {
+  for (const as of ["guest", "member"]) {
+    const s = await shopper("guest", { [Y]: 1 }), m = await withCart({ [Y]: 2 });
+    let go;
+    const held = new Promise((r) => (go = r));
+    await s.ctx.route("**/api/val/guests/join", async (r) => { const a = await relay(s.ctx, r); await held; await r.fulfill({ response: a }).catch(() => {}); });
+    if (as === "member") await signInAs(s.ctx, U, m); // signed in already, with a guest cart still in the browser
+    const p = await s.tab(`/shop/${Y}`);
+    if (as === "guest") { await until(async () => (await bag(p)) === want({ [Y]: 1 })); await signIn(p, m); await p.goto(`${U}/shop/${Y}`, { waitUntil: "load" }); }
+    await sleep(1500);
+    await add(p);
+    go();
+    await ends(`${n} (${as === "guest" ? "a guest signing in" : "a new tab"}): 1 + 2 + 1`, p, { server: cartOf(m) }, { [Y]: 4 });
+    await s.close();
+  }
+}]);
+for (const late of [300, 800, 2000]) for (const had of [false, true]) cases.push([`one tab signs in, the other hears ${late} ms later, ${had ? "with a guest cart" : "with nothing yet"}`, async (n) => {
+  const s = await shopper("guest", had ? { [Z]: 1 } : null), m = await withCart({ [Y]: 2 });
+  if (!had) await s.ctx.addInitScript(() => { if (!sessionStorage.getItem("test-new")) { sessionStorage.setItem("test-new", "1"); localStorage.removeItem("club-guest"); } });
+  const p = await s.tab(`/shop/${Z}`), q = await s.tab("/shop");
+  if (had) await until(async () => (await bag(p)) === want({ [Z]: 1 }) && (await bag(q)) === want({ [Z]: 1 }));
+  await p.route("**/api/account/me", async (r) => { await sleep(late); await r.fallback().catch(() => {}); });
+  await q.goto(`${U}/signin?next=/shop`, { waitUntil: "load" });
+  await sleep(800);
+  await q.fill("#username", m.username);
+  await q.fill("#password", PASSWORD);
+  await q.getByRole("button", { name: "Sign in", exact: true }).click();
+  await q.waitForURL((u) => u.pathname === "/shop");
+  await p.getByRole("button", { name: "Add to cart" }).first().click();
+  await sleep(late + 2500);
+  await ends(`${n}: added once`, p, { server: cartOf(m) }, { [Y]: 2, [Z]: had ? 2 : 1 });
+  ok(await until(async () => (await bag(q)) === want({ [Y]: 2, [Z]: had ? 2 : 1 })), `${n}: the other tab agrees (${await bag(q)})`);
+  await s.close();
+}]);
+cases.push(["a guest's last change, its reply lost, joined by another tab", async (n) => {
+  const s = await shopper("guest", { [X]: 1 }), m = await withCart({ [Y]: 2 });
+  const p = await s.tab(`/shop/${Z}`), q = await s.tab("/shop");
+  await until(async () => (await bag(p)) === want({ [X]: 1 }));
+  await p.route("**/api/val/cart?*", async (r) => { if (r.request().method() === "PUT") await r.fetch().catch(() => {}); await r.fulfill({ status: 502, contentType: "application/json", body: "{}" }).catch(() => {}); });
+  await add(p);
+  ok(await until(async () => (await s.server()) === want({ [X]: 1, [Z]: 1 })), "(it arrived, and the tab doesn't know)");
+  await signIn(q, m);
+  await sleep(2000);
+  await p.unroute("**/api/val/cart?*");
+  await ends(`${n}: once`, p, { server: cartOf(m) }, { [X]: 1, [Y]: 2, [Z]: 1 });
   await s.close();
 }]);
 cases.push(["a guest tab reopened after joining and signing out in another", async (n) => {
