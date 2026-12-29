@@ -7,14 +7,21 @@ struct APIError: Error {
     var signedOut: Bool { status == 401 }
 }
 
-/// The calls the app makes. Sign-in is the team sign-in (/api/admin/login), which sets a signed,
-/// httpOnly cookie; URLSession keeps it in the shared cookie store and sends it with each call.
+/// The calls the app makes. Sign-in is the username and password Val's team gave the driver (/api/driver/login),
+/// which sets an httpOnly cookie; URLSession keeps it in the shared cookie store and sends it with each call.
 protocol DriverAPI {
-    func signIn(email: String, password: String) async throws
+    func signIn(username: String, password: String) async throws
     func signOut() async
     func roster() async throws -> Roster
     func board(driver: String) async throws -> Board
     func act(driver: String, order: String, body: [String: Any]) async throws -> Order
+    func sendLocation(driver: String, lat: Double, lng: Double, accuracy: Double) async throws
+    func endShift(driver: String) async
+    func chat(driver: String, order: String) async throws -> Chat
+    /// The conversation each time it changes, over a WebSocket, until it ends or the connection drops.
+    func liveChat(driver: String, order: String) -> AsyncThrowingStream<Chat, Error>
+    /// `key` is this message's own mark, so sending it again after a lost connection sends it once.
+    func say(driver: String, order: String, text: String, key: String) async throws -> Chat
 }
 
 final class LiveAPI: DriverAPI {
@@ -32,12 +39,12 @@ final class LiveAPI: DriverAPI {
         session = URLSession(configuration: config)
     }
 
-    func signIn(email: String, password: String) async throws {
-        _ = try await send("api/admin/login", body: ["email": email, "password": password])
+    func signIn(username: String, password: String) async throws {
+        _ = try await send("api/driver/login", body: ["username": username, "password": password])
     }
 
     func signOut() async {
-        _ = try? await send("api/admin/logout", body: [:])
+        _ = try? await send("api/driver/login/out", body: [:])
         if let cookies = HTTPCookieStorage.shared.cookies(for: base) {
             cookies.forEach(HTTPCookieStorage.shared.deleteCookie)
         }
@@ -53,6 +60,50 @@ final class LiveAPI: DriverAPI {
 
     func act(driver: String, order: String, body: [String: Any]) async throws -> Order {
         try decode(OrderReply.self, try await send("api/driver/\(path(driver))/orders/\(path(order))", body: body)).order
+    }
+
+    func sendLocation(driver: String, lat: Double, lng: Double, accuracy: Double) async throws {
+        _ = try await send("api/driver/\(path(driver))/location", body: ["lat": lat, "lng": lng, "accuracy": accuracy])
+    }
+
+    /// Offline: the server forgets where this driver was.
+    func endShift(driver: String) async {
+        _ = try? await send("api/driver/\(path(driver))/offline", body: [:])
+    }
+
+    func chat(driver: String, order: String) async throws -> Chat {
+        try decode(Chat.self, try await send("api/driver/\(path(driver))/orders/\(path(order))/messages"))
+    }
+
+    func liveChat(driver: String, order: String) -> AsyncThrowingStream<Chat, Error> {
+        let page = base.appending(path: "api/live/driver/\(path(driver))/orders/\(path(order))")
+        var parts = URLComponents(url: page, resolvingAgainstBaseURL: false)!
+        parts.scheme = base.scheme == "http" ? "ws" : "wss"
+        var req = URLRequest(url: parts.url!)
+        req.httpShouldHandleCookies = false // set here: the sign-in cookie was stored for https, not wss
+        HTTPCookie.requestHeaderFields(with: HTTPCookieStorage.shared.cookies(for: base) ?? []).forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        let task = session.webSocketTask(with: req)
+        return AsyncThrowingStream { out in
+            let reading = Task {
+                do {
+                    while true {
+                        guard case .string(let s) = try await task.receive() else { continue }
+                        out.yield(try JSONDecoder().decode(Chat.self, from: Data(s.utf8)))
+                    }
+                } catch {
+                    out.finish(throwing: error)
+                }
+            }
+            out.onTermination = { _ in
+                reading.cancel()
+                task.cancel(with: .goingAway, reason: nil)
+            }
+            task.resume()
+        }
+    }
+
+    func say(driver: String, order: String, text: String, key: String) async throws -> Chat {
+        try decode(Chat.self, try await send("api/driver/\(path(driver))/orders/\(path(order))/messages", body: ["text": text, "key": key]))
     }
 
     // MARK: -

@@ -6,7 +6,6 @@ from fastapi.testclient import TestClient
 
 from app.agent import shop
 from app.channels import sms_bridge
-from app.core import driver_auth
 from app.main import app
 from app.store import kv, messages, orders
 from tests import people
@@ -21,7 +20,7 @@ class Messages(unittest.TestCase):
         sms_bridge.state.update(outbox=[])
         p = mock.patch.object(sms_bridge, "_link_base", lambda: "https://val.example")
         p.start(), self.addCleanup(p.stop)
-        self.h = {"x-driver-session": driver_auth.start("6025550160")}
+        self.h = people.driver("d1")
         self.o = orders.add({"member": "scott", "customer": {"first": "Scott", "last": "Tester"}, "lines": [{"id": next(iter(shop.BY_ID)), "qty": 1}], "total": 20,
                              "address_line": people.HOME["scott"], "address_at": people.AT["scott"]})
         self.id = self.o["id"]
@@ -31,7 +30,7 @@ class Messages(unittest.TestCase):
 
     def driver(self, text=None, did="d1", **kw):
         path = f"/driver/{did}/orders/{self.id}/messages"
-        return api.post(path, headers=self.h, json={"text": text, **kw}) if text is not None else api.get(path, headers=self.h)
+        return api.post(path, headers=people.driver(did), json={"text": text, **kw}) if text is not None else api.get(path, headers=people.driver(did))
 
     def member(self, text=None, who="scott", k="", **kw):
         path, h = f"/orders/{self.id}/messages?k={k}", people.session(who) if who else {}

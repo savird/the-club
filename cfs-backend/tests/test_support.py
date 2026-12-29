@@ -5,7 +5,7 @@ from unittest import mock
 
 from app.agent import shop
 from app.channels import admin_text
-from app.store import admins, call_log, cart_store, guests, kv, shifts
+from app.store import admins, call_log, cart_codes, cart_store, guests, kv, shifts
 from tests import people, test_admin_access, test_calls
 from tests.fake_phone import Phone
 
@@ -160,7 +160,7 @@ class CallBacks(Base):
 class Carts(Base):
     def setUp(self):
         super().setUp()
-        self.one, self.two = guests.create(), guests.create()
+        self.one, self.two = ({**g, **cart_codes.issue(g["id"])} for g in (guests.create(), guests.create()))
 
     def lines(self, g):
         return {l["id"]: l["qty"] for l in cart_store.lines(g["id"])}
@@ -196,7 +196,7 @@ class Carts(Base):
 
     async def test_it_asks_instead_of_guessing(self):
         for said, reply in ((f"add gummies to {self.one['code']}", "Which one?"), (f"add zzz to {self.one['code']}", "No product"),
-                            ("add la baker to QQQQ", "No cart has the code QQQQ"), (f"add 99 la baker to {self.one['code']}", "Between 1 and 50"),
+                            ("add la baker to QQQQQQ", "No cart has the code QQQQQQ"), (f"add 99 la baker to {self.one['code']}", "Between 1 and 50"),
                             (f"remove la baker from {self.one['code']}", "Nothing in that cart")):
             self.assertIn(reply, await self.staff_text(ALEX, said))
         self.assertEqual((self.lines(self.one), self.lines(self.two)), ({}, {}))
@@ -224,6 +224,7 @@ class Carts(Base):
 class Signup(Base):
     async def test_only_name_email_and_mobile_can_be_sent(self):
         g, h = guests.create(), self.sign_in(ALEX)
+        g |= cart_codes.issue(g["id"])
         url = f"/admin/guests/{g['code']}/details"
         self.assertEqual(self.http.patch(url, headers=h, json={"name": "Dana Test", "email": "dana@example.com", "mobile": "602 555 0140"}).status_code, 200)
         for k, v in {"password": "x", "bank": "Chase", "card": "4111", "account_number": "1", "routing": "1", "ssn": "1", "dob": "1990-01-01", "id_number": "1"}.items():

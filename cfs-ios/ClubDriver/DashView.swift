@@ -12,6 +12,13 @@ struct DashView: View {
     var body: some View {
         VStack(spacing: 0) {
             TopBar(dash: dash)
+            if dash.disconnected {
+                Notice(icon: "wifi.slash", text: "No connection. This is the last update; trying again.")
+            } else if dash.online, dash.location.access == .denied {
+                Notice(icon: "location.slash", text: "Location is off, so your route and arrival time are missing.", button: "Settings", action: LocationService.openSettings)
+            } else if dash.location.access == .allowed, !dash.location.precise {
+                Notice(icon: "location.slash", text: "Turn on Precise Location to see your route.", button: "Settings", action: LocationService.openSettings)
+            }
             ZStack(alignment: .top) {
                 switch tab {
                 case .dash: dashTab
@@ -38,6 +45,14 @@ struct DashView: View {
         .background(Palette.canvas)
         .task { await dash.poll() }
         .task { await dash.tick() }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of: dash.location.access) { dash.locationAnswered() }
+        .fullScreenCover(isPresented: $dash.askingLocation) { LocationIntro { dash.askLocation() } }
+        .sheet(item: $dash.chat) { ChatView(order: $0, dash: dash) }
+        .sheet(item: $dash.shift) { ShiftView(shift: $0).presentationDetents([.medium]) }
+        .alert("Order changed", isPresented: Binding(get: { dash.gone != nil }, set: { if !$0 { dash.gone = nil } })) {
+            Button("OK") { dash.gone = nil }
+        } message: { Text(dash.gone ?? "") }
         .overlay {
             if tab == .dash, let offer = dash.offer {
                 OfferView(offer: offer, dash: dash)
@@ -56,7 +71,7 @@ struct DashView: View {
 
     @ViewBuilder private var dashTab: some View {
         VStack(spacing: 0) {
-            RouteMap(order: dash.active, online: dash.online, now: dash.now)
+            RouteMap(order: dash.active, online: dash.online, here: dash.location.here, route: dash.route, now: dash.now)
                 .frame(height: 280)
             ZStack(alignment: .topLeading) {
                 Group {
@@ -99,7 +114,12 @@ struct DashView: View {
             let n = dash.board?.offers.count ?? 0
             Text("You’re offline. Go online to get delivery offers from Val." + (n > 0 ? " \(n) \(n == 1 ? "order is" : "orders are") waiting now." : ""))
                 .font(.system(size: 15)).foregroundStyle(Palette.muted).padding(.top, 8)
-            Button("Go online") { dash.goOnline(true) }
+            if dash.location.access == .denied {
+                Text("Going online needs your location. In Settings, tap Location and choose While Using the App.")
+                    .font(.system(size: 14)).foregroundStyle(Palette.clay)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 16)
+            }
+            Button(dash.location.access == .denied ? "Open Settings" : "Go online") { dash.goOnline(true) }
                 .buttonStyle(PrimaryButtonStyle()).padding(.top, 24)
         }
     }
@@ -108,27 +128,29 @@ struct DashView: View {
 private struct TopBar: View {
     let dash: Dash
     var body: some View {
-        HStack {
+        HStack(spacing: 8) {
             HStack(spacing: 10) {
-                Monogram(size: 28, color: .white)
-                Text("DRIVER").font(.system(size: 13, weight: .medium)).tracking(2.3).foregroundStyle(.white)
+                Monogram(size: 28)
+                Text("DRIVER").font(.system(size: 13, weight: .medium)).tracking(2.3).foregroundStyle(Palette.ink)
             }
-            Spacer()
+            Spacer(minLength: 0)
             HStack(spacing: 8) {
-                Circle().fill(dash.online ? .white : .white.opacity(0.5)).frame(width: 6, height: 6)
+                Circle().fill(dash.online ? .white : Palette.muted).frame(width: 6, height: 6)
                 Text(dash.online ? "Online · \(dash.onlineMinutes)m" : "Offline")
-                    .font(.system(size: 12, weight: .medium)).monospacedDigit()
+                    .font(.system(size: 12, weight: .medium)).monospacedDigit().lineLimit(1)
             }
-            .foregroundStyle(dash.online ? .white : .white.opacity(0.8))
+            .foregroundStyle(dash.online ? .white : Palette.ink)
             .padding(.horizontal, 12).padding(.vertical, 5)
-            .background(Capsule().fill(dash.online ? Palette.sage : .white.opacity(0.12)))
-            Spacer()
+            .background(Capsule().fill(dash.online ? Palette.sageFill : Palette.plate))
+            Spacer(minLength: 0)
             Text(Format.money(dash.earned))
-                .font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(.white)
+                .font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(Palette.ink)
                 .accessibilityLabel("Earned today \(Format.money(dash.earned))")
+            AppearanceButton()
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(Color(hex: 0x111111).ignoresSafeArea(edges: .top))
+        .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 4)
+        .background(Palette.canvas.ignoresSafeArea(edges: .top))
+        .overlay(alignment: .bottom) { Hairline() }
     }
 }
 

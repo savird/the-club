@@ -9,7 +9,7 @@ from unittest import mock
 from fastapi.testclient import TestClient
 
 from app.channels import onfleet, sms_bridge
-from app.core import driver_auth, stops
+from app.core import stops
 from app.main import app
 from app.store import kv, orders
 from tests import people
@@ -71,7 +71,7 @@ class Base(unittest.TestCase):
         for p in (mock.patch.object(onfleet, "ENABLED", True), mock.patch.object(onfleet, "_call", self.of), mock.patch.object(onfleet, "WEBHOOK_SECRET", SECRET)):
             p.start()
             self.addCleanup(p.stop)
-        self.h = {"x-driver-session": driver_auth.start("6025550160")}
+        self.h = {f"d{n}": people.driver(f"d{n}", onfleet=f"w{n}") for n in (1, 2)}
 
     def order(self, at=NEAR, day="Today", slot="7:00–8:00 PM"):
         import asyncio
@@ -82,12 +82,12 @@ class Base(unittest.TestCase):
                         "payment": {"status": "authorized"}, "day": day, "slot": slot, "address_line": people.HOME["scott"], "address_at": at})
         return asyncio.run(delivery.dispatch(o))["id"]
 
-    def step(self, oid, action, did="w1", **kw):
-        r = api.post(f"/driver/{did}/orders/{oid}", headers=self.h, json={"action": action, **kw})
+    def step(self, oid, action, did="d1", **kw):
+        r = api.post(f"/driver/{did}/orders/{oid}", headers=self.h[did], json={"action": action, **kw})
         self.assertEqual(r.status_code, 200, r.text)
 
-    def active(self, did="w1"):
-        return [o["id"] for o in api.get(f"/driver/{did}/board", headers=self.h).json()["active"]]
+    def active(self, did="d1"):
+        return [o["id"] for o in api.get(f"/driver/{did}/board", headers=self.h[did]).json()["active"]]
 
     def task(self, oid):
         return orders.get(oid)["onfleet"]["task"]
@@ -214,7 +214,7 @@ class Webhooks(Base):
         self.assertEqual((o["status"], o.get("trip_report")), ("out", None))
         self.assertIn("without an ID check", o["onfleet"]["error"])
         self.assertEqual(len(sms_bridge.state["outbox"]), n)
-        r = api.post(f"/driver/w1/orders/{oid}", headers=self.h, json={"action": "delivered"})
+        r = api.post(f"/driver/d1/orders/{oid}", headers=self.h["d1"], json={"action": "delivered"})
         self.assertEqual(r.status_code, 400)  # nor can the app, without the ID check
         self.step(oid, "delivered", id_check=ID_OK)
         self.assertFalse(self.hook(oid, 3, completionDetails={"success": True})["applied"])  # its own echo
@@ -223,14 +223,34 @@ class Webhooks(Base):
         oid = self.order()
         onfleet.assign(self.task(oid), "w2")
         self.hook(oid, 9)
-        self.assertEqual(orders.get(oid)["driver"]["id"], "w2")
+        self.assertEqual(orders.get(oid)["driver"]["id"], "d2")
         self.hook(oid, 10)  # a late "unassigned" from before
-        self.assertEqual(orders.get(oid)["driver"]["id"], "w2")
-        self.step(oid, "at_store", did="w2"), self.step(oid, "picked_up", did="w2")
+        self.assertEqual(orders.get(oid)["driver"]["id"], "d2")
+        self.step(oid, "at_store", did="d2"), self.step(oid, "picked_up", did="d2")
         onfleet.assign(self.task(oid), "w1")
         self.hook(oid, 9)
-        self.assertEqual(orders.get(oid)["driver"]["id"], "w2")  # they have the bag
+        self.assertEqual(orders.get(oid)["driver"]["id"], "d2")  # they have the bag
         self.assertIn("after pickup", orders.get(oid)["onfleet"]["error"])
+
+    def test_someone_in_onfleet_who_isnt_linked(self):
+        oid = self.order()
+        self.of.lists["w9"] = []
+        onfleet.assign(self.task(oid), "w9")
+        self.hook(oid, 9)
+        self.assertIsNone(orders.get(oid)["driver"])
+        self.assertIn("isn't linked", orders.get(oid)["onfleet"]["error"])
+
+    def test_a_driver_with_no_link_delivers_all_the_same(self):
+        self.h["d3"] = people.driver("d3")
+        oid = self.order()
+        self.step(oid, "accept", did="d3")
+        self.assertIsNone(self.of.tasks[self.task(oid)]["worker"])
+        self.hook(oid, 10)  # Onfleet says nobody has it, which is right there
+        self.assertEqual(orders.get(oid)["driver"]["id"], "d3")
+        for a in ("at_store", "picked_up", "arrived"):
+            self.step(oid, a, did="d3")
+        self.step(oid, "delivered", did="d3", id_check=ID_OK)
+        self.assertEqual(orders.get(oid)["status"], "delivered")
 
     def test_unsigned_is_refused(self):
         self.assertEqual(api.post("/onfleet/webhook", content=b"{}").status_code, 401)

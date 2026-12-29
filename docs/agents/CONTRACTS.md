@@ -1,6 +1,6 @@
 # Shared interfaces and ownership
 
-Stack: Next.js 15 (`cfs-frontend/`, thin `/api` proxies) and FastAPI (`cfs-backend/`), one Vercel project with two services. State is in Redis or memory through `app/store/kv.py`. The iOS driver app is `cfs-ios/`.
+Stack: Next.js 15 (`cfs-frontend/`, thin `/api` proxies) and FastAPI (`cfs-backend/`), one Vercel project with two services. State goes through `app/store/kv.py`: Upstash Redis today, moving to Supabase (see 8), or memory in tests. The iOS driver app is `cfs-ios/`.
 
 Business rules live in plain backend functions. Routes and text commands only parse, call them and word the answer. `admin` is always an entry from `app/store/admins.py`. Functions raise `admins.Refused(status, message)` or `team.TeamError(status, message)`; a role is checked with `admins.check(admin, action)`.
 
@@ -28,6 +28,7 @@ async delete_driver(admin, driver_id) -> {released, still_out}   # 409 while the
 ```
 
 Never return, log or text a password or hash. `TeamError` gains an optional `field`. New actions: `drivers.view`, `drivers.manage` (owner and staff). Disabling a driver or changing the password ends that driver's sessions at once.
+Admin by text: the approved number is checked first, on every text; the PIN is a second check.
 Admin by Text never takes a password by text: it sends a one-time link whose page calls `set_driver_password`.
 
 ## 3. Stock (`from app import stock`, owner: Stock and Concierge)
@@ -36,27 +37,27 @@ Admin by Text never takes a password by text: it sends a one-time link whose pag
 stock.get(product_id) -> {"status": "in_stock" | "out_of_stock" | "unknown", "checkedAt": ISO time | None}   # getStock
 stock.table() -> {source, state, checkedAt, rows: [...]}   # match is None: needs a person
 stock.set_match(pid, key | None, by) -> bool               # approve; None rejects
-stock.set_manual(pid, "in_stock" | "out_of_stock" | None, by)
+stock.set_manual(pid, "in_stock" | "out_of_stock" | None, by)   # in_stock lasts 24 hours
 ```
 
-If `getStock` ends up under another Python name, Stock and Concierge tells the orchestrator and this file changes. Callers check the role: `carts.view` to read, `carts.change` to change.
+Callers check the role: `carts.view` to read, `carts.change` to change.
 
 Bulk read: every product in `GET /data` has `stock: {status, checkedAt}`. The old `in_stock` flag stays and is false for unknown.
 
-| Status | Add to bag (shopper, Val, staff) | Place an order | Label |
+| Status | Shown to shoppers as | Add to bag | Place an order |
 |---|---|---|---|
-| `in_stock` | yes | yes, rechecked on the server | In stock |
-| `out_of_stock` | no | no | Out of stock |
-| `unknown` | yes | **no** | Availability to be confirmed |
+| `in_stock` | In stock | yes | yes, rechecked on the server |
+| `out_of_stock` | Out of stock | no | no |
+| `unknown` | Out of stock (the product stays visible) | no | no |
 
-A failed, late or unmatched check is `unknown`, never in stock. A refused order names the item and keeps the bag. The add/order split for `unknown` is the orchestrator's reading and is waiting for the user's confirmation.
-`STOCK_SOURCE=catalog` makes stock follow `catalog.json`, for local runs and tests only. With no source, everything is `unknown` and nothing can be ordered.
+The user decided on 2026-12-28 that stock we can't confirm reads "Out of stock". A failed, late or unmatched check is `unknown`; only the team sees that word, on `/admin/stock`. A refused order names the item and keeps the bag. A missing `stock` field reads as unknown.
+Source: Sol Flower University's menu on the live site (the user has permission from Copperstate Farms' CEO), checked every 30 minutes, until there is an inventory API. `STOCK_SOURCE=off` stops it; `STOCK_SOURCE=catalog` is for local runs and tests. Everywhere but the live site the default is off, so everything reads "Out of stock".
 
 ## 4. Cart codes and remote add (`app/channels/support.py`, owner: Stock and Concierge)
 
 ```python
 support.cart_named(code, admin) -> (cart_id, label)   # TeamError 404 wrong, 410 expired, 429 too many tries
-support.change_cart(cart_id, op, product_id, qty)     # op: add | set | remove. 409 when out of stock
+support.change_cart(cart_id, op, product_id, qty)     # op: add | set | remove. 409 unless in stock
 ```
 
 Codes are 6 characters, work for guests and members, last 2 hours and open one cart. These are the only two functions for this; no copies.
@@ -81,4 +82,13 @@ Each agent adds keys under its own prefix and lists them in its report: Accounts
 
 ## 7. Merging
 
-Order: 1, 3, 2, 4, then QA. Branch 1 already contains `agent5/driver-app` (the current iOS app). After each merge the orchestrator runs the checks and the remaining agents rebase onto `val/integration`.
+Order: 1, 3, 2, 4, Supabase, then QA. Branch 1 already contains `agent5/driver-app` (the current iOS app). After each merge the orchestrator runs the checks and the remaining agents rebase onto `val/integration`.
+
+## 8. Supabase (owner: Accounts and Drivers, branch `agent/supabase`)
+
+The user decided on 2026-12-28 to replace Upstash with Supabase: `val-dev` for Preview and Development, `val-prod` for Production.
+
+- `kv.py` keeps its functions and guarantees, so callers don't change. Use only those functions; never query the database from a route.
+- Only the backend reads or writes data. Row Level Security is on everywhere and the publishable key can read nothing.
+- The browser gets a "something changed" signal through Supabase Realtime and then reads through the existing API. No customer data goes in a signal. A slow poll stays as the fallback.
+- The live site stays on Upstash until the user approves the switch. No agent connects to `val-prod` or the live Upstash.

@@ -62,6 +62,7 @@ export function AccountView() {
               <h2 id="profile" className="display mb-4 text-[30px]">Profile</h2>
               <dl>
                 <Row label="Email" value={me.email} />
+                {me.username && <Row label="Username" value={me.username} />}
                 <Row label="Mobile" value={<span className="tnum">{me.phone}</span>} />
                 <Row label="Delivery address" value={me.addresses[0]?.line ?? "None yet"} action={changing ? "Cancel" : me.addresses.length ? "Change" : "Add"} onAction={() => setChanging((c) => !c)} />
                 {changing && (

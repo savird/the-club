@@ -6,6 +6,7 @@ What's sent is what GET .../messages answers. Writing is still a POST, which say
 """
 import asyncio
 import logging
+import threading
 import time
 from typing import Callable
 
@@ -13,7 +14,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.api.orders import _seen
 from app.core import driver_auth, member_auth
-from app.store import admins, kv, live, messages, orders
+from app.store import kv, live, messages, orders
 
 log = logging.getLogger("val.live")
 router = APIRouter(prefix="/api/live")
@@ -21,6 +22,8 @@ router = APIRouter(prefix="/api/live")
 LOOK_S = 8  # looks again this often even without a signal; also says "still on screen" (messages.HERE_S)
 LASTS_S = 270  # then the page connects again: Vercel ends a connection at 300 seconds
 GONE, FINISHED = 4404, 4410  # don't connect again
+
+_leaving: set[asyncio.Task] = set()  # kept here so none is dropped before it has run
 
 Look = Callable[[], tuple[dict, bool] | None]  # (what to send, whether more can come); None: not theirs
 
@@ -37,12 +40,25 @@ async def _follow(ws: WebSocket, oid: str, side: messages.Side | None, look: Loo
     await ws.accept()
     closed = asyncio.create_task(_until_closed(ws))
     until, sent = time.monotonic() + LASTS_S, None
+    # If this is cancelled during a look, the look goes on in its thread. One at a time, and none after leaving,
+    # so it can't say "on screen" once they've gone.
+    one, gone = threading.Lock(), threading.Event()
+
+    def see():
+        with one:
+            return None if gone.is_set() else look()
+
+    def leave():
+        gone.set()
+        with one:
+            messages.left(oid, side)
+
     try:
         with live.listen(oid) as news:
             while not closed.done():
                 news.clear()
                 try:
-                    seen = await asyncio.to_thread(look)
+                    seen = await asyncio.to_thread(see)
                 except kv.Unavailable as e:
                     log.warning("%s", e)
                 else:
@@ -64,7 +80,10 @@ async def _follow(ws: WebSocket, oid: str, side: messages.Side | None, look: Loo
     finally:
         closed.cancel()
         if side:
-            await asyncio.to_thread(messages.left, oid, side)
+            job = asyncio.create_task(asyncio.to_thread(leave))
+            _leaving.add(job)
+            job.add_done_callback(_leaving.discard)
+            await asyncio.shield(job)  # if this is cancelled while every thread is busy, it still gets its turn
 
 
 @router.websocket("/orders/{oid}")
@@ -86,9 +105,8 @@ async def member(ws: WebSocket, oid: str, k: str = ""):
 async def driver(ws: WebSocket, did: str, oid: str):
     """The driver app, with this order's messages on screen."""
     def look():
-        try:
-            driver_auth.signed_in(ws.cookies.get("val_driver", ""))
-        except admins.Refused:
+        me = driver_auth.who(ws.cookies.get("val_driver", ""))
+        if not me or me["id"] != did:
             return None
         o = orders.get(oid)
         if not o or (o.get("driver") or {}).get("id") != did:

@@ -1,5 +1,5 @@
 // The iOS driver app's calls (roster, board, delivery steps), passed to the backend's /driver API, which
-// checks the driver's sign-in (the cookie from /api/driver/login). Demo: then they pick who they are.
+// checks the driver's sign-in (the cookie from /api/driver/login). and that the path is that driver's own.
 // The app lives in cfs-ios/; it only ever talks to the deployed site, never to the backend directly.
 import { agentProxy } from "@/lib/agent/upstream";
 import { driverHeaders } from "@/lib/driver/session";

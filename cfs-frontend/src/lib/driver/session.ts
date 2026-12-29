@@ -1,4 +1,4 @@
-// Server-only: the driver app's sign-in. A driver enters an approved number and the code Val texts to it;
+// Server-only: the driver app's sign-in. A driver enters the username and password staff gave them;
 // the backend returns a random session token, kept in an httpOnly cookie and checked there on every call.
 const COOKIE = "val_driver";
 const TTL_S = 60 * 60 * 12; // the backend's SESSION_TTL_S

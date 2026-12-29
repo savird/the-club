@@ -1,19 +1,24 @@
 import SwiftUI
 import UIKit
 
-/// Val's colors (cfs-frontend/src/app/globals.css), with the site's dark theme for Dark Mode.
+/// Val's colors (cfs-frontend/src/app/globals.css), with the site's dark theme for Dark Mode. Drivers read this in
+/// full sun and at night, so words are stronger here than on the site: at least 7:1 against the page for ink, muted
+/// and faint, and 4.5:1 for the colors. tools/contrast.py checks it. A color that has white words on it is a "Fill".
 enum Palette {
     static let canvas = dynamic(light: 0xFAF9F6, dark: 0x111111)
     static let plate = dynamic(light: 0xECE8E1, dark: 0x1C1C1C)
     static let ink = dynamic(light: 0x111111, dark: 0xF3F0E9)
-    static let muted = dynamic(light: 0x5F5950, dark: 0xB5AEA3)
-    static let faint = dynamic(light: 0x716A60, dark: 0x9B948A)
-    static let copper = Color(hex: 0xB4532A)
-    static let copperDeep = Color(hex: 0x93421F)
-    static let sage = dynamic(light: 0x7C8A72, dark: 0x9AAB8E)
-    static let clay = Color(hex: 0x9A4632)
-    static let hairline = ink.opacity(0.1)
-    static let hairlineStrong = ink.opacity(0.24)
+    static let muted = dynamic(light: 0x4A453D, dark: 0xC4BDB2)
+    static let faint = dynamic(light: 0x565047, dark: 0xB0A99E)
+    static let copper = dynamic(light: 0xA14722, dark: 0xE8926A)
+    static let copperFill = Color(hex: 0xA14722)
+    static let copperDeep = Color(hex: 0x7F3618)
+    static let sage = dynamic(light: 0x4C5E42, dark: 0xA9BA9D)
+    static let sageFill = Color(hex: 0x4C5E42)
+    static let clay = dynamic(light: 0x8E3B28, dark: 0xF0A08C)
+    static let clayFill = Color(hex: 0x8E3B28)
+    static let hairline = ink.opacity(0.16)
+    static let hairlineStrong = ink.opacity(0.5)
 
     private static func dynamic(light: UInt32, dark: UInt32) -> Color {
         Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
@@ -70,7 +75,8 @@ extension AnyTransition {
 /// A tap can't trigger it by accident. VoiceOver users double-tap it like a button.
 struct SlideToConfirm: View {
     let title: String
-    var tint: Color = Palette.copper
+    var tint: Color = Palette.copperFill
+    var on: Color = .white // what's written on the tint
     var busy = false
     let action: () -> Void
 
@@ -92,7 +98,7 @@ struct SlideToConfirm: View {
                 Rectangle().fill(tint).frame(width: x + height)
                 Text(busy ? "One moment…" : title)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(busy ? Color.white : Palette.ink)
+                    .foregroundStyle(busy ? on : Palette.ink)
                     .opacity(busy ? 1 : Double(max(0, 1 - progress * 1.8)))
                     .frame(maxWidth: .infinity)
                     .padding(.leading, busy ? 0 : height * 0.6)
@@ -121,11 +127,11 @@ struct SlideToConfirm: View {
         ZStack {
             Rectangle().fill(busy || done ? tint : Palette.canvas)
             if busy {
-                ProgressView().tint(.white)
+                ProgressView().tint(on)
             } else {
                 Image(systemName: done ? "checkmark" : "arrow.right")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(done ? .white : tint)
+                    .foregroundStyle(done ? on : Palette.ink)
                     .contentTransition(.symbolEffect(.replace))
             }
         }
@@ -186,15 +192,15 @@ extension View {
 // MARK: - Buttons
 
 struct PrimaryButtonStyle: ButtonStyle {
-    var tint: Color = Palette.copper
+    var dark = false // the page's own ink instead of copper
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 16, weight: .semibold))
             .frame(maxWidth: .infinity, minHeight: 54)
-            .foregroundStyle(.white)
-            .background(configuration.isPressed ? Palette.copperDeep : tint)
+            .foregroundStyle(dark ? Palette.canvas : .white)
+            .background(dark ? Palette.ink.opacity(configuration.isPressed ? 0.8 : 1) : configuration.isPressed ? Palette.copperDeep : Palette.copperFill)
             .opacity(enabled ? 1 : 0.4)
     }
 }

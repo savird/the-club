@@ -1,20 +1,22 @@
 // The member's side of a delivery, in a real browser, at each step the driver takes. Test orders only:
 // it refuses to run unless the backend keeps orders in memory and only rehearses texts, e.g.
-//   cd cfs-backend  && VAL_OWNER_PHONES=+16025550105 VAL_DRIVER_PHONES=+16025550160 NORA_SMS_DRY_RUN=1 .venv/bin/uvicorn main:app --port 8150
+//   cd cfs-backend  && VAL_OWNER_PHONES=+16025550105 NORA_SMS_DRY_RUN=1 .venv/bin/uvicorn main:app --port 8150
 //   cd cfs-frontend && NORA_AGENT_URL=http://127.0.0.1:8150 npx next dev -p 3150
 //   cd cfs-frontend && node scripts/test-delivery.mjs [screenshot folder]
 // DRIVER=<program> sends the driver's steps through that program (<program> <order> <step>) instead of the API.
 import { execFileSync } from "node:child_process";
 import { chromium } from "playwright";
 import { adminHeader } from "./admin-sign-in.mjs";
-import { driverHeader } from "./driver-sign-in.mjs";
+import { driver } from "./driver-sign-in.mjs";
 import { customer, signInAs } from "./customer-sign-in.mjs";
 const U = process.env.SITE ?? "http://localhost:3150", A = process.env.AGENT ?? "http://127.0.0.1:8150", OUT = process.argv[2];
 const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok  " : "FAIL", m); };
 let admin = {};
 const call = async (path, method = "GET", body, as) => (await fetch(A + path, { method, headers: { "Content-Type": "application/json", ...admin, ...as?.headers }, body: body && JSON.stringify(body) })).json();
 if (!(await call("/sms/status")).dry_run) { console.log("This backend can send real texts. Run it as described at the top."); process.exit(1); }
-admin = { ...(await adminHeader(A)), ...(await driverHeader(A)) };
+admin = await adminHeader(A);
+const courier = await driver(A, admin);
+admin = { ...admin, ...courier.headers };
 const over = await call("/admin/overview");
 if (over.shared !== false || over.onfleet !== false) { console.log("This backend is live. Run it as described at the top."); process.exit(1); }
 
@@ -25,7 +27,7 @@ const place = async (who, label, line) => (await call("/orders", "POST", { slot:
 const ID = { valid_id: true, name_match: true, age_21: true, dob: "1990-01-01" };
 const drive = (id, action) => process.env.DRIVER
   ? console.log("      app:", execFileSync(process.env.DRIVER, [id, action]).toString().trim())
-  : call(`/driver/d1/orders/${id}`, "POST", { action, ...(action === "delivered" ? { id_check: ID } : {}) });
+  : call(`/driver/${courier.id}/orders/${id}`, "POST", { action, ...(action === "delivered" ? { id_check: ID } : {}) });
 
 const b = await chromium.launch({ channel: "chrome" });
 const view = async (id, who, size) => {
@@ -57,7 +59,7 @@ ok(await shows(p, `${d.name.split(" ")[0]} is picking up`), "driver assigned sho
 ok((await stepNow(p)).includes("Driver assigned"), "current step is Driver assigned");
 ok(await p.getByText(d.vehicle).first().isVisible() && await p.getByText(d.plate).first().isVisible(), `actual driver and vehicle: ${d.name}, ${d.vehicle}, ${d.plate}`);
 await drive(mine, "at_store");
-await call(`/admin/orders/${other}`, "PATCH", { driver: "d1", status: "out", notify: false }); // the same driver's other stop
+await call(`/admin/orders/${other}`, "PATCH", { driver: courier.id, status: "out", notify: false }); // the same driver's other stop
 await drive(mine, "picked_up");
 ok(await shows(p, "Out for delivery"), "out for delivery shows");
 await shows(q, "Out for delivery");

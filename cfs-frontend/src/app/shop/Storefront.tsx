@@ -8,20 +8,22 @@ import {
   byId, findProduct, money, plateCutout, type Product,
 } from "@/lib/data";
 import { fetchHistory, type History } from "@/lib/account";
+import { canAdd, inStockFirst } from "@/lib/stock";
 import { itemTotals } from "@/lib/pricing";
 import { BoxMeter } from "@/components/cart";
 import { useSession, useMember } from "@/lib/session";
 import { ValAvatar } from "@/components/brand";
 import { ProductArt } from "@/components/ProductArt";
 import { ProductCard } from "@/components/shop/ProductCard";
-import { ClubSeal } from "@/components/shop/Price";
+import { ScrollHint } from "@/components/shop/ScrollHint";
 import { useShop } from "@/components/shop/ShopState";
 import { DeliveryNote } from "@/components/DeliveryNote";
 import { RevealOnScroll } from "@/components/LandingMotion";
 
-function Rail({ id, title, note, href, items, limit = 8 }: { id: string; title: string; note?: string; href?: string; items: Product[]; limit?: number }) {
+/** `still`: already in place when the page opens, instead of easing in on scroll. */
+function Rail({ id, title, note, href, linkLabel = "View all", items, limit = 8, still = false }: { id: string; title: string; note?: string; href?: string; linkLabel?: string; items: Product[]; limit?: number; still?: boolean }) {
   return (
-    <section aria-labelledby={id} data-reveal>
+    <section aria-labelledby={id} data-reveal={still ? undefined : ""}>
       <div className="flex items-end justify-between gap-6 border-t border-[var(--color-hairline)] pt-7">
         <div>
           <h2 id={id} className="display text-[30px] leading-none sm:text-[40px]">{title}</h2>
@@ -29,7 +31,7 @@ function Rail({ id, title, note, href, items, limit = 8 }: { id: string; title: 
         </div>
         {href && (
           <Link href={href} className="nav-link smallcaps shrink-0">
-            View all
+            {linkLabel}
           </Link>
         )}
       </div>
@@ -70,7 +72,10 @@ function ForYou() {
   }, [me.id]);
 
   const last = history?.orders.find((o) => o.status !== "canceled");
-  const usual = last?.lines.filter((l) => findProduct(l.id)?.in_stock) ?? [];
+  const usual = last?.lines.filter((l) => {
+    const p = findProduct(l.id);
+    return !!p && !p.retired && canAdd(p);
+  }) ?? [];
   if (!history || !last || !usual.length) return null;
 
   return (
@@ -138,7 +143,7 @@ function BoxBand() {
   );
 }
 
-/** The hero: a still life of the house range, chosen by hand (not the best-seller list).
+/** The house band: a still life of the range, chosen by hand (not the best-seller list).
  *  x is the centre across the picture, h the height as a share of it; later items stand in front. */
 const GUEST_STILL = [
   // h can pass 100: each cut-out has clear space around the product, and the edges are clipped
@@ -147,12 +152,9 @@ const GUEST_STILL = [
   { id: "vap-033", x: 76, h: 96, y: -8 },
 ];
 
-/** DRAFT: the owner is choosing between three. The delivery-by-eight promise was removed on purpose. */
-const GUEST_HEADLINE = "Tell us what you want. We bring it to your door.";
-
 /** The house range, one category at a time, so the rail never repeats the Flower rail below it. */
 function houseMix() {
-  const house = PRODUCTS.filter((p) => p.house_brand && p.in_stock);
+  const house = inStockFirst(PRODUCTS.filter((p) => p.house_brand));
   const order = ["Edibles", "Concentrates", "Flower"];
   const queues = order.map((c) => house.filter((p) => p.category === c));
   const out: Product[] = [];
@@ -160,15 +162,18 @@ function houseMix() {
   return out;
 }
 
-/** Three house pieces standing together on the tan, each one a way into its page. The way into
- *  the house sits above them: at the bottom, "Speak to someone" and "Ask Val" covered it on load. */
-function GuestStill() {
+/** The house range: three pieces standing together on the tan, each one a way into its page, and the way to all of it. */
+function HouseBand() {
   return (
-    <div className="relative min-h-[440px] overflow-hidden sm:min-h-[600px]">
-      <div className="absolute inset-x-0 top-36 bottom-0 lg:top-20">
+    <section aria-labelledby="house" className="val-hero grid items-stretch md:grid-cols-[1fr_1.4fr]">
+      <div className="flex flex-col items-start justify-center px-6 pt-12 pb-4 sm:px-12 md:py-16">
+        <h2 id="house" className="display text-[34px] leading-[1.05] sm:text-[48px]">Sun-grown in Arizona</h2>
+        <Link href="/shop" className="btn btn-primary mt-7" data-shop-everything>Shop everything</Link>
+      </div>
+      <div className="relative min-h-[300px] overflow-hidden sm:min-h-[420px]">
         {GUEST_STILL.map(({ id, x, h, y }, i) => {
-          const p = byId(id);
-          return (
+          const p = findProduct(id);
+          return p && (
             <Link
               key={id}
               href={`/shop/${id}`}
@@ -177,78 +182,76 @@ function GuestStill() {
               style={{ left: `${x}%`, bottom: `${y}%`, height: `${h}%`, zIndex: i }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={plateCutout(p.image)}
-                alt=""
-                className="size-full animate-[fade-up_1100ms_var(--ease-out)_both] object-contain drop-shadow-[0_26px_26px_rgb(70_48_22/0.3)]"
-                style={{ animationDelay: `${200 + i * 140}ms` }}
-              />
+              <img src={plateCutout(p.image)} alt="" loading="lazy" className="size-full object-contain drop-shadow-[0_26px_26px_rgb(70_48_22/0.3)]" />
             </Link>
           );
         })}
       </div>
-      <Link
-        href="/shop?q=Copperstate"
-        className="group absolute inset-x-0 top-0 z-10 flex items-end justify-between gap-6 p-6 max-lg:flex-col max-lg:items-start max-lg:gap-2 text-[#111111] sm:p-8 lg:pr-[max(2rem,calc(50vw-800px+3rem))]"
-      >
-        <span>
-          <span className="smallcaps block text-[11px] text-[#111111]/70">Copperstate Farms</span>
-          <span className="display mt-1 block text-[24px] leading-tight sm:text-[28px]">From the house, grown in Arizona</span>
-        </span>
-        <span className="nav-link smallcaps shrink-0">Shop the house</span>
-      </Link>
-    </div>
+    </section>
+  );
+}
+
+/** Val, her words, and the way to the products. Fits one phone screen between the header and the bottom bar. */
+function ValHero() {
+  const me = useMember();
+  const { member, signedIn } = useSession();
+  return (
+    <section className="val-hero" aria-label={`Welcome from ${PERSONA.name}`} data-hero>
+      <h1 className="sr-only">{PERSONA.name}: shop cannabis for delivery</h1>
+      {/* 165, 117 and 125px are the header's height at each width; 76px is the phone's bottom bar */}
+      <div className="mx-auto flex min-h-[calc(100svh-165px-76px)] max-w-[1600px] flex-col sm:min-h-[calc(100svh-165px)] md:min-h-[min(calc(100svh-117px-128px),760px)] lg:min-h-[min(calc(100svh-125px-128px),760px)]">
+        <div className="grid flex-1 items-center gap-x-10 px-4 pt-4 pb-2 sm:px-8 sm:pt-10 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:py-10 lg:gap-x-20 lg:px-12">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/img/val/val.jpg"
+            alt={`${PERSONA.name}, your concierge`}
+            width={512}
+            height={512}
+            fetchPriority="high"
+            data-val-portrait
+            className="aspect-[1/0.96] h-[clamp(96px,19svh,260px)] w-auto object-cover object-top max-md:mb-4 md:order-2 md:h-auto md:w-full md:max-w-[480px] md:justify-self-end"
+          />
+          <div>
+            <figure>
+              <blockquote className="display max-w-[15ch] text-[clamp(31px,9vw,46px)] leading-[1.04] tracking-[-0.015em] [text-indent:-0.42em] max-md:pl-[0.42em] md:text-[clamp(46px,5.4vw,80px)]" data-val-quote>
+                &ldquo;Tell us what you want, we bring it to your door.&rdquo;
+              </blockquote>
+              <figcaption className="display-italic mt-2 text-[20px] leading-none text-[var(--color-muted)] max-md:pl-[13px] sm:text-[24px] md:mt-6">&ndash; {PERSONA.name}</figcaption>
+            </figure>
+            <div className="relative z-10 mt-4 flex flex-wrap items-center gap-x-8 gap-y-3 max-md:pl-[13px] md:mt-9">
+              <a href="#products" className="btn btn-lg btn-primary" data-start-shopping>Start Shopping</a>
+              {!signedIn && <Link href="/signin?next=/" className="btn-text text-[14px] max-sm:hidden">Already a member? Sign in</Link>}
+            </div>
+            <p className="mt-6 max-w-[46ch] text-[14px] text-[var(--color-muted)] max-md:hidden">
+              {member ? `Welcome back, ${me.first}. Your member prices are on.` : `Browse and fill your cart. Join at checkout and every price drops ${MEMBER_SAVE_PCT}%, with free delivery.*`}
+            </p>
+            {!member && <DeliveryNote className="mt-2 max-w-[52ch] max-md:hidden" />}
+          </div>
+        </div>
+        <div className="sticky bottom-[76px] flex justify-center sm:bottom-2">
+          <ScrollHint href="#products" />
+        </div>
+      </div>
+    </section>
   );
 }
 
 export function Storefront() {
-  const me = useMember();
-  const { member, signedIn } = useSession();
+  const { member } = useSession();
   const { setChatOpen } = useShop();
-  const best = [...PRODUCTS].filter((p) => p.in_stock).sort((a, b) => b.review_count * b.rating - a.review_count * a.rating).slice(0, 8);
+  const best = inStockFirst([...PRODUCTS].sort((a, b) => b.review_count * b.rating - a.review_count * a.rating)).slice(0, 8);
   const house = houseMix();
 
   return (
     <div className="pb-32">
       <RevealOnScroll />
-      {/* The picture
-          runs to the right edge of the screen; the words stay on the page's 1600px column. */}
-      <section className="val-hero">
-        <div className="grid items-stretch lg:grid-cols-[1.1fr_1fr]">
-          {/* the same height signed in or out: sized for the guest copy, which runs a line longer */}
-          <div className="flex min-h-[520px] flex-col justify-center px-5 py-12 sm:min-h-[670px] sm:px-12 sm:py-24 lg:min-h-[720px] lg:pr-16 lg:pl-[max(4rem,calc(50vw-800px+4rem))] xl:pr-24 xl:pl-[max(6rem,calc(50vw-800px+6rem))]">
-            <p className="flex animate-[fade-in_900ms_var(--ease-out)_both] items-center gap-2.5 text-[12px] text-[var(--color-muted)]">
-              <ClubSeal /> {member ? `Member prices are on · you save ${MEMBER_SAVE_PCT}%` : `Open to browse · members save ${MEMBER_SAVE_PCT}%`}
-            </p>
-            <h1 className="display mt-7 max-w-[15ch] text-[42px] leading-[1.02] tracking-[-0.015em] sm:text-[60px] xl:text-[72px]">
-              <span className="rise"><span>{member ? `Welcome back, ${me.first}.` : GUEST_HEADLINE}</span></span>
-            </h1>
-            <p className="mt-7 max-w-[44ch] animate-[fade-up_1000ms_var(--ease-out)_400ms_both] text-[15px] leading-relaxed text-[var(--color-muted)] sm:text-[16px]">
-              {member
-                ? `Every price below is your member price. ${PERSONA.name} remembers what you like and can reorder in one message.`
-                : `Browse the whole shelf and fill your cart. Join at checkout and every price drops ${MEMBER_SAVE_PCT}%, with free delivery.*`}
-            </p>
-            {!member && <DeliveryNote className="mt-3 max-w-[52ch] animate-[fade-up_1000ms_var(--ease-out)_460ms_both]" />}
-            <div className="mt-10 flex animate-[fade-up_1000ms_var(--ease-out)_540ms_both] flex-wrap items-center gap-x-9 gap-y-4">
-              <a href="#best" className="btn btn-lg btn-primary">
-                Shop best sellers
-              </a>
-            </div>
-            {!signedIn && (
-              <p className="mt-8 text-[13px] text-[var(--color-muted)]">
-                Already a member?{" "}
-                <Link href="/signin?next=/shop" className="text-[var(--color-ivory)] underline decoration-[var(--color-ivory)]/30 underline-offset-4 hover:decoration-[var(--color-ivory)]">
-                  Sign in
-                </Link>
-              </p>
-            )}
-          </div>
+      <ValHero />
 
-          <GuestStill />
+      <div className="mx-auto w-full max-w-[1600px] space-y-28 px-4 pt-8 sm:space-y-36 sm:px-8 sm:pt-12 lg:px-12">
+        <div id="products" className="scroll-mt-[180px] md:scroll-mt-36">
+          <Rail id="rail-best" title="Best sellers" note="Most ordered by members this month" href="/shop" linkLabel="Shop everything" items={best} still />
         </div>
-      </section>
 
-      <div className="mx-auto w-full max-w-[1600px] space-y-28 px-4 pt-20 sm:space-y-36 sm:px-8 sm:pt-28 lg:px-12">
         {member && <ForYou />}
 
         {/* Departments: an index of the shelf */}
@@ -277,13 +280,18 @@ export function Storefront() {
           </ul>
         </section>
 
-        <div id="best" className="scroll-mt-36">
-          <Rail id="rail-best" title="Best sellers" note="Most ordered by members this month" items={best} />
-        </div>
-
         <BoxBand />
 
-        <Rail id="rail-house" title="From Copperstate Farms" note="Grown and made in Arizona" href="/shop?q=Copperstate" items={house} limit={4} />
+        <div>
+          <HouseBand />
+          <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-14 sm:gap-x-6 lg:grid-cols-4">
+            {house.slice(0, 4).map((p) => (
+              <li key={p.id} className="flex">
+                <ProductCard p={p} />
+              </li>
+            ))}
+          </ul>
+        </div>
 
         {/* Val: one quiet line, not a widget */}
         <section aria-label={`Ask ${PERSONA.name}`} data-reveal className="border-y border-[var(--color-hairline)] py-16 text-center sm:py-24">

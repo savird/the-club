@@ -24,6 +24,18 @@ export function adminHeaders(req: Request) {
 /** Passes an admin's request to the backend, which checks their session and role. */
 export const adminProxy = (req: Request, path: string, init: RequestInit = {}) => agentProxy(path, { ...init, headers: adminHeaders(req) });
 
+/** Whether this browser is signed in to the dashboard, for the admin pages. "unknown": the backend didn't answer. */
+export async function adminState(cookies: string): Promise<"in" | "out" | "unknown"> {
+  const t = cookies.split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
+  if (!t) return "out";
+  try {
+    const r = await agentFetch("/admin/auth/me", { headers: { "x-admin-session": t }, cache: "no-store" });
+    return r.ok ? "in" : r.status === 401 ? "out" : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 /** For routes that do their work here instead of in the backend: null when allowed, else the refusal to return. */
 export async function refuseUnless(req: Request, action: string): Promise<Response | null> {
   try {

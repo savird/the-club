@@ -12,10 +12,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agent import shop
-from app.channels import onfleet, team
-from app.channels.team import drivers  # noqa: F401  (the driver app imports it from here)
+from app.channels import onfleet, support, team
 from app.core import admin_auth, trip_report
-from app.store import accounts, admin_log, admin_pins, admins, call_log, cart_store, guests, kv, orders, pilot
+from app.store import accounts, admin_log, admin_pins, admins, call_log, cart_codes, cart_store, guests, kv, orders, pilot
 
 router = APIRouter(prefix="/admin")
 
@@ -26,14 +25,14 @@ def overview(me: dict = Depends(admin_auth.require("orders.view"))):
     people = {a["id"]: a for a in accounts.recent()}
     people |= accounts.some({o.get("member") for o in placed} - set(people))
     carts = cart_store.many(list(people))
-    members = [{**a, "cart": carts[mid]} for mid, a in people.items()]
+    members = [{**{k: v for k, v in a.items() if k != "login_v"}, "cart": carts[mid]} for mid, a in people.items()]
     return {
         "at": int(time.time() * 1000),
         "me": admin_auth.profile(me),  # the dashboard shows only what this role can use
         "members": members,
         "calls": call_log.all_calls(),
         "orders": [{k: v for k, v in o.items() if k != "key"} for o in placed],
-        "drivers": drivers(),
+        "drivers": team.drivers(),
         "shared": kv.SHARED,  # False: carts and orders live in this process only (no Upstash)
         "onfleet": onfleet.ENABLED,
     }
@@ -55,7 +54,10 @@ def change_cart(req: CartChange, _me: dict = Depends(admin_auth.require("carts.c
         return JSONResponse({"message": "No such product."}, status_code=400)
     qty = max(0, min(50, req.qty)) or (1 if req.op == "add" else 0)
     op = "remove" if req.op == "set" and qty <= 0 else req.op
-    cart_store.apply(req.member, op, req.id, qty, source="admin")
+    try:
+        support.change_cart(req.member, op, req.id, qty)
+    except team.TeamError as e:
+        return JSONResponse({"message": e.message}, status_code=e.status)
     return {"ok": True, "cart": cart_store.since(req.member, 0)}
 
 
@@ -83,16 +85,16 @@ SEARCHED = 5000  # accounts a name or email search looks through, newest first
 
 
 def find_members(q: str) -> list[dict]:
-    """Members a search names. A username (the member's id), email or phone matches exactly;
+    """Members a search names. A username, member id, email or phone matches exactly;
     otherwise a part of the username, email or name will do."""
     q = q.strip().lower().lstrip("@")
     if not q:
         return []
-    if one := accounts.by_phone(q) or accounts.get(q):
+    if one := accounts.by_phone(q) or accounts.by_username(q) or accounts.get(q):
         return [one]
     everyone = accounts.recent(SEARCHED)
     return ([a for a in everyone if q == a["email"].lower()]
-            or [a for a in everyone if q in a["id"].lower() or q in a["email"].lower() or q in accounts.name(a).lower()])
+            or [a for a in everyone if q in a["id"].lower() or q in (a.get("username") or "").lower() or q in a["email"].lower() or q in accounts.name(a).lower()])
 
 
 def _trip_row(o: dict) -> dict:
@@ -139,19 +141,29 @@ def trips(username: str = Query("", max_length=80), _me: dict = Depends(admin_au
 
 
 @router.get("/carts/find")
-def find_cart(q: str = Query("", max_length=80), _me: dict = Depends(admin_auth.require("carts.view"))):
-    """Find someone's cart by name, phone, email, username or order number."""
-    found = find_members(q)
+def find_cart(q: str = Query("", max_length=80), me: dict = Depends(admin_auth.require("carts.view"))):
+    """Find someone's cart by name, phone, email, username, order number or cart code."""
+    found, by_code = find_members(q), []
     if not found and _digits(q):
         o = orders.get(f"VL-{_digits(q)}")
         found = [a for a in [accounts.get((o or {}).get("member"))] if a]
+    if not found and cart_codes.looks_like(q):
+        try:
+            code = support.open_code(q, me)
+        except team.TeamError as e:
+            return JSONResponse({"message": e.message}, status_code=e.status)
+        if g := guests.get(code["cart"]):
+            found = [a for a in [accounts.get(g["member"])] if a]
+            by_code = [] if found else [(code["code"], g, "")]
+        else:
+            found = [a for a in [accounts.get(code["cart"])] if a]
     return {"query": q.strip(), "carts": [
         {"kind": "member", "id": m["id"], "name": " ".join(p for p in (m.get("first"), m.get("last")) if p), "phone": m.get("phone") or "",
          "lines": cart_store.lines(m["id"])}
         for m in found
     ] + [
-        {"kind": "guest", "id": g["code"], "name": f"Guest {g['code']}", "phone": phone, "lines": cart_store.lines(g["id"])}
-        for g, phone in guests.find(q) if not g["member"]
+        {"kind": "guest", "id": code, "name": f"Guest {code}", "phone": phone, "lines": cart_store.lines(g["id"])}
+        for code, g, phone in by_code or guests.find(q) if not g["member"]
     ]}
 
 

@@ -21,6 +21,7 @@ class Base(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         assert not kv.SHARED and sms_bridge.DRY_RUN and not onfleet.ENABLED
         people.fresh(), people.add("scott")
+        self.as_driver = people.driver("d1")
         sms_bridge.state.update(outbox=[], replies=0, active=True)
         sms_bridge.state["threads"].clear()
         self.customer = []  # texts that reached Val as a customer

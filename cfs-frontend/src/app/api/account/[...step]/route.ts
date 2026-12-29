@@ -1,13 +1,17 @@
 // A customer's account, passed on to the backend's /account (cfs-backend/app/api/account.py):
 //   GET  me, orders
-//   POST code      Val texts a one-time code to a mobile number
-//        verify    the code: signs them in, or gives a ticket to join with
+//   POST login     username and password: signs them in
+//        start     joining: their username, password and number, for a ticket to join with
 //        id        checks a photo of their ID (nothing is stored)
 //        join      makes the account and signs them in
+//        code      a forgotten password: Val texts a code to the account's number
+//        verify    the code, which allows a new password
+//        password  sets it and signs them in
 //        addresses saves a delivery address
 //        logout
 // The session token stays in an httpOnly cookie; it's never in what the page receives.
-import { agentFetch } from "@/lib/agent/upstream";
+import { adminHeaders } from "@/lib/admin/session";
+import { agentFetch, agentProxy } from "@/lib/agent/upstream";
 import { clearSession, memberHeaders, memberProxy, setSession } from "@/lib/member/session";
 
 export const runtime = "nodejs";
@@ -35,8 +39,10 @@ export async function POST(req: Request, { params }: Params) {
     return Response.json({ ok: true }, { headers: { ...noStore, "Set-Cookie": clearSession() } });
   }
   const body = await req.text();
-  if (["code", "id", "addresses"].includes(step)) return memberProxy(req, `/account/${step}`, { method: "POST", body });
-  if (step !== "verify" && step !== "join") return unknown();
+  // an owner who is signed in to the dashboard may join with a sample ID
+  if (step === "start" || step === "id") return agentProxy(`/account/${step}`, { method: "POST", body, headers: { ...memberHeaders(req), ...adminHeaders(req) } });
+  if (["code", "verify", "addresses"].includes(step)) return memberProxy(req, `/account/${step}`, { method: "POST", body });
+  if (!["login", "join", "password"].includes(step)) return unknown();
   try {
     const r = await agentFetch(`/account/${step}`, { method: "POST", cache: "no-store", headers: { ...memberHeaders(req), "Content-Type": "application/json" }, body });
     const { token, ...d } = (await r.json()) as { token?: string; [k: string]: unknown };

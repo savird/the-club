@@ -5,8 +5,8 @@ import Link from "next/link";
 import { SlidersHorizontal, X } from "lucide-react";
 import { BRANDS, EFFECTS, PERSONA, PRODUCTS } from "@/lib/data";
 import { DeliveryNote } from "@/components/DeliveryNote";
+import { canAdd } from "@/lib/stock";
 import { ProductCard } from "@/components/shop/ProductCard";
-import { Storefront } from "./Storefront";
 
 const PAGE = 48; // cards shown at first, and added by each "Show more"
 const TOP_PRICE = 80; // the slider's right end: no limit
@@ -101,7 +101,7 @@ export function ShopGrid({ category, q }: { category: string | null; q: string }
         (effects.length === 0 || effects.some((e) => p.effects.includes(e.toLowerCase()))) &&
         (brands.length === 0 || brands.includes(p.brand)) &&
         (maxPrice >= TOP_PRICE || p.member_price <= maxPrice) &&
-        (!inStock || p.in_stock),
+        (!inStock || canAdd(p)),
     );
     if (sort === "price-asc") out.sort((a, b) => a.member_price - b.member_price);
     if (sort === "price-desc") out.sort((a, b) => b.member_price - a.member_price);
@@ -131,9 +131,7 @@ export function ShopGrid({ category, q }: { category: string | null; q: string }
     inStock,
     setInStock,
   };
-  const heading = q ? `Results for “${q}”` : category ?? "The shelf";
-
-  if (!q && !category) return <Storefront />;
+  const heading = q ? `Results for “${q}”` : category ?? "Shop everything";
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] gap-14 px-4 pt-12 pb-32 sm:px-8 sm:pt-16 lg:px-12">

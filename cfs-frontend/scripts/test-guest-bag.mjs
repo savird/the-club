@@ -1,8 +1,9 @@
 // A guest's bag on the server: the team can change it live, and it goes with them when they sign in.
 // Same throwaway setup as test-bag-remove.mjs.
 import { chromium } from "playwright";
+import { codeOf } from "./cart-code.mjs";
 import { adminHeader } from "./admin-sign-in.mjs";
-import { customer, lastCode } from "./customer-sign-in.mjs";
+import { customer, PASSWORD } from "./customer-sign-in.mjs";
 const U = process.env.SITE ?? "http://localhost:3203";
 const A = process.env.AGENT ?? "http://127.0.0.1:8203";
 const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok   " : "FAIL ", m); };
@@ -18,7 +19,7 @@ const line = (...ids) => ids.map((id) => ({ id, qty: 1 }));
 
 const b = await chromium.launch({ channel: "chrome" });
 const open = async (init) => {
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+  const ctx = await b.newContext({ viewport: process.env.SIZE === "computer" ? { width: 1440, height: 1000 } : { width: 390, height: 844 } });
   if (init) await ctx.addInitScript(init);
   const p = await ctx.newPage();
   p.setDefaultTimeout(20000);
@@ -31,10 +32,10 @@ const addTo = async (p) => { const btn = p.getByRole("button", { name: "Add to c
 
 // A guest whose server cart is gone keeps what's on their screen.
 async function expired() {
-  const p = await open(() => { if (!localStorage.getItem("club-guest")) localStorage.setItem("club-guest", JSON.stringify({ id: "g_" + "0".repeat(32), code: "AAAA" })); });
+  const p = await open(() => { if (!localStorage.getItem("club-guest")) localStorage.setItem("club-guest", JSON.stringify({ id: "g_" + "0".repeat(32) })); });
   await p.goto(`${U}/shop/${X}?nogate`, { waitUntil: "domcontentloaded" });
   await addTo(p);
-  ok(await until(async () => { const n = await guestOf(p); return n && n.code !== "AAAA" && (await cart(`guest=${n.id}`)) === `${X}x1`; }), "an expired guest cart is replaced, items kept");
+  ok(await until(async () => { const n = await guestOf(p); return n && !/^g_0+$/.test(n.id) && (await cart(`guest=${n.id}`)) === `${X}x1`; }), "an expired guest cart is replaced, items kept");
 }
 
 async function shopping() {
@@ -44,11 +45,9 @@ const addX = () => addTo(p);
 const count = async (n) => (await p.locator("#cart-button").getAttribute("aria-label")).includes(`, ${n} item`);
 const go = (path) => p.goto(`${U}${path}`, { waitUntil: "domcontentloaded" });
 const signIn = async (m) => {
-  await p.fill("#phone", m.phone);
-  await p.getByRole("button", { name: "Text me a code" }).click();
-  await p.locator("#code").waitFor();
-  await p.fill("#code", await lastCode(A, m.phone));
-  await p.getByRole("button", { name: "Confirm" }).click();
+  await p.fill("#username", m.username);
+  await p.fill("#password", PASSWORD);
+  await p.getByRole("button", { name: "Sign in", exact: true }).click();
 };
 for (const m of members) await post("/cart", { lines: line(Z) }, "PUT", m); // nobody's cart may change by accident
 await go(`/shop/${X}?nogate`);
@@ -57,8 +56,9 @@ ok(!(await guest()), "no server cart until something is in the bag");
 await addX();
 ok(await until(async () => !!(await guest())), "adding an item starts one");
 let g = await guest();
+const code = await codeOf(A, g.id);
 ok(await until(async () => (await cart(`guest=${g.id}`)) === `${X}x1`), "the item reaches the server");
-await post(`/admin/guests/${g.code}/cart`, { op: "add", id: Y });
+await post(`/admin/guests/${code}/cart`, { op: "add", id: Y });
 ok(await until(() => count(2)), "an item the team adds shows up");
 await p.getByRole("button", { name: /^Remove / }).first().click();
 ok(await until(async () => (await cart(`guest=${g.id}`)) === `${Y}x1`), "the guest's removal reaches the server");
@@ -68,15 +68,15 @@ ok((await Promise.all(members.map((m) => cart(m)))).every((c) => c === `${Z}x1`)
 
 // signing in: the guest cart comes along, with a team edit the page hasn't seen yet
 await go("/signin?next=/shop");
-await hydrated(p.locator("#phone"));
+await hydrated(p.locator("#username"));
 await p.route("**/api/val/cart**", (r) => (r.request().url().includes("guest=") && r.request().method() === "GET" ? r.abort() : r.continue()));
-await post(`/admin/guests/${g.code}/cart`, { op: "add", id: X, qty: 2 });
+await post(`/admin/guests/${code}/cart`, { op: "add", id: X, qty: 2 });
 await signIn(members[1]);
 ok(await until(async () => (await cart(members[1])) === `${X}x2,${Y}x1`), "signing in brings the guest cart, team edits included");
 ok(await until(async () => !(await guest())), "the guest is forgotten");
 await p.unroute("**/api/val/cart**");
 ok(await until(async () => (await p.locator("#cart-button").count()) && count(3)), "the page shows it");
-await post(`/admin/guests/${g.code}/cart`, { op: "remove", id: Y });
+await post(`/admin/guests/${code}/cart`, { op: "remove", id: Y });
 ok(await until(() => count(2)), "the team, still on the call, keeps editing the right cart");
 
 }

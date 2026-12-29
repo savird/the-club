@@ -5,30 +5,19 @@ import Link from "next/link";
 import { Check, Lock, MessageCircle, ScanLine } from "lucide-react";
 import { BANK_CONNECTED, PERSONA, PLANS, type Member } from "@/lib/data";
 import { useSession } from "@/lib/session";
-import { accountStep, formatPhone, keepJoining, readJoining, type Joining } from "@/lib/account";
+import { accountStep, formatPhone } from "@/lib/account";
+import { Field, PASSWORD_HELP, PasswordField } from "@/components/PasswordField";
 import { DeliveryNote } from "@/components/DeliveryNote";
 import { BirthDate, birthDateProblem } from "./BirthDate";
-import { CodeForm, sendCode, type Confirmed } from "./CodeForm";
 import { SignupHelp } from "./SignupHelp";
 import { CaptureFrame, Checklist, FailCard, ResultCard, useDocCheck, verifyDocument, type DocResult } from "@/app/join/Verify";
 
 /*
- * Joining Val: their details and a code texted to their mobile, their ID, and a plan. The server keeps
- * track of each step under a ticket and makes the account only once the number is confirmed and the ID
- * has passed (cfs-backend/app/api/account.py). Used on its own at /join and inline at checkout.
+ * Joining Val: their details with a username and password, their ID, and a plan. The server keeps track of
+ * each step under a ticket and makes the account only once the ID has passed (cfs-backend/app/api/account.py). Used on its own at /join and inline at checkout.
  */
 
 const STEPS = ["Account", "Age and ID", "Plan"] as const;
-
-function Field({ id, label, help, error, ...rest }: { id: string; label: string; help?: string; error?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <div>
-      <label htmlFor={id} className="field-label">{label}</label>
-      <input id={id} className="field" aria-invalid={!!error} aria-describedby={error ? `${id}-error` : help ? `${id}-help` : undefined} {...rest} />
-      {error ? <p id={`${id}-error`} role="alert" className="mt-2 text-[13px] text-[var(--color-clay)]">{error}</p> : help && <p id={`${id}-help`} className="field-help">{help}</p>}
-    </div>
-  );
-}
 
 const ID_CHECKS = ["Reading your ID", "Finding your name and date of birth", "Matching them to what you entered", "Checking the barcode on the back", "Checking it hasn't expired", "Confirming your age"];
 
@@ -49,11 +38,14 @@ export function MembershipFlow({
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [mobile, setMobile] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [checked, setChecked] = useState(false); // problems on the account step show once they try to continue
+  const [refused, setRefused] = useState<Record<string, string>>({}); // what the server said about each field, until it changes
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [request, setRequest] = useState(""); // a code was sent: ask for it
-  const [joining, setJoining] = useState<Joining | null>(null); // the number is confirmed
+  const [joining, setJoining] = useState<{ ticket: string; sampleId?: boolean; as: string } | null>(null); // the server took their details
   // ID photos and the check
   const [idFront, setIdFront] = useState<string | null>(null);
   const [idBack, setIdBack] = useState<string | null>(null);
@@ -66,12 +58,6 @@ export function MembershipFlow({
   const [valNumber, setValNumber] = useState("");
 
   useEffect(() => {
-    // they confirmed their number on the sign-in page, or reloaded this one
-    const j = readJoining();
-    if (j) {
-      setJoining(j);
-      setMobile(j.phone);
-    }
     fetch("/api/val/sms/info")
       .then((r) => r.json())
       .then((d) => d.nora_number && setValNumber(d.nora_number))
@@ -81,6 +67,24 @@ export function MembershipFlow({
     name: fullName.trim() ? "" : "Enter your full name.",
     email: !/^\S+@\S+\.\S+$/.test(email.trim()) ? "Enter an email address, like name@example.com." : "",
     mobile: mobile.replace(/\D/g, "").length === 10 ? "" : "Enter a 10-digit US mobile number.",
+    username: username.trim() ? "" : "Enter a username.",
+    password: password ? "" : "Enter a password.",
+    confirm: !confirm ? "Enter your password again." : confirm === password ? "" : "The passwords don’t match.",
+  };
+  type Key = keyof typeof problems;
+  const problem = (k: Key) => (checked && problems[k]) || refused[k] || "";
+  const FIELDS = ["name", "email", "mobile", "username", "password", "confirm"] as const;
+  const typed = (k: Key, set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    set(e.target.value);
+    setRefused((r) => ({ ...r, [k]: "" }));
+  };
+  /** Back on the first step, with what the server refused beside its field. */
+  const refuse = (errors: Record<string, string>) => {
+    const { phone, ...rest } = errors;
+    const now: Record<string, string> = { ...rest, ...(phone ? { mobile: phone } : {}) };
+    setRefused(now);
+    setStep(0);
+    setTimeout(() => document.getElementById(FIELDS.find((k) => now[k]) ?? "")?.focus());
   };
 
   const idTry = useRef(0); // each check, so a slow answer about a replaced photo is ignored
@@ -99,22 +103,11 @@ export function MembershipFlow({
   };
 
   const finish = (account: Member) => {
-    keepJoining(null);
     signedInAs(account);
     onDone();
   };
-  const onConfirmed = (c: Confirmed) => {
-    setRequest("");
-    if (c.account) return finish(c.account); // the number already has an account: they're signed in
-    if (!c.ticket) return;
-    const j = { ticket: c.ticket, phone: mobile, sampleId: c.sample_id };
-    keepJoining(j);
-    setJoining(j);
-    setStep(1);
-  };
-  /** Their hour to finish ran out: the number has to be confirmed again. */
+  /** Their hour to finish ran out: the details have to be sent again. */
   const startOver = (message: string) => {
-    keepJoining(null);
     setJoining(null);
     resetId();
     setStep(0);
@@ -123,25 +116,30 @@ export function MembershipFlow({
   const next = async () => {
     setError("");
     if (step === 0) {
-      const bad = (["name", "email", "mobile"] as const).find((k) => problems[k]);
+      const bad = FIELDS.find((k) => problems[k]);
       if (bad) {
         setChecked(true);
         document.getElementById(bad)?.focus();
         return;
       }
-      if (joining?.phone === mobile) return setStep(1);
+      const as = JSON.stringify([username, password, mobile]);
+      if (joining?.as === as) return setStep(1);
       setBusy(true);
-      const r = await sendCode(mobile);
+      const r = await accountStep<{ ticket: string; sample_id: boolean; errors: Record<string, string> }>("start", { username, password, confirm, phone: mobile, ticket: joining?.ticket ?? "" });
       setBusy(false);
-      if (r.request) setRequest(r.request);
+      if (r.ok && r.ticket) {
+        setJoining({ ticket: r.ticket, sampleId: r.sample_id, as });
+        setStep(1);
+      } else if (r.errors) refuse(r.errors);
       else setError(r.message);
       return;
     }
     if (step === 1) return setStep(2);
     setBusy(true);
-    const r = await accountStep<{ account: Member }>("join", { ticket: joining?.ticket ?? "", email: email.trim(), plan });
+    const r = await accountStep<{ account: Member; errors: Record<string, string> }>("join", { ticket: joining?.ticket ?? "", email: email.trim(), plan });
     setBusy(false);
     if (r.ok && r.account) finish(r.account);
+    else if (r.errors) refuse(r.errors);
     else if (/timed out/.test(r.message)) startOver(r.message);
     else setError(r.message);
   };
@@ -163,17 +161,8 @@ export function MembershipFlow({
         </p>
       </nav>
 
-      <div key={request ? "code" : step} className="mt-10 w-full max-w-[560px] animate-[fade-up_300ms_var(--ease-out)_both]">
-        {step === 0 && request && (
-          <>
-            <h1 className={h1}>Confirm your mobile</h1>
-            <div className="mt-8 max-w-[420px]">
-              <CodeForm phone={mobile} request={request} onRequest={setRequest} onConfirmed={onConfirmed} onBack={() => setRequest("")} />
-            </div>
-          </>
-        )}
-
-        {step === 0 && !request && (
+      <div key={step} className="mt-10 w-full max-w-[560px] animate-[fade-up_300ms_var(--ease-out)_both]">
+        {step === 0 && (
           <>
             <h1 className={h1}>Create your account</h1>
             <p className="mt-3 text-[var(--color-muted)]">
@@ -187,11 +176,14 @@ export function MembershipFlow({
                 if (d.mobile) setMobile(formatPhone(d.mobile));
               }}
             />
-            <div className="mt-10 space-y-6">
-              <Field id="name" label="Full name" autoComplete="name" value={fullName} onChange={(e) => { setFullName(e.target.value); resetId(); }} help="As it appears on your ID." error={checked ? problems.name : ""} />
-              <Field id="email" label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={checked ? problems.email : ""} />
-              <Field id="mobile" label="Mobile number" type="tel" autoComplete="tel" value={mobile} onChange={(e) => setMobile(formatPhone(e.target.value))} help={`We’ll text you a code. It’s how you sign in, and how ${PERSONA.name} knows you when you text.`} error={checked ? problems.mobile : ""} />
-            </div>
+            <form id="join-account" noValidate className="mt-10 space-y-6" onSubmit={(e) => { e.preventDefault(); if (!busy) void next(); }}>
+              <Field id="name" label="Full name" autoComplete="name" value={fullName} onChange={(e) => { setFullName(e.target.value); resetId(); }} help="As it appears on your ID." error={problem("name")} />
+              <Field id="email" label="Email" type="email" autoComplete="email" value={email} onChange={typed("email", setEmail)} error={problem("email")} />
+              <Field id="mobile" label="Mobile number" type="tel" autoComplete="tel" value={mobile} onChange={typed("mobile", (v) => setMobile(formatPhone(v)))} help={`For delivery updates, and how ${PERSONA.name} knows you when you text.`} error={problem("mobile")} />
+              <Field id="username" label="Username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={30} value={username} onChange={typed("username", setUsername)} help="You’ll sign in with this. Capitals don’t matter." error={problem("username")} />
+              <PasswordField id="password" label="Password" autoComplete="new-password" value={password} onChange={typed("password", setPassword)} help={PASSWORD_HELP} error={problem("password")} />
+              <PasswordField id="confirm" label="Confirm password" autoComplete="new-password" value={confirm} onChange={typed("confirm", setConfirm)} error={problem("confirm")} />
+            </form>
           </>
         )}
 
@@ -302,25 +294,23 @@ export function MembershipFlow({
         )}
       </div>
 
-      {error && !request && <p role="alert" className="mt-8 w-full max-w-[560px] text-[14px] text-[var(--color-clay)]">{error}</p>}
-      {!request && (
-        <div className="mt-auto flex w-full max-w-[560px] items-center justify-between gap-4 pt-12">
-          {step > 0 ? (
-            <button className="btn btn-text text-[15px]" onClick={() => { setError(""); setStep(step - 1); }}>
-              Back
-            </button>
-          ) : (
-            <span />
-          )}
-          <button className="btn btn-lg btn-primary min-w-[180px]" disabled={busy || (step === 1 && !idCheck.passed)} onClick={() => void next()}>
-            {step === STEPS.length - 1 ? (
-              <>
-                <Lock size={16} aria-hidden /> {busy ? "One moment…" : "Start membership"}
-              </>
-            ) : busy ? "One moment…" : "Continue"}
+      {error && <p role="alert" className="mt-8 w-full max-w-[560px] text-[14px] text-[var(--color-clay)]">{error}</p>}
+      <div className="mt-auto flex w-full max-w-[560px] items-center justify-between gap-4 pt-12">
+        {step > 0 ? (
+          <button className="btn btn-text text-[15px]" onClick={() => { setError(""); setStep(step - 1); }}>
+            Back
           </button>
-        </div>
-      )}
+        ) : (
+          <span />
+        )}
+        <button className="btn btn-lg btn-primary min-w-[180px]" disabled={busy || (step === 1 && !idCheck.passed)} {...(step === 0 ? { type: "submit" as const, form: "join-account" } : { onClick: () => void next() })}>
+          {step === STEPS.length - 1 ? (
+            <>
+              <Lock size={16} aria-hidden /> {busy ? "One moment…" : "Start membership"}
+            </>
+          ) : busy ? "One moment…" : "Continue"}
+        </button>
+      </div>
     </div>
   );
 }

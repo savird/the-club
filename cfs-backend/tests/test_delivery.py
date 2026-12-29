@@ -12,13 +12,11 @@ import unittest
 for k in ("KV_REST_API_URL", "KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "ONFLEET_API_KEY", "NORA_AGENT_SECRET"):
     os.environ[k] = ""
 os.environ["NORA_SMS_DRY_RUN"] = "1"
-os.environ["VAL_DRIVER_PHONES"] = "+1 602 555 0160"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.agent import shop  # noqa: E402
 from app.channels import onfleet, sms_bridge  # noqa: E402
-from app.core import driver_auth  # noqa: E402
 from app.main import app  # noqa: E402
 from app.store import cart_store, kv, orders  # noqa: E402
 from tests import people  # noqa: E402
@@ -41,12 +39,12 @@ def place(member="scott", paid=True) -> str:
     return oid
 
 
-def signed_in():
-    return {"x-driver-session": driver_auth.start("6025550160")}
+def signed_in(did="d1"):
+    return people.driver(did)
 
 
 def step(did, oid, action, want=200, **kw):
-    r = c.post(f"/driver/{did}/orders/{oid}", headers=signed_in(), json={"action": action, **kw})
+    r = c.post(f"/driver/{did}/orders/{oid}", headers=signed_in(did), json={"action": action, **kw})
     assert r.status_code == want, (action, r.status_code, r.text)
     return r.json()
 
@@ -65,10 +63,12 @@ def test_full_delivery():
     oid = place()
     assert track(oid)["status"] == "confirmed" and track(oid)["driver"] is None
     offer = next(o for o in c.get("/driver/d1/board", headers=signed_in()).json()["offers"] if o["id"] == oid)
-    assert offer["customer_full"] == "Scott Tester" and offer["units"] == 2  # the bag and recipient to check
+    assert offer["units"] == 2 and offer["customer_full"] == "Scott T." and offer["location"] is None  # not theirs yet: the area only
+    assert offer["address_line"] == "Phoenix, AZ 85018" and "Ocotillo" not in str(offer)
 
     step("d1", oid, "picked_up", 409)  # not this driver's yet
-    step("d1", oid, "accept")
+    mine = step("d1", oid, "accept")["order"]
+    assert mine["customer_full"] == "Scott Tester" and "Ocotillo" in mine["address_line"] and mine["location"]
     step("d2", oid, "accept", 409)
     t = track(oid)
     assert t["driver"]["name"] and t["driver"]["vehicle"] and t["driver"]["plate"] and t["driver_at"] and t["status"] == "confirmed"
@@ -101,6 +101,44 @@ def test_full_delivery():
         step("d1", oid, late, 409)
     step("d1", oid, "undeliverable", 409, reason="refused")
     assert track(oid)["status"] == "delivered" and len(texts()) == before + 2
+
+
+def test_driver_location():
+    """The driver's spot moves the ETA, is never shown to the member, and is forgotten when they go offline."""
+    from app.api import driver
+    oid = place()
+    for a in ("accept", "at_store", "picked_up"):
+        step("d1", oid, a)
+    planned = track(oid)["eta"]
+    lng, lat = (x + 0.00037 for x in orders.get(oid)["address_at"])  # beside the address, which the member's page has
+    assert c.post("/driver/d1/location", headers=signed_in(), json={"lat": lat, "lng": lng, "accuracy": 8}).json() == {"ok": True}
+    t = track(oid)
+    assert t["eta"] == 2 < planned, (t["eta"], planned)  # at the address already
+    assert "'lat'" not in str(t) and str(lat) not in str(t) and str(lng) not in str(t), "the member's page must not carry the driver's spot"
+    c.post("/driver/d1/location", headers=signed_in(), json={"lat": 33.60, "lng": -112.30})  # the wrong way: longer than planned
+    assert track(oid)["eta"] > planned
+    c.post("/driver/d2/location", headers=signed_in("d2"), json={"lat": lat, "lng": lng})  # another driver's spot changes nothing
+    assert track(oid)["eta"] > planned
+    other = place("idris")
+    for a in ("accept", "at_store", "picked_up"):
+        step("d1", other, a)
+    assert track(oid)["eta"] is None and track(other)["eta"] is None  # two on the road: no hint of the other stop
+    orders.update(other, status="canceled")
+    kv.put(driver._spot_key("d1"), {"lat": lat, "lng": lng, "at": driver.time.time() - driver.SPOT_FRESH_S - 1})
+    assert track(oid)["eta"] == planned  # an old spot isn't used
+    c.post("/driver/d1/location", headers=signed_in(), json={"lat": lat, "lng": lng})
+    c.post("/driver/d1/offline", headers=signed_in(), json={}).raise_for_status()
+    assert driver._here("d1") is None and track(oid)["eta"] == planned
+    assert c.post("/driver/d1/location", headers=signed_in(), json={"lat": 91, "lng": 0}).status_code == 422
+    assert c.post("/driver/nobody/location", headers=signed_in(), json={"lat": 1, "lng": 1}).status_code == 403
+
+    before = c.get("/driver/d1/board", headers=signed_in()).json()["week"]
+    step("d1", oid, "arrived")
+    step("d1", oid, "delivered", id_check=ID_OK)
+    b = c.get("/driver/d1/board", headers=signed_in()).json()
+    pay = next(o for o in b["done"] if o["id"] == oid)["pay"]["total"]
+    assert len(b["week"]) == 7 and b["week"][-1]["deliveries"] == before[-1]["deliveries"] + 1
+    assert abs(b["week"][-1]["total"] - before[-1]["total"] - pay) < 0.01 and b["week"][:-1] == before[:-1]
 
 
 def test_rating():
@@ -150,9 +188,10 @@ def test_multi_stop():
     """One driver, two orders on the road: loaded together. Each member sees only their own."""
     a = place("scott")
     b = place("idris")
+    signed_in("d3")
     for oid in (a, b):
         c.patch(f"/admin/orders/{oid}", json={"driver": "d3"}).raise_for_status()
-    active = lambda: [o["id"] for o in c.get("/driver/d3/board", headers=signed_in()).json()["active"]]  # noqa: E731
+    active = lambda: [o["id"] for o in c.get("/driver/d3/board", headers=signed_in("d3")).json()["active"]]  # noqa: E731
     assert active() == [b, a]  # b was assigned second, but it's on the way
     step("d3", a, "at_store")
     step("d3", a, "picked_up")

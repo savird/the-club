@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, Lock, MapPin, Plus, Repeat } from "lucide-react";
-import { DELIVERY_SLOTS, PERSONA, SERVICE_FEE_PCT, SUBSCRIBE, byId, everyLabel, limitProblem, money } from "@/lib/data";
+import { DELIVERY_SLOTS, PERSONA, SERVICE_FEE_PCT, SUBSCRIBE, byId, cardBrand, everyLabel, facts, limitProblem, money } from "@/lib/data";
+import { canAdd, stockLabel, stockOf } from "@/lib/stock";
 import { orderTotals } from "@/lib/pricing";
 import { isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
 import { saveAddress } from "@/lib/account";
@@ -278,6 +279,8 @@ export default function Checkout() {
     tip: tip === "custom" ? { amount: Math.max(0, Number(custom) || 0) } : { pct: tip },
     free: !!promo,
   });
+  // Out of stock, or not confirmed: it stays in the bag, and the order waits until it's removed.
+  const gone = lines.map((l) => byId(l.id)).filter((p) => !canAdd(p)).map((p) => p.name);
   const limit = lines.length ? limitProblem(lines, o.items) : null;
 
   const placeOrder = async () => {
@@ -346,7 +349,7 @@ export default function Checkout() {
       )}
       <header className="bar border-b border-[var(--color-hairline)]">
         <div className="container-club flex h-[76px] items-center justify-between gap-4">
-          <Wordmark href="/shop" />
+          <Wordmark />
           <ol className="hidden items-center gap-2 text-[13px] md:flex" aria-label="Checkout steps">
             {[
               { k: "Membership", done: session.member, on: phase === "gate" || phase === "welcome" },
@@ -527,7 +530,7 @@ export default function Checkout() {
                       <input
                         id="promo"
                         value={codeText}
-                        onChange={(e) => { setCodeText(e.target.value); setCodeError(null); }}
+                        onChange={(e) => { setCodeText(e.target.value.toUpperCase()); setCodeError(null); }}
                         autoComplete="off"
                         autoCapitalize="characters"
                         spellCheck={false}
@@ -555,9 +558,10 @@ export default function Checkout() {
                       </div>
                       <div>
                         <p className="font-medium">{p.name}</p>
-                        <p className="text-[13px] text-[var(--color-muted)]">{p.brand} · {p.format}</p>
+                        <p className="text-[13px] text-[var(--color-muted)]">{facts(cardBrand(p), p.format)}</p>
+                        {!canAdd(p) && <p className="mt-0.5 text-[12px] text-[var(--color-clay)]" data-stock={stockOf(p)}>{stockLabel(p)}</p>}
                         <div className="mt-2 flex items-center gap-4">
-                          <Stepper qty={l.qty} label={p.name} onChange={(q) => setLineQty(l.id, q)} />
+                          <Stepper qty={l.qty} label={p.name} onChange={(q) => setLineQty(l.id, q)} noMore={!canAdd(p)} />
                           <RemoveButton name={p.name} onClick={() => remove(l.id)} />
                         </div>
                       </div>
@@ -692,6 +696,11 @@ export default function Checkout() {
                   {payError}
                 </p>
               )}
+              {gone.length > 0 && (
+                <p role="status" data-out className="mt-3 border border-[var(--color-clay)]/35 bg-[var(--color-clay)]/[0.06] px-4 py-3 text-[14px] leading-snug text-[var(--color-clay)]">
+                  {new Intl.ListFormat("en-US").format(gone)} {gone.length > 1 ? "are" : "is"} out of stock. Remove {gone.length > 1 ? "them" : "it"} from your cart to order.
+                </p>
+              )}
               {limit && (
                 <p role="status" data-limit className="mt-3 border border-[var(--color-clay)]/35 bg-[var(--color-clay)]/[0.06] px-4 py-3 text-[14px] leading-snug text-[var(--color-clay)]">
                   {limit} Remove something from your cart to order.
@@ -701,7 +710,7 @@ export default function Checkout() {
               <button
                 data-val="place-order"
                 className="btn btn-lg btn-primary mt-4 w-full"
-                disabled={placing || lines.length === 0 || !promo || !!limit || !chosen}
+                disabled={placing || lines.length === 0 || !promo || !!limit || gone.length > 0 || !chosen}
                 onClick={() => void placeOrder()}
               >
                 {placing ? (

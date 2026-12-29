@@ -13,7 +13,7 @@ happens, repeat steps 6 to 8.
 - An iPhone on iOS 17 or later, and its cable
 - A Mac with Xcode (free in the Mac App Store; 26.2 is the version this was checked with)
 - An Apple Account (the one you use for the App Store is fine)
-- From the Val team: the team email and password, which driver to choose, and your test order number
+- From the Val team: a username and password (they add you at `/admin/drivers`), and your test order number
 
 ## Get the app onto the iPhone
 
@@ -48,10 +48,12 @@ happens, repeat steps 6 to 8.
 
 ## Sign in
 
-1. Enter the team email and password.
-2. Under "Who's driving today?" choose the driver the Val team gave you.
+1. Enter the username and password the Val team gave you, then tap **Sign in**. The eye shows what you typed.
+2. Choose light or dark with the button at the top right, or leave it on Automatic to follow the iPhone.
 3. You're in when you see the driver's screen. Go online only when the team says your test order is
    ready.
+4. The first time you go online, tap **Continue**, then **Allow While Using App** for location and
+   **Allow** for notifications. You can't go online without location.
 
 ## If something goes wrong
 
@@ -62,7 +64,10 @@ happens, repeat steps 6 to 8.
 | "Developer Mode disabled" | Step 5 |
 | "Maximum number of apps for free development profiles" | A free account allows 3 such apps on an iPhone. Delete one, then Run again |
 | "Val Driver is no longer available", or it closes at once | The 7 days are up: steps 6 to 8 |
-| "Sign in as an admin." | The email or password is wrong. Ask the Val team |
+| "That username and password don't match" | Tap the eye and check the password. If it's right, ask the Val team to set a new one |
+| "You were signed out" | The Val team set a new password or turned your account off. Ask them |
+| It asks for a mobile number | That's the old app, which can't sign in any more. Do steps 1 and 6 to 8 again |
+| "Going online needs your location" | Tap Open Settings > Location > While Using the App, with Precise Location on |
 | "No connection" | Check that the iPhone is online |
 
 Don't commit the changes Xcode makes in step 3; they're for your Mac only.

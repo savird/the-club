@@ -1,9 +1,11 @@
 """Messages arriving over a WebSocket. Nothing is really texted; Redis is a small stand-in on this machine."""
 import asyncio
+import contextlib
 import queue
 import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
@@ -13,7 +15,6 @@ from starlette.websockets import WebSocketDisconnect
 from app.agent import shop
 from app.api import live as api_live
 from app.channels import sms_bridge
-from app.core import driver_auth
 from app.main import app
 from app.store import kv, live, messages, orders
 from tests import people
@@ -24,7 +25,7 @@ class Socket(unittest.TestCase):
         assert not kv.SHARED and sms_bridge.DRY_RUN
         people.fresh(), people.add("scott", "idris")
         sms_bridge.state.update(outbox=[])
-        self.token = driver_auth.start("6025550160")
+        self.token = people.driver("d1")["x-driver-session"]
         self.h = {"x-driver-session": self.token}
         self.o = orders.add({"member": "scott", "customer": {"first": "Scott", "last": "Tester"}, "lines": [{"id": next(iter(shop.BY_ID)), "qty": 1}], "total": 20,
                              "address_line": people.HOME["scott"], "address_at": people.AT["scott"]})
@@ -65,12 +66,49 @@ class Socket(unittest.TestCase):
             self.assertEqual(phone.receive_json()["messages"][-1]["text"], "Coming!")
             self.assertLess(time.monotonic() - began, api_live.LOOK_S / 2)  # the signal did it, not the regular look
             self.assertEqual(sms_bridge.state["outbox"], [])  # they had it on screen
-        for _ in range(50):
-            if not messages.watching(self.id, "member"):
-                break
-            time.sleep(0.05)
+        self.gone("member")
         self.says("Still here?")
         self.assertEqual(len(sms_bridge.state["outbox"]), 1)  # texted as soon as they've left
+
+    def gone(self, side):
+        """Wait until the server knows they've left. Shorter than messages.HERE_S, so running out by itself doesn't count."""
+        end = time.monotonic() + messages.HERE_S - 4
+        while messages.watching(self.id, side):
+            self.assertLess(time.monotonic(), end, f"the {side} still counts as watching")
+            time.sleep(0.02)
+
+    def test_leaving_in_the_middle_of_a_look(self):
+        """The connection is cut while a look is still running: it must not mark them as here again afterwards.
+        On a busy server there's no free thread either, and leaving still has to be noted."""
+        for threads in (8, 1):
+            with self.subTest(threads=threads):
+                self.api.portal.call(self.use_threads, threads)
+                self.leave_during_a_look()
+
+    async def use_threads(self, n):
+        asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(n))
+
+    def leave_during_a_look(self):
+        sms_bridge.state.update(outbox=[])
+        put, looking = kv.put, threading.Event()
+
+        def slow(key, *a):
+            if key.endswith(":member"):
+                looking.set()
+                time.sleep(0.2)
+            put(key, *a)
+
+        with self.member() as page:
+            page.receive_json()
+            with mock.patch.object(kv, "put", slow):
+                live.tell(self.id)
+                self.assertTrue(looking.wait(5))
+                page.__exit__(None, None, None)
+                time.sleep(0.4)  # past the end of that look
+            page.exit_stack = contextlib.ExitStack()  # already closed
+        self.gone("member")
+        self.says("Are you there?")
+        self.assertEqual(len(sms_bridge.state["outbox"]), 1)
 
     def test_only_these_two(self):
         self.assertEqual(self.code(self.member("idris")), api_live.GONE)
@@ -79,6 +117,20 @@ class Socket(unittest.TestCase):
         self.assertEqual(self.code(self.driver(token="made-up")), api_live.GONE)
         with self.member(None, self.o["key"]) as page:
             self.assertTrue(page.receive_json()["open"])
+
+    def test_a_disabled_driver_or_a_new_password_closes_the_chat_at_once(self):
+        from app.channels import team
+        from app.store import admins
+        owner = admins.get("6025550101")
+        for cut in (lambda: team.set_driver_password(owner, "d1", "amber-harbor-19"), lambda: team.set_driver_active(owner, "d1", False)):
+            with self.driver(token=people.driver("d1")["x-driver-session"]) as phone:
+                phone.receive_json()
+                began = time.monotonic()
+                asyncio.run(cut())
+                with self.assertRaises(WebSocketDisconnect) as e:
+                    phone.receive_json()
+            self.assertEqual(e.exception.code, api_live.GONE)
+            self.assertLess(time.monotonic() - began, api_live.LOOK_S / 2)
 
     def test_ends_with_the_order(self):
         for a in ("at_store", "picked_up", "arrived"):

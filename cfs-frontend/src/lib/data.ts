@@ -30,7 +30,9 @@ export type Product = {
   flavor: string[];
   retail_price: number;
   member_price: number;
+  /** Confirmed in stock just now. False when it's unknown too: `stock` tells the two apart. */
   in_stock: boolean;
+  stock?: { status: "in_stock" | "out_of_stock" | "unknown"; checkedAt: string | null };
   description: string;
   image: string;
   rating: number;
@@ -47,7 +49,7 @@ export type Product = {
 export type Bundle = { brand: string; category: string; format: string; min_qty: number; price_each: number };
 export type Address = { id: string; label: string; line: string; location?: [number, number] | null /* [lng, lat] */ };
 /** A customer's own account, as GET /api/account/me returns it. */
-export type Member = { id: string; first: string; last: string; email: string; phone: string; since: string; plan: string; addresses: Address[] };
+export type Member = { id: string; username?: string; first: string; last: string; email: string; phone: string; since: string; plan: string; addresses: Address[] };
 type Subscribe = { pct: number; weeks: number[]; default_weeks: number };
 
 /** The delivery rules a trip report cites. The licensee comes with each report, once it has been confirmed. */
@@ -121,6 +123,9 @@ export const findProduct = (id: string) => ALL.get(id);
 
 /** A product's facts on one line, leaving out what it doesn't have. */
 export const facts = (...parts: string[]) => parts.filter(Boolean).join(" · ");
+
+/** The maker's name as cards and the bag show it. The house range goes without one: it's simply Val's. */
+export const cardBrand = (p: Product) => (p.house_brand || /^copper ?state/i.test(p.brand) ? "" : p.brand);
 
 export let CATEGORIES: { name: Category; count: number }[] = [];
 
