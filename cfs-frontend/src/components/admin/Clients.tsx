@@ -15,10 +15,12 @@ export function Clients() {
   const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState("");
+  const [first, setFirst] = useState(""); // who the page opened on: someone joining later must not take their place
   if (!data) return null;
   const { members, calls } = data;
+  if (!first && members[0]) setFirst(members[0].id);
   const shown = members.filter((m) => `${fullName(m)} ${m.email} ${m.phone}`.toLowerCase().includes(q.trim().toLowerCase()));
-  const current = members.find((m) => m.id === params.get("c")) ?? members[0];
+  const current = members.find((m) => m.id === params.get("c")) ?? members.find((m) => m.id === first) ?? members[0];
 
   return (
     <>

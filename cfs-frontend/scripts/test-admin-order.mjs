@@ -81,6 +81,14 @@ await notice.waitFor();
 ok(/No text sent\./.test(await notice.innerText()), "with texting off it says no text was sent");
 ok(/cart cleared\s+reset during testing/i.test(await activity.innerText()) && /ordered items left the cart/i.test(await activity.innerText()), "an order and a real reset are told apart");
 
+// Nobody picked: someone joining now must not take the place of the person staff are looking at.
+await p.goto(`${U}/admin/clients?nogate`);
+const who = p.locator("aside button[aria-current=true]");
+const before = (await who.innerText()).split("\n").find((t) => /Tester/.test(t));
+const late = await customer(A, { first: "Zelda" });
+await p.locator("aside button", { hasText: `${late.first} Tester` }).waitFor();
+ok((await who.innerText()).includes(before), `someone new joining doesn't change who is open (${before})`);
+
 const { outbox } = await fetch(`${A}/sms/status`).then((r) => r.json());
 const about = outbox.filter((m) => /team placed order/.test(m.text));
 ok(about.length === 1 && about[0].to === "+16025551777", "only the member the page named was texted (dry run)");
