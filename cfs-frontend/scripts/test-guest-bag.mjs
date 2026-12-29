@@ -72,12 +72,12 @@ await hydrated(p.locator("#username"));
 await p.route("**/api/val/cart**", (r) => (r.request().url().includes("guest=") && r.request().method() === "GET" ? r.abort() : r.continue()));
 await post(`/admin/guests/${code}/cart`, { op: "add", id: X, qty: 2 });
 await signIn(members[1]);
-ok(await until(async () => (await cart(members[1])) === `${X}x2,${Y}x1`), "signing in brings the guest cart, team edits included");
+ok(await until(async () => (await cart(members[1])) .split(",").sort().join() === [`${X}x2`, `${Y}x1`, `${Z}x1`].sort().join()), "signing in adds the guest cart, team edits included, to the saved one");
 ok(await until(async () => !(await guest())), "the guest is forgotten");
 await p.unroute("**/api/val/cart**");
-ok(await until(async () => (await p.locator("#cart-button").count()) && count(3)), "the page shows it");
+ok(await until(async () => (await p.locator("#cart-button").count()) && count(4)), "the page shows it");
 await post(`/admin/guests/${code}/cart`, { op: "remove", id: Y });
-ok(await until(() => count(2)), "the team, still on the call, keeps editing the right cart");
+ok(await until(() => count(3)), "the team, still on the call, keeps editing the right cart");
 
 }
 await Promise.all([shopping(), expired()].map((r) => r.catch((e) => ok(false, e.message.split("\n")[0]))));

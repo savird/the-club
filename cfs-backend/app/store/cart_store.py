@@ -76,6 +76,31 @@ def replace(cart: str, new_lines: list[dict], source: str, base: int | None = No
     return _change(cart, edit)["v"]
 
 
+LINE_MAX = 50  # the most of one product a cart takes, as in the API
+
+
+def join(cart: str, guest: str, new_lines: list[dict]) -> None:
+    """A guest signed in: what's in their cart is added to what the account's cart already holds. Once per guest cart,
+    so asking again after a lost answer adds nothing."""
+    def edit(state: dict | None) -> dict | None:
+        state = _or_new(state)
+        done = state.setdefault("joined", [])
+        if guest in done or not new_lines:
+            return None
+        done.append(guest)
+        del done[:-MAX_EVENTS]
+        for new in new_lines:
+            line = next((l for l in state["lines"] if l["id"] == new["id"]), None)
+            if line:
+                line["qty"] = max(line["qty"], min(line["qty"] + new["qty"], LINE_MAX))
+            else:
+                state["lines"].append({"id": new["id"], "qty": new["qty"]})
+        _event(state, "web", "sync")
+        return state
+
+    _change(cart, edit)
+
+
 def apply(cart: str, op: str, pid: str, qty: int, source: str) -> None:
     """One change from Val (add / set / remove), mirrored from her tool calls."""
     def edit(state: dict | None) -> dict | None:

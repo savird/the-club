@@ -21,7 +21,7 @@ npm run agent         # the backend on http://127.0.0.1:8100 (auto-reloads)
 npm run dev           # the site on http://localhost:3000
 ```
 
-The age gate shows on first visit. Add `?gate` to any URL to show it again, or `?nogate` to skip it (useful for screen recordings).
+The age gate shows on first visit. Add `?gate` to any URL to show it again, or, on localhost only, `?nogate` to skip it (for the browser tests and screen recordings).
 
 ## Pages
 

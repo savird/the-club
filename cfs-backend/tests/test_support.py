@@ -208,6 +208,21 @@ class Carts(Base):
         await self.staff_text(ALEX, f"add la baker to {self.one['code']}")
         self.assertEqual([l["id"] for l in cart_store.lines("scott")], [BAKER])
 
+    async def test_signing_in_adds_the_guest_cart_to_the_saved_one_once(self):
+        cart_store.replace("scott", [{"id": GUMMY, "qty": 2}], source="web")
+        cart_store.replace(self.one["id"], [{"id": GUMMY, "qty": 1}, {"id": BAKER, "qty": 1}], source="web")
+        h, join = people.session("scott"), {"guest": self.one["id"]}
+        with mock.patch.object(cart_store, "join", side_effect=kv.Unavailable("down")):
+            self.assertEqual(self.http.post("/guests/join", json=join, headers=h).status_code, 503)
+        for _ in range(3):  # what it stopped before is done when asked again, and only once
+            self.assertEqual({l["id"]: l["qty"] for l in self.http.post("/guests/join", json=join, headers=h).json()["lines"]}, {GUMMY: 3, BAKER: 1})
+        cart_store.replace("scott", [], source="web")
+        self.assertEqual(self.http.post("/guests/join", json=join, headers=h).json()["lines"], [])  # emptied since: stays empty
+        self.assertEqual(self.http.post("/guests/join", json={"guest": self.two["id"]}, headers=h).json()["lines"], [])
+        cart_store.replace("scott", [{"id": GUMMY, "qty": 49}], source="web")
+        cart_store.join("scott", "g_other", [{"id": GUMMY, "qty": 9}])
+        self.assertEqual(cart_store.lines("scott"), [{"id": GUMMY, "qty": 50}])
+
     async def test_a_customer_cant_change_carts_by_text(self):
         await self.text(MEMBER, f"add la baker to {self.one['code']}")
         self.assertEqual((self.lines(self.one), len(self.customer)), ({}, 1))

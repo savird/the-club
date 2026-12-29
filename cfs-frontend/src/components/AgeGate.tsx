@@ -18,7 +18,8 @@ export function AgeGate() {
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.has("gate")) localStorage.removeItem(KEY);
-      if (params.has("nogate")) localStorage.setItem(KEY, "1");
+      // for the browser tests on this machine only: on a real site everyone is asked
+      if (params.has("nogate") && ["localhost", "127.0.0.1"].includes(window.location.hostname)) localStorage.setItem(KEY, "1");
       ok = localStorage.getItem(KEY) === "1";
     } catch {}
     setOpen(!ok);

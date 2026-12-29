@@ -201,7 +201,7 @@ cases.push(["joining, a guest's slow new tab", async (n) => {
   s.net.loseReplies = 1;
   await signIn(p, m);
   s.set("ok");
-  await ends(`${n}: the guest's cart, with what was added, becomes the member's`, p, { server: theirs }, { [X]: 1, [Y]: 3 });
+  await ends(`${n}: the guest's cart, with what was added, joins the member's`, p, { server: theirs }, { [X]: 1, [Y]: 3, [Z]: 4 });
   await s.close();
 }]);
 cases.push(["joining, one more of what's saved", async (n) => {
@@ -212,6 +212,25 @@ cases.push(["joining, one more of what's saved", async (n) => {
   await signIn(p, m);
   s.set("ok");
   await ends(n, p, { server: () => fetch(`${A}/cart`, { headers: m.headers }).then((r) => r.json()).then((d) => text(d.lines)) }, { [Y]: 2 });
+  await s.close();
+}]);
+for (const lost of [false, true]) cases.push([`signing in to an account with a saved cart${lost ? ", the first answer lost" : ""}`, async (n) => {
+  const s = await shopper("guest", { [Z]: 1, [Y]: 1 }), m = await customer(A);
+  await fetch(`${A}/cart`, { method: "PUT", headers: { ...json, ...m.headers }, body: JSON.stringify({ lines: [{ id: X, qty: 2 }, { id: Y, qty: 1 }] }) });
+  const theirs = () => fetch(`${A}/cart`, { headers: m.headers }).then((r) => r.json()).then((d) => text(d.lines));
+  let losing = lost;
+  await s.ctx.route("**/api/val/guests/join", async (r) => {
+    if (!losing) return r.continue();
+    losing = false;
+    await r.fetch().catch(() => {});
+    return r.fulfill({ status: 502, contentType: "application/json", body: "{}" });
+  });
+  const p = await s.tab("/shop");
+  await until(async () => (await bag(p)) === want({ [Z]: 1, [Y]: 1 }));
+  await signIn(p, m);
+  await ends(`${n}: both carts, once`, p, { server: theirs }, { [X]: 2, [Y]: 2, [Z]: 1 });
+  await p.reload({ waitUntil: "load" });
+  await ends(`${n}: and after a reload`, p, { server: theirs }, { [X]: 2, [Y]: 2, [Z]: 1 });
   await s.close();
 }]);
 cases.push(["a guest tab reopened after joining and signing out in another", async (n) => {

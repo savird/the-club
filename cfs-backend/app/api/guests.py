@@ -27,19 +27,17 @@ class GuestJoin(BaseModel):
 
 @router.post("/join")
 def guest_join(req: GuestJoin, me: dict = Depends(member_auth.signed_in)):
-    """The guest signed up or signed in: what's in their cart, team edits included, becomes the
-    member's cart. An empty one leaves the member's cart as it was."""
+    """The guest signed up or signed in: what's in their cart, team edits included, is added to
+    the member's cart. An empty one leaves the member's cart as it was."""
     with kv.lock(f"club:guest-join:{req.guest}"):  # two tabs joining at once move it once
         g = guests.get(req.guest)
         if not g:
             raise HTTPException(404, "That guest cart is gone.")
         if not g["member"]:
             guests.joined(g, me["id"])  # first, so a team edit from here on lands in the member's cart
-            lines = cart_store.lines(g["id"])
-            if lines:
-                cart_store.replace(me["id"], lines, source="web")
         elif g["member"] != me["id"]:
             raise HTTPException(404, "That guest cart is gone.")
+        cart_store.join(me["id"], g["id"], cart_store.lines(g["id"]))  # also when asked again: it may have stopped before this
     return cart_store.since(me["id"], 0)
 
 
