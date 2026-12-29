@@ -57,7 +57,7 @@ export function SignupHelp({ onUse }: { onUse: (d: SignupSuggestion) => void }) 
         <button type="button" className="btn btn-sm btn-primary h-10 px-5" onClick={() => { onUse(found!); setHandled(key); }}>Use these</button>
         <button type="button" className="btn-text text-[14px]" onClick={() => setHandled(key)}>No thanks</button>
       </div>
-      <p className="mt-4 text-[13px] text-[var(--color-muted)]">Enter the code we text you and your ID yourself, here. We’ll never ask for them on the phone.</p>
+      <p className="mt-4 text-[13px] text-[var(--color-muted)]">Choose your password and add your ID yourself, here. We’ll never ask for them on the phone.</p>
     </section>
   );
 }
