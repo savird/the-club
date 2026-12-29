@@ -8,9 +8,8 @@ Two ways to carry the texts (NORA_SMS_PROVIDER):
 Run on the Mac that plays Val (Messages signed in, Full Disk Access for the terminal):
     npm run val-sms
 
-Who can text: anyone with a Val account, from the mobile number they confirmed when they joined. They
-shop as themselves and share their cart with the website in real time. Numbers in NORA_SMS_ALLOW may
-text too, but without an account they're only told how to join. Everyone else is ignored.
+Who can text: anyone with a Val account, from the mobile number on it. They shop as themselves
+and share their cart with the website in real time. Numbers in NORA_SMS_ALLOW may text too, but without an account they're only told how to join. Everyone else is ignored.
 
 What it reads: only messages that arrive after the bridge starts, only from allowed numbers, and
 only in one-to-one threads (group chats are skipped). Nothing else in Messages is read.

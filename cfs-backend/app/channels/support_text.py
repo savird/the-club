@@ -4,6 +4,8 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from app import stock
+from app.agent import shop
 from app.channels import admin_find as find
 from app.channels import sms_bridge, support
 from app.channels.admin_text import Ctx, command
@@ -160,7 +162,14 @@ CART = {"product": "the product, as they said it", "cart": "whose cart: a name, 
 
 def _change(ctx: Ctx, cid: str, name: str, op: str, pid: str, qty: int) -> str:
     ctx.before(name, support.cart_text(cid))
-    support.change_cart(cid, op, pid, qty)
+    try:
+        support.change_cart(cid, op, pid, qty)
+    except TeamError as e:
+        said = {"out_of_stock": "is out of stock", "unknown": "is not confirmed in stock"}.get(stock.get(pid)["status"])
+        if e.status != 409 or not said:
+            raise
+        product = shop.BY_ID[pid]["name"]
+        raise TeamError(409, f"{product} {said}, so nothing was changed. If it's on the shelf, text: mark {product} in stock") from e
     ctx.after(support.cart_text(cid))
     return f"{name[0].upper()}{name[1:]} has:\n{support.cart_text(cid)}"
 

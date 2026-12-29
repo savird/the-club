@@ -610,6 +610,28 @@ class Actions(Base):
         self.assertIsNone(match()["key"])
 
 
+class StockInCarts(Base):
+    def test_staff_hear_which_it_is_and_how_to_fix_it(self):
+        self.enter()
+        refuse = mock.patch("app.channels.support.change_cart", side_effect=team.TeamError(409, "Not available right now."))
+        for status, words in (("out_of_stock", "is out of stock"), ("unknown", "is not confirmed in stock")):
+            with refuse, mock.patch.object(stock, "get", return_value={"status": status, "checkedAt": None}):
+                for t in ("add 2 LA Baker to Idris", "add LA Baker to Idris's cart"):
+                    said = self.say(OWNER, t)
+                    self.assertIn(words, said)
+                    self.assertIn("text: mark LA Baker Limited Harvest Flower in stock", said)
+        with refuse:  # in stock, so it was refused for something else: say what
+            self.assertIn("Not available right now", self.say(OWNER, "add LA Baker to Idris"))
+        self.assertEqual(self.lines("idris"), {})
+
+    def test_the_fix_it_gives_works(self):
+        self.enter()
+        self.say(OWNER, "mark LA Baker out of stock")
+        fix = self.say(OWNER, "add LA Baker to Idris").split("text: ")[1]
+        self.assertIn("in stock", self.say(OWNER, fix))
+        self.assertIn("Added 1 x LA Baker", self.say(OWNER, "add LA Baker to Idris"))
+
+
 class ZEveryCommand(unittest.TestCase):
     def test_each_one_was_run(self):
         """Runs last. A command nobody tested, or a new one, fails here."""
