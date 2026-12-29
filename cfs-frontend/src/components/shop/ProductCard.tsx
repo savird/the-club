@@ -4,7 +4,7 @@ import { useRef } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { cardBrand, facts, plateCutout, type Product } from "@/lib/data";
-import { canAdd, STOCK_LABEL, stockOf } from "@/lib/stock";
+import { canAdd, stockLabel, stockOf } from "@/lib/stock";
 import { ProductArt } from "@/components/ProductArt";
 import { useShop } from "./ShopState";
 import { ProductPrice } from "./Price";
@@ -16,7 +16,6 @@ import { flyToCart } from "./motion";
  */
 export function ProductCard({ p, compact = false }: { p: Product; compact?: boolean }) {
   const { lines, add } = useShop();
-  const stock = stockOf(p);
   const available = canAdd(p);
   const inCart = lines.some((l) => l.id === p.id);
   const art = useRef<HTMLAnchorElement>(null);
@@ -39,9 +38,6 @@ export function ProductCard({ p, compact = false }: { p: Product; compact?: bool
             <ProductArt category={p.category} brand={cardBrand(p)} className="absolute inset-0 size-full" />
           )}
         </Link>
-        {!available && (
-          <span className="pointer-events-none absolute top-3.5 left-3.5 text-[12px] text-[#111111]/75">Out of stock</span>
-        )}
         {!compact && (
           <div className="plate-reveal px-3.5">
             <div className="flex w-full bg-[#FAF9F6]/92 text-[#111111] backdrop-blur-[6px]">
@@ -74,14 +70,13 @@ export function ProductCard({ p, compact = false }: { p: Product; compact?: bool
         <div className="mt-3">
           <ProductPrice p={p} size={15} quiet />
         </div>
-        <p className={`mt-2 text-[12px] ${available ? "text-[var(--color-muted)]" : "text-[var(--color-clay)]"}`} data-stock={stock}>
-          {STOCK_LABEL[stock]}
+        <p className={`mt-2 text-[12px] ${available ? "text-[var(--color-muted)]" : "text-[var(--color-clay)]"}`} data-stock={stockOf(p)}>
+          {stockLabel(p)}
         </p>
 
         {/* Touch screens: no hover, so the add action is always here */}
-        {!compact && (
+        {!compact && available && (
           <div className="mt-auto pt-4 [@media(hover:hover)_and_(pointer:fine)]:hidden">
-            {available ? (
               <button onClick={addHere} className="btn-text smallcaps inline-flex items-center gap-1.5" aria-label={`${addLabel}, ${p.name}`}>
                 {inCart && (
                   <span className="added-in inline-flex">
@@ -90,9 +85,6 @@ export function ProductCard({ p, compact = false }: { p: Product; compact?: bool
                 )}
                 {inCart ? "In cart · add one" : "Add to cart"}
               </button>
-            ) : (
-              <span className="smallcaps text-[var(--color-faint)]">Out of stock</span>
-            )}
           </div>
         )}
       </div>

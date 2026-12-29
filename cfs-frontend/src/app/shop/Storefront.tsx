@@ -8,7 +8,7 @@ import {
   byId, findProduct, money, plateCutout, type Product,
 } from "@/lib/data";
 import { fetchHistory, type History } from "@/lib/account";
-import { canAdd } from "@/lib/stock";
+import { canAdd, inStockFirst } from "@/lib/stock";
 import { itemTotals } from "@/lib/pricing";
 import { BoxMeter } from "@/components/cart";
 import { useSession, useMember } from "@/lib/session";
@@ -154,7 +154,7 @@ const GUEST_STILL = [
 
 /** The house range, one category at a time, so the rail never repeats the Flower rail below it. */
 function houseMix() {
-  const house = PRODUCTS.filter((p) => p.house_brand && canAdd(p));
+  const house = inStockFirst(PRODUCTS.filter((p) => p.house_brand));
   const order = ["Edibles", "Concentrates", "Flower"];
   const queues = order.map((c) => house.filter((p) => p.category === c));
   const out: Product[] = [];
@@ -239,7 +239,7 @@ function ValHero() {
 export function Storefront() {
   const { member } = useSession();
   const { setChatOpen } = useShop();
-  const best = PRODUCTS.filter(canAdd).sort((a, b) => b.review_count * b.rating - a.review_count * a.rating).slice(0, 8);
+  const best = inStockFirst([...PRODUCTS].sort((a, b) => b.review_count * b.rating - a.review_count * a.rating)).slice(0, 8);
   const house = houseMix();
 
   return (

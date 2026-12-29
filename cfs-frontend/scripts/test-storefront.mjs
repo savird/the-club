@@ -1,11 +1,12 @@
 // The first page, "Shop everything", product cards and checkout labels, on phone, tablet and desktop, light and dark.
 // Same throwaway setup as test-bag-remove.mjs. SHOTS=<folder> saves screenshots. ONLY=home|shop|checkout runs one part.
-// UNKNOWN=<product id> names a product the backend reports with unknown stock, if there is one.
+// UNKNOWN=<id> and MISSING=<id> name products whose stock the backend reports as unknown, or not at all.
 import { chromium } from "playwright";
 import { customer, signInAs } from "./customer-sign-in.mjs";
 const U = process.env.SITE ?? "http://localhost:3203";
 const A = process.env.AGENT ?? "http://127.0.0.1:8203";
-const { SHOTS, ONLY, UNKNOWN } = process.env;
+const { SHOTS, ONLY, UNKNOWN, MISSING } = process.env;
+const inStock = (p) => p.stock?.status === "in_stock";
 const ok = (c, m) => { if (!c) process.exitCode = 1; console.log(c ? "ok   " : "FAIL ", m); };
 const sms = await fetch(`${A}/sms/status`).then((r) => r.json()).catch(() => ({}));
 if (sms.active && !sms.dry_run) { console.log("This backend can send real texts. Use a throwaway one."); process.exit(1); }
@@ -74,7 +75,7 @@ async function home() {
     const top = await p.locator("#products").evaluate((e) => e.getBoundingClientRect().top);
     const bar = await p.locator("header.bar").evaluate((e) => e.getBoundingClientRect().bottom);
     ok(top >= bar - 2 && top < s[1] / 2, `${n}: Start Shopping lands on the products (${Math.round(top)}px, header ends ${Math.round(bar)}px)`);
-    ok(await hint.isHidden(), `${n}: the hint is gone after scrolling`);
+    ok(await hint.waitFor({ state: "hidden", timeout: 3000 }).then(() => true, () => false), `${n}: the hint is gone after scrolling`);
     await p.context().close();
   });
   const still = await open("/", SIZES[0], { reducedMotion: "reduce" });
@@ -115,24 +116,25 @@ async function shop() {
   await p.waitForFunction((n) => document.querySelectorAll("main article").length === n, selling.length);
   ok(true, `shop: every one of the ${selling.length} cards can be reached`);
   ok(!OLD.test((await cards.allInnerTexts()).join("\n")), "shop: no old names on any card");
-  const gone = selling.filter((x) => x.in_stock === false).length;
-  ok((await p.locator('[data-stock="out_of_stock"]').count()) === gone, `shop: ${gone} cards say Out of stock`);
-  const out = cards.filter({ has: p.locator('[data-stock="out_of_stock"]') });
+  const gone = selling.filter((x) => !inStock(x)).length;
+  ok((await cards.locator('[data-stock]').filter({ hasText: "Out of stock" }).count()) === gone, `shop: ${gone} cards say Out of stock`);
+  const out = cards.filter({ has: p.locator('[data-stock]', { hasText: "Out of stock" }) });
+  ok(!/to be confirmed/i.test((await cards.allInnerTexts()).join()), "shop: no card says anything is to be confirmed");
   ok((await out.getByRole("button").count()) === 0, "shop: none of those can be added");
   await p.getByLabel("In stock only").first().check();
-  ok((await p.locator("main").innerText()).includes(`${selling.filter((x) => x.in_stock === true).length} results`), "shop: the in-stock filter still works");
-  await p.goto(`${U}/shop/${selling.find((x) => x.in_stock === false).id}`);
+  ok((await p.locator("main").innerText()).includes(`${selling.filter(inStock).length} results`), "shop: the in-stock filter still works");
+  await p.goto(`${U}/shop/${selling.find((x) => x.stock?.status === "out_of_stock").id}`);
   const buy = p.getByRole("complementary", { name: "Buy" });
   ok(/Out of stock/.test(await buy.innerText()) && (await buy.getByRole("button", { name: /add to cart|buy now/i }).count()) === 0, "product page: out of stock, and can't be added");
-  if (UNKNOWN) {
-    const x = selling.find((y) => y.id === UNKNOWN);
-    await p.goto(`${U}/shop/${UNKNOWN}`);
-    const t = await buy.innerText();
-    ok(/Availability to be confirmed/.test(t) && !/In stock/i.test(t), "product page: unknown stock says so, never In stock");
+  for (const [id, why] of [[UNKNOWN, "unknown"], [MISSING, "missing"]]) {
+    if (!id) continue;
+    const x = selling.find((y) => y.id === id);
+    await p.goto(`${U}/shop/${id}`);
+    ok(/Out of stock/.test(await buy.innerText()) && (await buy.getByRole("button", { name: /add to cart|buy now|subscribe/i }).count()) === 0, `product page: ${why} stock reads Out of stock, and can't be added`);
     await p.goto(`${U}/shop?q=${encodeURIComponent(x.name)}`);
-    const card = p.locator("main article").filter({ has: p.locator(`a[href="/shop/${UNKNOWN}"]`) });
-    ok(/Availability to be confirmed/.test(await card.innerText()), "card: unknown stock says so");
-    await shot(p, "stock-unknown");
+    const card = p.locator("main article").filter({ has: p.locator(`a[href="/shop/${id}"]`) });
+    ok(/Out of stock/.test(await card.innerText()) && (await card.getByRole("button").count()) === 0, `card: ${why} stock is still shown, reads Out of stock, and can't be added`);
+    await shot(p, `stock-${why}`);
   }
   await p.context().close();
 }
@@ -143,8 +145,14 @@ async function checkout() {
     const who = await customer(A);
     await fetch(`${A}/cart`, { method: "PUT", headers: { "Content-Type": "application/json", ...who.headers }, body: JSON.stringify({ lines: [{ id: "edb-003", qty: 1 }, { id: "flw-001", qty: 2 }] }) });
     const p = await open("/", s, { dark, who });
-    await p.locator("#cart-button").click(); // the theme lasts only while moving inside the site
-    await p.locator("[data-review-order]").click();
+    // through the bag, as the theme lasts only while moving inside the site; tried again if the page wasn't ready
+    const review = p.locator("[data-review-order]");
+    for (let i = 0; i < 20 && !(await review.isVisible()); i++) {
+      await p.locator("#cart-button").click({ timeout: 1000 }).catch(() => {});
+      await p.waitForTimeout(400);
+    }
+    await p.waitForFunction(() => document.querySelector("#cart-button")?.getAttribute("aria-label")?.includes("3 items"));
+    await review.click();
     await p.waitForURL("**/checkout");
     await p.getByRole("heading", { name: "Items (3)" }).waitFor();
     const main = p.locator("main");
@@ -162,11 +170,21 @@ async function checkout() {
     await p.getByText("This order is free").waitFor();
     ok(c(await money(line("items"))) === member - box && c(await money(line("promo"))) === member - box && (await money(line("total"))) === 0, `${n}: member prices, box and PILOT together: ${(member - box) / 100} less ${(member - box) / 100} is $0`);
     const t = await main.innerText();
-    if (UNKNOWN === "flw-001") ok(/Availability to be confirmed/.test(t), `${n}: the unconfirmed item says so`);
     ok(!OLD.test(t), `${n}: no old names (${t.match(OLD)?.[0] ?? "none"})`);
     ok((await wide(p)) <= 0, `${n}: nothing runs off the side`);
     ok(!dark || (await p.evaluate(() => document.documentElement.dataset.theme)) === "dark", `${n}: dark`);
     await shot(p, n, true);
+    if (UNKNOWN === "flw-001") { // in the bag already, and no longer confirmed
+      const place = p.locator('[data-val="place-order"]');
+      ok(new RegExp(`${F.name} is out of stock`).test(await p.locator("[data-out]").innerText()), `${n}: the item that can't be confirmed is named`);
+      ok(await place.isDisabled(), `${n}: and the order can't be placed`);
+      ok(await main.getByRole("group", { name: `Quantity for ${F.name}` }).getByRole("button", { name: "Increase quantity" }).isDisabled(), `${n}: nor more of it added`);
+      const bag = await fetch(`${A}/cart`, { headers: who.headers }).then((r) => r.json());
+      ok(bag.lines.length === 2, `${n}: the bag is kept`);
+      await main.getByRole("button", { name: `Remove ${F.name}` }).click();
+      await p.locator("[data-out]").waitFor({ state: "detached" });
+      ok(await place.isEnabled(), `${n}: without it, the order can be placed`);
+    }
     await p.context().close();
   });
 }

@@ -7,7 +7,7 @@ import { Check, IdCard, MapPin, MessageCircle, Repeat, Truck } from "lucide-reac
 import { BoxMeter } from "@/components/cart";
 import { PERSONA, PRODUCTS, SERVICE_FEE_PCT, SUBSCRIBE, byId, everyLabel, facts, money, plateAlt, plateImage, subscribePrice, type LabProfile as Lab, type Product } from "@/lib/data";
 import { arrives, isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
-import { canAdd, STOCK_LABEL, stockOf } from "@/lib/stock";
+import { canAdd, stockLabel } from "@/lib/stock";
 import { DeliveryNote } from "@/components/DeliveryNote";
 import { LabProfile } from "@/components/shop/LabProfile";
 import { ProductArt } from "@/components/ProductArt";
@@ -259,7 +259,6 @@ export function ProductDetail({ id, description, lab }: { id: string; descriptio
   const { add, lines, setChatOpen } = useShop();
   const [qty, setQty] = useState(1);
   const { member } = useSession();
-  const stock = stockOf(p);
   const available = canAdd(p);
   const inCart = lines.find((l) => l.id === p.id)?.qty ?? 0;
   const dist = distribution(p.rating);
@@ -313,8 +312,8 @@ export function ProductDetail({ id, description, lab }: { id: string; descriptio
           </div>
 
           <p className={`mt-6 text-[13px] ${available ? "text-[var(--color-ivory)]" : "text-[var(--color-clay)]"}`}>
-            <span className={`mr-2 inline-block size-1.5 rounded-full align-middle ${stock === "in_stock" ? "bg-[var(--color-sage)]" : available ? "bg-[var(--color-faint)]" : "bg-[var(--color-clay)]"}`} aria-hidden />
-            {STOCK_LABEL[stock]}
+            <span className={`mr-2 inline-block size-1.5 rounded-full align-middle ${available ? "bg-[var(--color-sage)]" : "bg-[var(--color-clay)]"}`} aria-hidden />
+            {stockLabel(p)}
           </p>
           {inCart > 0 && <p className="mt-1.5 text-[13px] text-[var(--color-muted)]">{inCart} already in your cart</p>}
 
