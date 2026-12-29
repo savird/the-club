@@ -29,11 +29,16 @@ class Item(TypedDict):
 
 
 class Failed(Exception):
-    """The check didn't work this time."""
+    """The check didn't work this time. `again`: it may on another try, like a timeout or half an answer."""
+    def __init__(self, message: str, again: bool = True):
+        super().__init__(message)
+        self.again = again
 
 
 class Blocked(Failed):
     """The store refused us. Checks stop until a person has looked into it; nothing tries to get around it."""
+    def __init__(self, message: str):
+        super().__init__(message, again=False)
 
 
 class Source(Protocol):
@@ -84,7 +89,7 @@ class SolFlowerUniversity:
         except urllib.error.HTTPError as e:
             if e.code in (401, 403, 429, 451):
                 raise Blocked(f"The menu refused the check (HTTP {e.code}).") from None
-            raise Failed(f"The menu answered HTTP {e.code}.") from None
+            raise Failed(f"The menu answered HTTP {e.code}.", again=e.code >= 500 or e.code == 408) from None
         except OSError as e:
             raise Failed(f"The menu couldn't be reached: {e}") from None
         try:
@@ -102,7 +107,7 @@ class SolFlowerUniversity:
         for p in products:
             try:
                 if p["DispensaryID"] != self.STORE:
-                    raise Failed("The menu answered for a different store.")
+                    raise Failed("The menu answered for a different store.", again=False)
                 for c in p["POSMetaData"]["children"]:
                     left = c.get("quantityAvailable")
                     brand = (p.get("brandName") or "").strip()
@@ -121,7 +126,7 @@ class SolFlowerUniversity:
                 time.sleep(self.PAUSE_S)
             got, pages, total = self._page(page, [])
             if pages > self.MAX_PAGES:
-                raise Failed("The menu is far bigger than expected.")
+                raise Failed("The menu is far bigger than expected.", again=False)
             products.update({p["id"]: p for p in got})
             page += 1
         # it can shift by an item or two between pages; more missing than that would read as sold out
