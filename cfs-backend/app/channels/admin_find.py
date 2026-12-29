@@ -7,7 +7,7 @@ from app.agent import shop
 from app.channels import support, team
 from app.channels.admin_text import Ctx, Pick
 from app.channels.team import TeamError
-from app.store import accounts, admins, cart_store, guests, orders
+from app.store import accounts, admins, cart_store, orders
 
 STATUS = {"confirmed": "to pack", "packed": "packed", "out": "out for delivery", "delivered": "delivered", "canceled": "canceled"}
 ACTIVE = ("confirmed", "packed", "out")
@@ -105,16 +105,20 @@ def cart(ctx: Ctx, field: str = "cart") -> tuple[str, str]:
         ref = bare(said)
         if ref.lower() in ("", "their", "the", "this", "my caller", "caller", "them"):
             return support.callers_cart(ctx.admin)
-        options = [(f"guest:{g['code']}", f"cart {g['code']}") for g in [guests.by_code(ref)] if g]
-        options += [(f"member:{m['id']}", f"{accounts.name(m)}'s cart, {m['phone']}") for m in _members(ref)]
-        if not options:
-            if re.fullmatch(r"[A-Za-z0-9]{4}", ref):
-                raise TeamError(404, f"No cart has the code {ref.upper()}, and no client has that name.")
+        code = re.sub(r"[\s-]", "", ref).upper()
+        codelike = bool(re.fullmatch(r"[A-Z0-9]{6}", code))
+        # Names first: a name tried as a code would count as a wrong guess (support.cart_named limits those).
+        options = [] if codelike and re.search(r"\d", code) else [(f"member:{m['id']}", f"{accounts.name(m)}'s cart, {m['phone']}") for m in _members(ref)]
+        if not options and codelike:
+            cid = f"code:{code}"
+            ctx.parts[field] = {"id": cid, "label": code}
+        elif not options:
             raise TeamError(404, f"No client matches “{ref}”.")
-        cid = ctx.pick(field, "Whose cart?", options)
+        else:
+            cid = ctx.pick(field, "Whose cart?", options)
     kind, _, ref = cid.partition(":")
-    if kind == "guest":
-        return support.cart_named(ref)
+    if kind == "code":
+        return support.cart_named(ref, ctx.admin)
     if not (m := accounts.get(ref)):
         raise TeamError(404, "That account is gone.")
     return m["id"], f"{accounts.name(m)}'s cart"

@@ -11,7 +11,7 @@ from app.channels import team
 from app.core import codes
 from app.store import admin_log, admins, kv
 
-KEY, NEWEST, USED = "club:driver-reset:", "club:driver-reset-for:", "club:driver-reset-used:"
+KEY, NEWEST, USED = (f"club:admin:driver-reset:{k}:" for k in ("link", "newest", "used"))
 TTL_S = 30 * 60
 GONE = "This link has expired or was already used. Ask for a new one."
 

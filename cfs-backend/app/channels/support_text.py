@@ -1,4 +1,5 @@
 """The team's texts about support calls, who they ring, and anyone's cart (commands for admin_text.py)."""
+import json
 from typing import Any
 
 from pydantic import ValidationError
@@ -146,7 +147,7 @@ async def _open_carts(ctx):
     return out or "No open carts."
 
 
-@command("cart", action="carts.view", topic="carts", help="cart Idris (or a guest's code, cart K7PM): what's in it", fields={"cart": "whose cart: a name, phone, or 4-character code"},
+@command("cart", action="carts.view", topic="carts", help="cart Idris (or a guest's code, cart K7PMQ4): what's in it", fields={"cart": "whose cart: a name, phone, or 6-character code"},
          say=[r"(?:show |find |what's in )?(?:me )?(?:the )?cart(?: (?:for |of )?(?P<cart>.+))?", r"(?:show |find |what's in |what is in )?(?:me )?(?P<cart>.+?)(?:'s|') (?:cart|bag)"])
 async def _cart(ctx, cart=None):
     cid, name = find.cart(ctx)
@@ -154,7 +155,7 @@ async def _cart(ctx, cart=None):
 
 
 QTY = r"\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten"
-CART = {"product": "the product, as they said it", "cart": "whose cart: a name, phone, or 4-character code; leave out for the caller they're talking to"}
+CART = {"product": "the product, as they said it", "cart": "whose cart: a name, phone, or 6-character code; leave out for the caller they're talking to"}
 
 
 def _change(ctx: Ctx, cid: str, name: str, op: str, pid: str, qty: int) -> str:
@@ -164,7 +165,7 @@ def _change(ctx: Ctx, cid: str, name: str, op: str, pid: str, qty: int) -> str:
     return f"{name[0].upper()}{name[1:]} has:\n{support.cart_text(cid)}"
 
 
-@command("add", action="carts.change", topic="carts", help="add 2 LA Baker to Idris's cart (or to K7PM; no name needed while you're on the phone with them)", fields={"qty": "how many", **CART},
+@command("add", action="carts.change", topic="carts", help="add 2 LA Baker to Idris's cart (or to K7PMQ4; no name needed while you're on the phone with them)", fields={"qty": "how many", **CART},
          say=[rf"(?:add|put) (?:(?P<qty>{QTY})(?: ?x)? )?(?:of )?(?P<product>.+) (?:to|into|in|on) (?P<cart>.+)", rf"add (?:(?P<qty>{QTY})(?: ?x)? )?(?:of )?(?P<product>.+)"])
 async def _add(ctx, qty=None, product=None, cart=None):
     n = find.number(qty, 1)
@@ -201,11 +202,12 @@ async def _remove(ctx, product=None, cart=None):
 
 # ------------------------------------------------------------ help with signing up
 
-@command("signup details", action="calls.handle", topic="calls", help="details K7PM name Dana Test (or email, mobile): suggest it on a guest's sign-up screen",
-         fields={"code": "the guest's 4-character cart code", "what": "name, email or mobile", "value": "what to suggest"},
-         say=[r"(?:sign-?up )?details (?:for )?(?P<code>\w{4}):? (?P<what>name|email|mobile|phone):? (?P<value>.+)"])
+@command("signup details", action="calls.handle", topic="calls", help="details K7PMQ4 name Dana Test (or email, mobile): suggest it on a guest's sign-up screen",
+         fields={"code": "the guest's 6-character cart code", "what": "name, email or mobile", "value": "what to suggest"},
+         say=[r"(?:sign-?up )?details (?:for )?(?P<code>\w{6}):? (?P<what>name|email|mobile|phone):? (?P<value>.+)"])
 async def _details(ctx, code=None, what=None, value=None):
     from fastapi import HTTPException
+    from fastapi.responses import JSONResponse
 
     from app.api import guests as guests_api
 
@@ -220,8 +222,11 @@ async def _details(ctx, code=None, what=None, value=None):
     g = guests.by_code(code)
     ctx.before(f"sign-up details for {code.upper()}", (g or {}).get("details") or None)
     try:
-        after = guests_api.team_details(code, req, ctx.admin)["guest"]["details"]
+        out = guests_api.team_details(code, req, ctx.admin)
     except HTTPException as e:
         raise TeamError(e.status_code, e.detail) from None
+    if isinstance(out, JSONResponse):  # the route's way of saying no
+        raise TeamError(out.status_code, json.loads(out.body)["message"])
+    after = out["guest"]["details"]
     ctx.after(after)
     return f"Their {what} is on cart {code.upper()}'s sign-up screen. They choose whether to use it."

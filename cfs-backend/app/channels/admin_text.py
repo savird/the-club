@@ -52,21 +52,19 @@ class Command:
     run: Callable[..., Awaitable[Reply]]
     fields: dict[str, str] = field(default_factory=dict)
     say: list[re.Pattern] = field(default_factory=list)
-    ready: Callable[[], bool] = lambda: True  # False: the function it needs isn't in this build
 
 
 COMMANDS: dict[str, Command] = {}
 TOPICS = ("dashboard", "orders", "carts", "clients", "drivers", "calls", "payments", "products", "hours", "team")
 
 
-def command(name: str, *, action: str, topic: str, help: str = "", fields: dict[str, str] | None = None, say: list[str],
-            ready: Callable[[], bool] = lambda: True):
+def command(name: str, *, action: str, topic: str, help: str = "", fields: dict[str, str] | None = None, say: list[str]):
     assert action in admins.ACTIONS, f"unknown action {action}"
     assert name not in COMMANDS, f"{name} is taken"
     assert topic in TOPICS, topic
 
     def add(run):
-        COMMANDS[name] = Command(name, action, topic, help, run, fields or {}, [re.compile(p, re.I | re.S) for p in say], ready)
+        COMMANDS[name] = Command(name, action, topic, help, run, fields or {}, [re.compile(p, re.I | re.S) for p in say])
         return run
 
     return add
@@ -202,10 +200,9 @@ def read(a: dict[str, Any], text: str) -> tuple[Command, dict[str, Any]] | None:
     """The command a text spells out, with its parts. An exact phrasing only; admin_ai reads the rest."""
     said = _plain(text)
     for c in COMMANDS.values():
-        if c.ready():
-            for p in c.say:
-                if m := p.fullmatch(said):
-                    return c, {k: v.strip() for k, v in m.groupdict().items() if v and v.strip()}
+        for p in c.say:
+            if m := p.fullmatch(said):
+                return c, {k: v.strip() for k, v in m.groupdict().items() if v and v.strip()}
     return None
 
 
@@ -221,7 +218,7 @@ def _page(s: dict[str, Any], lines: list[str]) -> str:
 
 
 def _help(a: dict[str, Any], topic: str = "") -> list[str]:
-    mine = [c for c in COMMANDS.values() if c.help and c.ready() and admins.can(a, c.action)]
+    mine = [c for c in COMMANDS.values() if c.help and admins.can(a, c.action)]
     topics = [t for t in TOPICS if any(c.topic == t for c in mine)]
     if topic in topics:
         return [c.help for c in mine if c.topic == topic]

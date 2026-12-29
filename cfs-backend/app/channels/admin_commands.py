@@ -3,11 +3,13 @@
 Each command finds the records it's about (admin_find.py), asks for a YES if it cancels, deletes, turns off,
 refunds, charges or contacts a customer, and then calls the function the dashboard calls.
 """
+import asyncio
 import datetime as dt
 import re
 import secrets
 from typing import Any
 
+from app import stock
 from app.agent import shop
 from app.channels import admin_find as find
 from app.channels import delivery, ezepay, ordering, sms_bridge, support, team
@@ -321,12 +323,6 @@ async def _checkout(ctx, member=None, day=None, slot=None, address=None, promo=N
 
 # ------------------------------------------------------------ driver accounts
 
-def _can_edit_drivers() -> bool:
-    return hasattr(team, "create_driver")
-
-
-# the Accounts and Drivers functions check drivers.view and drivers.manage themselves too
-MANAGE = "drivers.manage" if "drivers.manage" in admins.ACTIONS else "admins.manage"
 DRIVER = {"driver": "the driver's name or username"}
 
 
@@ -338,11 +334,9 @@ def _driver_now(ctx: Ctx, did: str) -> dict[str, Any] | None:
     return next((_driver_state(d) for d in team.list_drivers(ctx.admin) if d["id"] == did), None)
 
 
-@command("drivers", action="orders.view", topic="drivers", help="drivers: who can deliver", say=[r"(?:show |list )?(?:me )?(?:the |all )?drivers", r"who(?:'s| is| can) (?:driving|deliver(?:ing)?)"])
+@command("drivers", action="drivers.view", topic="drivers", help="drivers: who can deliver", say=[r"(?:show |list )?(?:me )?(?:the |all )?drivers", r"who(?:'s| is| can) (?:driving|deliver(?:ing)?)"])
 async def _drivers(ctx):
-    if _can_edit_drivers():
-        return [", ".join(x for x in (d["name"], d.get("username"), d.get("vehicle"), "" if d.get("active", True) else "TURNED OFF") if x) for d in team.list_drivers(ctx.admin)] or "No drivers yet."
-    return [f"{d['name']}, {d.get('vehicle') or 'no vehicle listed'}" for d in team.drivers()] or "No drivers."
+    return [", ".join(x for x in (d["name"], d.get("username"), d.get("vehicle"), "" if d.get("active", True) else "TURNED OFF") if x) for d in team.list_drivers(ctx.admin)] or "No drivers yet."
 
 
 def _password_link(ctx: Ctx, d: dict[str, Any]) -> str:
@@ -351,7 +345,7 @@ def _password_link(ctx: Ctx, d: dict[str, Any]) -> str:
     return f"{driver_reset.link(ctx.admin, d)}\nIt works once, for {driver_reset.TTL_S // 60} minutes."
 
 
-@command("reset driver password", action=MANAGE, topic="drivers", help="reset password for Marcus: you get a one-time link to set it", fields=DRIVER, ready=_can_edit_drivers,
+@command("reset driver password", action="drivers.manage", topic="drivers", help="reset password for Marcus: you get a one-time link to set it", fields=DRIVER,
          say=[r"(?:reset|change|set|new)(?: a| the)?(?: new)?(?: driver)? password (?:for|of) (?P<driver>[^:=\d]+)", r"(?:reset|change|set) (?P<driver>.+?)(?:'s?)? password"])
 async def _reset_password(ctx, driver=None):
     d = find.driver(ctx, everyone=True)
@@ -361,7 +355,7 @@ async def _reset_password(ctx, driver=None):
     return f"Set {d['name']}'s password here: {link}"
 
 
-@command("add driver", action=MANAGE, topic="drivers", help="add driver Marcus Lee, 602 555 0160, vehicle white Kia Soul, plate ABC123", ready=_can_edit_drivers,
+@command("add driver", action="drivers.manage", topic="drivers", help="add driver Marcus Lee, 602 555 0160, vehicle white Kia Soul, plate ABC123",
          fields={"name": "full name", "username": "sign-in name", "phone": "mobile number", "vehicle": "color, make and model", "plate": "license plate"},
          say=[r"(?:add|create)(?: a)?(?: new)? driver(?: account)?(?: for| named| called)?(?: (?P<name>[^,\d]+?)(?:,? username (?P<username>[\w.\-]+))?(?:,? (?:phone )?(?P<phone>\+?[\d(][\d() .\-]{8,}\d))?(?:,? (?:vehicle|drives|car) (?P<vehicle>[^,]+?))?(?:,? plate (?P<plate>[\w \-]+))?)?"])
 async def _add_driver(ctx, name=None, username=None, phone=None, vehicle=None, plate=None):
@@ -374,7 +368,7 @@ async def _add_driver(ctx, name=None, username=None, phone=None, vehicle=None, p
     return f"{d['name']} is added, username {d['username']}. Set their password here: {_password_link(ctx, d)}"
 
 
-@command("edit driver", action=MANAGE, topic="drivers", help="change Marcus's phone to 602 555 0161 (or vehicle, plate, name, username)", ready=_can_edit_drivers,
+@command("edit driver", action="drivers.manage", topic="drivers", help="change Marcus's phone to 602 555 0161 (or vehicle, plate, name, username)",
          fields=DRIVER | {"what": "phone, vehicle, plate, name or username", "value": "the new value"},
          say=[r"(?:change|set|update) (?:driver )?(?P<driver>.+?)(?:'s?)? (?P<what>phone|vehicle|car|plate|name|username)(?: number)? to (?P<value>.+)"])
 async def _edit_driver(ctx, driver=None, what=None, value=None):
@@ -390,7 +384,7 @@ async def _edit_driver(ctx, driver=None, what=None, value=None):
     return f"{now.get('name', d['name'])}'s {what} is {now.get(what)}."
 
 
-@command("turn off driver", action=MANAGE, topic="drivers", help="disable driver Marcus (or: enable driver Marcus)", fields=DRIVER, ready=_can_edit_drivers,
+@command("turn off driver", action="drivers.manage", topic="drivers", help="disable driver Marcus (or: enable driver Marcus)", fields=DRIVER,
          say=[r"(?:disable|deactivate|turn off|suspend) (?:driver )?(?P<driver>.+)"])
 async def _driver_off(ctx, driver=None):
     d = find.driver(ctx, everyone=True)
@@ -404,7 +398,7 @@ async def _driver_off(ctx, driver=None):
     return " ".join([f"{d['name']} is turned off.", f"Needs a new driver: {', '.join(r['released'])}." if r.get("released") else "", f"Still out with them: {', '.join(r['still_out'])}." if r.get("still_out") else ""]).strip()
 
 
-@command("turn on driver", action=MANAGE, topic="drivers", fields=DRIVER, ready=_can_edit_drivers, say=[r"(?:enable|activate|reactivate|turn on) (?:driver )?(?P<driver>.+)"])
+@command("turn on driver", action="drivers.manage", topic="drivers", fields=DRIVER, say=[r"(?:enable|activate|reactivate|turn on) (?:driver )?(?P<driver>.+)"])
 async def _driver_on(ctx, driver=None):
     d = find.driver(ctx, everyone=True)
     if d["active"]:
@@ -415,7 +409,7 @@ async def _driver_on(ctx, driver=None):
     return f"{d['name']} can sign in and take deliveries again."
 
 
-@command("delete driver", action=MANAGE, topic="drivers", help="delete driver Marcus", fields=DRIVER, ready=_can_edit_drivers, say=[r"(?:delete|remove) (?:the )?driver (?P<driver>.+)"])
+@command("delete driver", action="drivers.manage", topic="drivers", help="delete driver Marcus", fields=DRIVER, say=[r"(?:delete|remove) (?:the )?driver (?P<driver>.+)"])
 async def _delete_driver(ctx, driver=None):
     d = find.driver(ctx, everyone=True)
     ctx.confirm(f"Delete the driver account of {d['name']} ({d.get('username')})? This can't be undone.")
@@ -510,16 +504,99 @@ async def _reconciliation(ctx, date=None):
 
 # ------------------------------------------------------------ products
 
-@command("stock", action="carts.view", topic="products", help="stock gummies: is it in stock, and the price", fields={"product": "a product, brand or category"},
-         say=[r"(?:check |show )?(?:the )?stock (?:of |for |on )?(?P<product>.+)", r"(?:is|are|do we have) (?:the |any )?(?P<product>.+?) in stock", r"do we have (?:any )?(?P<product>.+)", r"(?:price|how much) (?:of |for |is |are )?(?:the )?(?P<product>.+)"])
+STOCK = {"in_stock": "in stock", "out_of_stock": "OUT OF STOCK", "unknown": "not confirmed, so it can't be ordered"}
+PRODUCT = {"product": "a product, brand or category"}
+
+
+@command("stock", action="carts.view", topic="products", help="stock gummies: is it in stock, and the price", fields=PRODUCT,
+         say=[r"(?:check |show )?(?:the )?stock (?:of |for |on )?(?P<product>.+)", r"(?:is|are) (?:the |any )?(?P<product>.+?) in stock", r"do we have (?:any )?(?P<product>.+?)(?: in stock)?", r"(?:price|how much) (?:of |for |is |are )?(?:the )?(?P<product>.+)"])
 async def _stock(ctx, product=None):
     ref = re.sub(r"^(?:the|any) ", "", find.need(ctx, "product", "Which product?"), flags=re.I)
-    return [f"{p['name']} ({p['brand']}, {p['format']}): {'in stock' if p['in_stock'] else 'OUT OF STOCK'}, {_money(p['member_price'])}" for p in support.products(ref)] or f"No product matches “{ref}”."
+    return [f"{p['name']} ({p['brand']}, {p['format']}): {STOCK[stock.get(p['id'])['status']]}, {_money(p['member_price'])}" for p in support.products(ref)] or f"No product matches “{ref}”."
 
 
-@command("out of stock", action="carts.view", topic="products", help="out of stock: what has run out", say=[r"(?:what(?:'s| is) |show )?(?:out of stock|sold out)(?: products| items)?"])
+@command("out of stock", action="carts.view", topic="products", help="out of stock: what can't be ordered now", say=[r"(?:what(?:'s| is) |show )?(?:out of stock|sold out)(?: products| items)?", r"stock"])
 async def _gone(ctx):
-    return [f"{p['name']} ({p['brand']}, {p['format']})" for p in shop.CATALOG if not p["in_stock"]] or "Everything is in stock."
+    t = stock.table()
+    n = lambda s: [r for r in t["rows"] if r["stock"]["status"] == s]  # noqa: E731
+    head = f"{len(n('in_stock'))} in stock, {len(n('out_of_stock'))} out, {len(n('unknown'))} not confirmed. Last checked: {t['checkedAt'] or 'never'}."
+    trouble = [f"Checks have a problem: {t['state']['error']}"] if t["state"].get("error") else []
+    return [head, *trouble, *(f"Out: {r['name']} ({r['brand']}, {r['format']}){', set by hand' if r['manual'] else ''}" for r in n("out_of_stock"))]
+
+
+@command("set stock", action="carts.change", topic="products", help="mark LA Baker out of stock (or in stock, or automatic)", fields=PRODUCT | {"status": "in stock, out of stock, or automatic"},
+         say=[r"(?:mark|set) (?P<product>.+?)(?: as| to)? (?P<status>out of stock|sold out|in stock|automatic|auto)", r"(?:we(?:'re| are) )?(?P<status>out) of (?P<product>(?!stock).+)"])
+async def _set_stock(ctx, product=None, status=None):
+    said = (status or "").lower()
+    to = "out_of_stock" if said in ("out of stock", "sold out", "out") else "in_stock" if said == "in stock" else None if said.startswith("auto") else ""
+    if to == "":
+        raise TeamError(400, "In stock, out of stock, or automatic?")
+    p = find.product(ctx)
+    ctx.before(f"stock of {p['name']}", stock.get(p["id"])["status"])
+    stock.set_manual(p["id"], to, ctx.admin["name"])
+    now = stock.get(p["id"])["status"]
+    ctx.after(f"{now}, {'set by hand' if to else 'automatic'}")
+    lasts = {"in_stock": " For a day, then the live check decides.", "out_of_stock": " Until you set it to automatic.", None: " The live check decides now."}[to]
+    return f"{p['name']} is {STOCK[now]}.{lasts}"
+
+
+@command("check stock", action="carts.change", topic="products", help="check stock now: ask the store's menu again", say=[r"(?:check|refresh|update) (?:the )?stock(?: now)?"])
+async def _check_stock(ctx):
+    r = await asyncio.to_thread(stock.refresh)
+    return f"Checked. {r['items']} items on the store's menu." if r.get("ok") else f"Not checked. {r.get('note') or r.get('error')}"
+
+
+@command("resume stock checks", action="admins.manage", topic="products", help="resume stock checks: after the store refused them", say=[r"(?:resume|allow|restart) (?:the )?(?:stock )?checks"])
+async def _resume_stock(ctx):
+    from app.stock import service  # the owner's button on the Stock page
+
+    ctx.before("stock checks", stock.table()["state"])
+    service.resume()
+    ctx.after("allowed")
+    return "Stock checks can run again. Text check stock now to start one."
+
+
+@command("matches", action="carts.view", topic="products", help="matches: products not yet matched to the store's menu",
+         say=[r"(?:show |list )?(?:the )?(?:product |unmatched |missing )*(?:matches|products to match|unmatched)(?: to (?:do|review))?", r"unmatched products"])
+async def _matches(ctx):
+    rows = [r for r in stock.table()["rows"] if not r["match"]]
+    return [f"{r['name']} ({r['brand']}, {r['format']}): {len(r['candidates'])} possible" for r in rows] or "Every product is matched."
+
+
+def _item(c: dict[str, Any]) -> str:
+    return ", ".join(str(c[k]) for k in ("brand", "name", "size") if c.get(k)) or c["key"]
+
+
+@command("match", action="carts.change", topic="products", help="match LA Baker: pick which item on the store's menu it is", fields=PRODUCT, say=[r"match (?P<product>.+)"])
+async def _match(ctx, product=None):
+    p = find.product(ctx)
+    row = next((r for r in stock.table()["rows"] if r["id"] == p["id"]), None)
+    if not row:
+        raise TeamError(404, f"{p['name']} isn't sold any more.")
+    if row["match"]:
+        now = f"matched to {_item({**(row['match']['item'] or {}), 'key': row['match']['key']})}" if row["match"]["key"] else "marked as not at the store"
+        return f"{p['name']} is {now}. To clear that, text: unmatch {p['name']}"
+    key = ctx.chosen("item") or ctx.pick("item", f"Which one is {p['name']} ({p['format']})?", [*((c["key"], _item(c)) for c in row["candidates"][:8]), ("none", "None of these"), ("skip", "Leave it for later")])
+    if key == "skip":
+        return "Left as it was."
+    ctx.before(f"match of {p['name']}", "not matched")
+    if not stock.set_match(p["id"], None if key == "none" else key, ctx.admin["name"]):
+        raise TeamError(409, "That item isn't on the menu any more. Pick another.")
+    ctx.after("not at the store" if key == "none" else ctx.parts["item"]["label"])
+    return f"{p['name']} is {'marked as not at the store' if key == 'none' else 'matched'}: {STOCK[stock.get(p['id'])['status']]}."
+
+
+@command("unmatch", action="carts.change", topic="products", fields=PRODUCT, say=[r"(?:unmatch|reject (?:the )?match (?:of |for )?) ?(?P<product>.+)"])
+async def _unmatch(ctx, product=None):
+    p = find.product(ctx)
+    m = next((r["match"] for r in stock.table()["rows"] if r["id"] == p["id"]), None)
+    if not m or not m["key"]:
+        return f"{p['name']} isn't matched."
+    ctx.confirm(f"Mark {p['name']} as not at the store? It can't be ordered until it's matched again.")
+    ctx.before(f"match of {p['name']}", _item({**(m["item"] or {}), "key": m["key"]}))
+    stock.set_match(p["id"], None, ctx.admin["name"])
+    ctx.after("not at the store")
+    return f"{p['name']} is marked as not at the store."
 
 
 # ------------------------------------------------------------ order hours (owners)

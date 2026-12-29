@@ -25,7 +25,7 @@ def _tools(a: dict[str, Any]) -> dict[str, tuple[Any, dict[str, Any]]]:
 
     out = {}
     for c in COMMANDS.values():
-        if c.ready() and admins.can(a, c.action):
+        if admins.can(a, c.action):
             name = re.sub(r"\W+", "_", c.name)
             out[name] = (c, {"name": name, "description": c.help or c.name, "input_schema": {
                 "type": "object", "properties": {k: {"type": "string", "description": v} for k, v in c.fields.items()}, "additionalProperties": False}})
