@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from app.channels import rep_call, support
 from app.channels.team import TeamError
 from app.core import admin_auth, member_auth
-from app.store import admins, cart_codes, guests, shifts
+from app.store import cart_codes, guests, shifts
 
 router = APIRouter()
 team = APIRouter(prefix="/admin")
@@ -92,13 +92,13 @@ def calls_update(cid: str, req: CallUpdate, _me: dict = Depends(admin_auth.requi
 # ------------------------------------------------------------ who support calls ring
 
 def _shift(me: dict) -> dict:
-    on = {p["phone"]: p["since"] for p in shifts.on_shift()}
+    on, usual = {p["phone"]: p["since"] for p in shifts.on_shift()}, shifts.usual()
     return {
         "me": me["phone"],
         # in the order they're rung, then everyone else who could go on
-        "team": sorted(({"phone": a["phone"], "name": a["name"], "since": on.get(a["phone"])} for a in admins.all_admins() if admins.can(a, "calls.handle")),
+        "team": sorted(({"phone": a["phone"], "name": a["name"], "since": on.get(a["phone"]), "calls_only": bool(a.get("calls_only"))} for a in shifts.people().values()),
                        key=lambda p: (p["since"] is None, list(on).index(p["phone"]) if p["phone"] in on else 0, p["name"])),
-        "usual": not on and bool(rep_call.next_rep()),  # nobody is on, so the usual support number rings
+        "usual": usual if not on and rep_call.next_rep() else None,  # nobody is on, so the usual support number rings
     }
 
 
@@ -120,3 +120,29 @@ def shift_change(req: ShiftChange, me: dict = Depends(admin_auth.require("calls.
     except TeamError as e:
         return JSONResponse({"message": e.message}, status_code=e.status)
     return _shift(me)
+
+
+class CallTaker(BaseModel):
+    name: str = Field(max_length=60)
+    phone: str = Field(max_length=30)
+
+
+def _people(me: dict, change) -> dict | JSONResponse:
+    try:
+        change()
+    except ValueError as e:
+        return JSONResponse({"message": str(e)}, status_code=400)
+    except OSError:
+        return JSONResponse({"message": "Couldn't save the change. Try again."}, status_code=503)
+    return _shift(me)
+
+
+@team.post("/shift/people")
+def call_taker_add(req: CallTaker, me: dict = Depends(admin_auth.require("admins.manage"))):
+    """Add a number that takes support calls and nothing else (owners only)."""
+    return _people(me, lambda: shifts.add_other(req.phone, req.name, by=me["phone"]))
+
+
+@team.delete("/shift/people/{phone}")
+def call_taker_remove(phone: str, me: dict = Depends(admin_auth.require("admins.manage"))):
+    return _people(me, lambda: shifts.remove_other(phone))

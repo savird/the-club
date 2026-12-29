@@ -1,6 +1,6 @@
 // The team's side of a call, on a phone and a computer: going on by text, who the call rings, handing off,
 // adding to the caller's cart by text and on the dashboard, a missed caller's number, and signup help.
-// Setup as in test-guest-call.mjs, with VAL_OWNER_PHONES naming +16025550105 and +16025550106 (nobody is rung or texted):
+// Start the backend with tests/browser_server.py, which has made-up settings and a stand-in phone service (nobody is rung or texted):
 //   SITE=http://localhost:3210 AGENT=http://127.0.0.1:8210 PHONE=http://127.0.0.1:8899 [SHOTS=dir] [ONLY=phone|computer] node scripts/test-support.mjs
 import { chromium } from "playwright";
 import { signIn } from "./admin-sign-in.mjs";
@@ -21,7 +21,7 @@ if (!sms.dry_run) { console.log("This backend can send real texts. Use a throwaw
 if (!sms.active) await post(`${A}/sms/start`, {});
 const behave = (b) => fetch(`${P}/behave`, { method: "POST", body: JSON.stringify(b) });
 const outbox = async (to) => (await fetch(`${A}/sms/status`).then((r) => r.json())).outbox.filter((m) => m.to === to).map((m) => m.text);
-const ALEX = "+16025550111", SAM = "+16025550112";
+const ALEX = "+16025550111", SAM = "+16025550112", PIN = "407193";
 /** A text from a staff member, and what comes back. */
 const text = async (from, msg) => {
   const n = (await outbox(from)).length;
@@ -49,6 +49,15 @@ for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ON
   await t.evaluate((p) => fetch("/api/admin/team", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: p, name: "Sam", role: "staff" }) }), SAM);
   await t.evaluate(() => Promise.all(["6025550111", "6025550112"].map((off) => fetch("/api/admin/shift", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ off }) }))));
 
+  // each sets their own PIN on the dashboard; "admin" by text asks for it
+  await Promise.all([ALEX, SAM].map(async (who) => {
+    const ctx = await b.newContext(opts), p = await ctx.newPage();
+    await p.goto(`${U}/admin/calls?nogate`, { waitUntil: "domcontentloaded" });
+    await signIn(p, A, who.slice(2));
+    ok(await p.evaluate((pin) => fetch("/api/admin/pin", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }) }).then((r) => r.ok), PIN), `${size}: ${who} set a PIN`);
+    await soon(ctx.close());
+  }));
+
   const g = await post(`${U}/api/val/guests`, {}), other = await post(`${U}/api/val/guests`, {});
   g.code = await codeOf(A, g.id);
   const ring = async () => {
@@ -60,6 +69,7 @@ for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ON
 
   // on by text
   await text(ALEX, "admin");
+  await text(ALEX, PIN);
   const said = await text(ALEX, "I’m working");
   ok(/Support calls ring this phone/.test(said), `${size}: the text is confirmed to them`);
   const row = (p) => t.locator(`[data-on-support="${p.slice(2)}"]`);
@@ -76,6 +86,7 @@ for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ON
 
   // the caller's cart, by text and on the dashboard
   await text(SAM, "admin");
+  await text(SAM, PIN);
   const added = await text(SAM, `add 2 ${name(Y)} to ${g.code}`);
   ok(added.includes(`Added 2 x ${name(Y)}`), `${size}: added by text`);
   await t.fill("#guest-code", g.code);
@@ -115,6 +126,26 @@ for (const [size, opts] of Object.entries(SIZES).filter(([s]) => !process.env.ON
   await behave({});
   c = await ring();
   ok(c.rang === "+16025550199", `${size}: with nobody on, the usual support number rings (${c.rang})`);
+
+  // the usual number off, and a number that only takes calls
+  await t.locator("[data-usual]").getByRole("button", { name: "Take off" }).click();
+  ok(await until(() => t.getByText("Nobody is on. Callers are told we’ll call them back.").isVisible()), `${size}: the usual number can be turned off`);
+  await t.fill("#ct-name", "Robin");
+  await t.fill("#ct-phone", "602 555 0177");
+  await t.getByRole("button", { name: "Add number" }).click();
+  await t.getByRole("button", { name: "Put Robin on" }).click();
+  ok(await until(() => row("+16025550177").isVisible()), `${size}: Robin is added and put on`);
+  c = await ring();
+  ok(c.rang === "+16025550177" && c.status === "connected", `${size}: calls ring only Robin (${c.rang})`);
+  ok((await t.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${size}: the list fits the screen`);
+  if (shots) await t.screenshot({ path: `${shots}/support-people-${size}.png` });
+  await row("+16025550177").getByRole("button", { name: "Take off" }).click();
+  await t.getByRole("button", { name: "Remove Robin" }).click();
+  await t.getByRole("button", { name: "Remove Robin" }).click();
+  ok(await until(async () => (await t.getByText("Robin").count()) === 0), `${size}: and removed`);
+  await t.getByRole("button", { name: "Put Usual support number on" }).click();
+  ok(await until(() => row("+16025550199").isVisible()), `${size}: the usual number is back on`);
+  await t.evaluate(() => fetch("/api/admin/shift", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ off: "6025550199" }) }));
   await soon(t.context().close());
 }
 await soon(b.close());

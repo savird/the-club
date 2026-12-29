@@ -124,6 +124,41 @@ class Shifts(Base):
         for bad in ({}, {"on": "6025550999"}):
             self.assertEqual(self.http.post("/admin/shift", headers=h, json=bad).status_code, 400)
 
+    async def test_a_number_that_only_takes_calls(self):
+        owner, staff, robin = self.sign_in(test_admin_access.OWNER), self.sign_in(ALEX), {"name": "Robin", "phone": "(602) 555-0177"}
+        post = lambda h, path, body: self.http.post(f"/admin/shift{path}", headers=h, json=body)  # noqa: E731
+        self.assertEqual(post(staff, "/people", robin).status_code, 403)  # only an owner can add one
+        with mock.patch.dict(os.environ, {"SENDBLUE_FROM_NUMBER": "+16025550188"}):
+            for bad in ({"name": "", "phone": "6025550177"}, {"name": "X", "phone": "123"}, {"name": "X", "phone": ALEX}, {"name": "X", "phone": "6025550188"}):
+                self.assertEqual(post(owner, "/people", bad).status_code, 400)
+        self.assertEqual(post(owner, "/people", robin).status_code, 200)
+        self.assertEqual(post(owner, "/people", robin).status_code, 400)  # once
+        self.assertEqual(self.rang(), [USUAL])  # added isn't on
+        self.assertEqual(post(staff, "", {"on": "6025550177"}).status_code, 200)
+        self.forget_calls()
+        self.assertEqual(self.rang(), ["+16025550177"])
+        self.assertIsNone(admins.get("6025550177"))  # no team access
+        post(owner, "", {"on": "6025550112", "off": "6025550177"})
+        self.forget_calls()
+        self.assertEqual(self.rang(), [SAM])
+        post(owner, "", {"on": "6025550177", "off": "6025550112"})
+        self.assertNotIn("Text off", self.sent("+16025550177")[-1])  # their texts aren't commands
+        self.assertEqual(self.http.delete("/admin/shift/people/6025550177", headers=staff).status_code, 403)
+        self.assertEqual(self.http.delete("/admin/shift/people/6025550177", headers=owner).status_code, 200)
+        self.forget_calls()
+        self.assertEqual(self.rang(), [USUAL])
+
+    async def test_the_usual_number_can_be_turned_off_and_on(self):
+        h = self.sign_in(ALEX)
+        usual = lambda: self.http.get("/admin/shift", headers=h).json()["usual"]  # noqa: E731
+        self.assertEqual(usual(), USUAL[2:])
+        self.http.post("/admin/shift", headers=h, json={"off": USUAL[2:]})
+        self.assertIsNone(usual())
+        self.assertFalse(self.ask()["ok"])  # nothing rings
+        self.http.post("/admin/shift", headers=h, json={"on": USUAL[2:]})
+        self.forget_calls()
+        self.assertEqual(self.rang(), [USUAL])
+
 
 class CallBacks(Base):
     async def test_on_shift_person_gets_the_number_once(self):

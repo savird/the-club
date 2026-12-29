@@ -99,8 +99,9 @@ def set_handled(cid: str, resolved: bool) -> dict[str, Any]:
 
 def change_shift(by: dict[str, Any], on: str | None = None, off: str | None = None) -> None:
     """Turn someone's support calls on or off, by number. Both together is a hand-off: `on` takes `off`'s place."""
-    a_on, a_off = (admins.get(p) if p else None for p in (on, off))
-    if (on and not admins.can(a_on, "calls.handle")) or (off and not a_off) or not (a_on or a_off):
+    everyone = shifts.people()
+    a_on, a_off = (everyone.get(admins.phone10(p)) if p else None for p in (on, off))
+    if (on and not a_on) or (off and not a_off) or not (a_on or a_off):
         raise TeamError(400, "That person isn't on the team list.")
     if a_on and a_off:
         hand_off(a_off, a_on, by=by)
@@ -143,7 +144,8 @@ def hand_off(off: dict[str, Any], on: dict[str, Any], by: dict[str, Any]) -> str
     w = len(waiting())
     if on["phone"] != by["phone"]:
         text(on, f"{by['name']} put you on support for {off['name']}. Support calls ring this phone now; press 1 to take one."
-                 + (f" {w} waiting for a call back: text callbacks to see them." if w else "") + " Text off if you can't.")
+                 + ("" if not admins.get(on["phone"]) else  # only the team can text Val commands
+                    (f" {w} waiting for a call back: text callbacks to see them." if w else "") + " Text off if you can't."))
     if off["phone"] != by["phone"]:
         text(off, f"{by['name']} put {on['name']} on support in your place. Support calls won't ring this phone.")
     return f"{on['name']} is on support now, and calls won't ring {'you' if off['phone'] == by['phone'] else off['name']}."

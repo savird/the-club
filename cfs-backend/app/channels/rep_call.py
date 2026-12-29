@@ -61,8 +61,8 @@ def next_rep(call: dict[str, Any] | None = None) -> str:
     let one person's voicemail pick up for everybody."""
     on = [f"+1{p['phone']}" for p in shifts.on_shift()]
     if not on:
-        usual = e164(os.getenv("REP_CALL_TO", ""))
-        on = [usual] if usual and not shifts.went_off(admins.phone10(usual)) else []
+        usual = shifts.usual()
+        on = [f"+1{usual}"] if usual and not shifts.went_off(usual) else []
     tried = [*(call or {}).get("tried", []), (call or {}).get("phone")]  # never the caller's own phone
     return next((p for p in on if p not in tried), "")
 
