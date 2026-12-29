@@ -1,0 +1,29 @@
+# Stock
+
+`from app import stock`, then `stock.get(product_id)` gives `{"status", "checkedAt"}`. Status is `in_stock`, `out_of_stock` or `unknown`.
+
+## Where it comes from now (temporary)
+
+Sol Flower University, 2424 W University Dr, Tempe, and no other location. Its menu page (livewithsol.com, on Dutchie's
+software) loads products with a query called `FilteredProducts`. The answer has a count for every size (`quantityAvailable`)
+without signing in, so nothing is ever put in a cart to find out.
+
+**It's off by default.** The site's terms of service (updated October 13, 2025; the owner is Copperstate Farms Management II
+LLC) don't allow automated use or scraping. Turn it on only with their written permission, or better, a Dutchie menu API key
+from them. Then set `STOCK_SOURCE=solflower`. `CRON_SECRET` must be set too, or the schedule is refused.
+
+- The whole menu is checked every 30 minutes: about 9 requests, one at a time, 2 seconds apart, and never twice in 10 minutes.
+- Placing an order asks again about just those products if the count is over 5 minutes old.
+- A refusal (HTTP 401, 403, 429, 451, or a CAPTCHA) stops all checks until an owner allows them again at /admin/stock.
+- A failed check, one over 45 minutes old, no match, or no count shown: `unknown`.
+
+## Matches and the switch (/admin/stock)
+
+A product is matched only if brand, name, size and category all fit exactly one menu item. Anything else is listed under
+"Needs a match" with the closest items to pick from. A person's pick is never changed by a check.
+
+The switch wins over the menu. "In stock" set by hand lasts a day; "Out of stock" lasts until it's cleared.
+
+## Replacing it with a real inventory feed
+
+Write a class in `sources.py` with `everything()` and `some(refs)`, add it to `SOURCES`, and set `STOCK_SOURCE` to its name.

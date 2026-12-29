@@ -1,0 +1,46 @@
+"""The backend for the browser tests, with two switches a test needs: run a cart code out, and sell an item out.
+
+    env -i PATH="$PATH" HOME="$HOME" .venv/bin/python -m tests.browser_server 8241 http://localhost:3241 8941
+
+Made-up settings, the in-memory store, dry-run texting, and tests/fake_phone.py for calls. Nobody is rung.
+"""
+import os
+import sys
+import threading
+
+port, site, phone = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+import tests  # noqa: E402,F401  (clears every real setting)
+from tests.test_calls import FAKE  # noqa: E402
+
+os.environ.update(FAKE, CALL_API_BASE=f"http://127.0.0.1:{phone}", CALL_CALLBACK_BASE=site,
+                  VAL_OWNER_PHONES=",".join(f"+160255501{n:02d}" for n in range(1, 10)))
+
+import uvicorn  # noqa: E402
+
+from app.agent import shop  # noqa: E402
+from app.main import app  # noqa: E402
+from app.store import cart_codes, kv  # noqa: E402
+from tests import fake_phone  # noqa: E402
+
+assert not kv.SHARED
+
+
+@app.post("/test/expire/{code}")
+def expire(code: str):
+    c = kv.fetch(cart_codes.CODE + code)
+    c["expires"] = 1
+    kv.save(cart_codes.CODE + code, c, 600)
+    kv.save(cart_codes.OF + c["cart"], {"code": code, "expires": 1}, 600)
+    return {"ok": True}
+
+
+@app.post("/test/stock/{pid}/{state}")
+def sell_out(pid: str, state: str):
+    shop.BY_ID[pid]["in_stock"] = state == "in"
+    return {"ok": True}
+
+
+if __name__ == "__main__":
+    calls = fake_phone.serve(int(phone), fake_phone.Phone(pause=0.4))
+    threading.Thread(target=calls.serve_forever, daemon=True).start()
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
