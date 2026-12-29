@@ -1,4 +1,5 @@
 """An owner sets the discounts and promo codes; the site, checkout and Val all use them from then on."""
+import json
 import unittest
 from unittest import mock
 
@@ -95,6 +96,23 @@ class Discounts(unittest.TestCase):
         self.assertEqual((t["promo"], t["code"]), (None, "HALF"))  # `promo` marks a free order
         with mock.patch.dict(shop.SETTINGS["payments"], bank_connected=True):
             self.assertIsNone(ordering.refusal([{"id": A, "qty": 1}], "HALF"))
+
+    def test_val_can_switch_on_subscribe_and_save(self):
+        from app.agent.tools import run_tool
+        cart, events = [], []
+        r = json.loads(run_tool("add_to_cart", {"items": [{"id": A, "qty": 1}]}, cart, events.append, member=True).content)
+        saves = shop.order_totals([{"id": A, "qty": 1}], subscribed=True)["subscribe"]
+        self.assertEqual(r["subscribe_and_save"]["saves_today"], saves)  # so she can offer it
+        r = json.loads(run_tool("subscribe_and_save", {"on": True}, cart, events.append, member=True).content)
+        self.assertEqual((r["every_weeks"], r["saves_today"], events[-1]), (4, saves, {"t": "subscribe", "weeks": 4}))
+        run_tool("subscribe_and_save", {"on": False}, cart, events.append, member=True)
+        self.assertEqual(events[-1], {"t": "subscribe", "weeks": None})
+        n = len(events)
+        for args, kw in (({"on": True, "weeks": 3}, {}), ({"on": True}, {"phone": True})):
+            self.assertTrue(run_tool("subscribe_and_save", args, cart, events.append, member=True, **kw).is_error)
+        self.assertTrue(run_tool("subscribe_and_save", {"on": True}, [], events.append).is_error)
+        self.assertEqual(len(events), n)
+        self.assertNotIn("subscribe_and_save", run_tool("add_to_cart", {"items": [{"id": A, "qty": 1}]}, [], events.append, member=True, phone=True).content)
 
     def test_a_price_they_havent_seen_isnt_charged(self):
         with mock.patch.dict(shop.SETTINGS["payments"], bank_connected=True):

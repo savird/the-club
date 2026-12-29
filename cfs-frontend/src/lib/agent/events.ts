@@ -12,6 +12,7 @@ export type ValEvent =
   | { t: "cart"; op: "add"; id: string; qty: number }
   | { t: "cart"; op: "set"; id: string; qty: number }
   | { t: "cart"; op: "remove"; id: string }
+  | { t: "subscribe"; weeks: number | null } // Subscribe & Save for the whole cart; null is off
   | { t: "chips"; items: string[] }
   | { t: "checkout"; day?: string | null; window?: string | null; address?: string | null; pay?: boolean }
   | { t: "call"; id: string; status: CallStatus; text: string } // Val rang the shopper; the page follows how it goes

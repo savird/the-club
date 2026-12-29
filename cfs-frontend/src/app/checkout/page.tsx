@@ -7,7 +7,7 @@ import { Check, ChevronLeft, Lock, MapPin, Plus, Repeat } from "lucide-react";
 import { BANK_CONNECTED, BOX, DELIVERY_SLOTS, MEMBER_SAVE_PCT, PERSONA, SERVICE_FEE_PCT, SUBSCRIBE, byId, cardBrand, everyLabel, facts, limitProblem, money } from "@/lib/data";
 import { canAdd, mostOf, stockOf, stockProblem } from "@/lib/stock";
 import { orderTotals } from "@/lib/pricing";
-import { isoIn, longDate, useSubscriptions } from "@/lib/subscriptions";
+import { isoIn, longDate, useSubscribeChoice, useSubscriptions } from "@/lib/subscriptions";
 import { saveAddress } from "@/lib/account";
 import { AddressSearch } from "@/components/shop/AddressSearch";
 import { Monogram, ValAvatar, Wordmark } from "@/components/brand";
@@ -159,12 +159,12 @@ export default function Checkout() {
   const [tip, setTip] = useState<number | "custom">(18);
   const [custom, setCustom] = useState("10");
   // Subscribe & Save: repeat these items on a schedule; ?subscribe=<weeks> comes from a product page.
-  const [subWeeks, setSubWeeks] = useState<number | null>(null);
+  const [subWeeks, setSubWeeks] = useSubscribeChoice();
   const subs = useSubscriptions();
   useEffect(() => {
     const w = Number(new URLSearchParams(window.location.search).get("subscribe"));
     if (SUBSCRIBE.weeks.includes(w)) setSubWeeks(w);
-  }, []);
+  }, [setSubWeeks]);
   const [placing, setPlacing] = useState(false);
   // A promo code and the percentage it takes off. The server checks it now, and again when the order is placed.
   const [codeText, setCodeText] = useState("");
@@ -336,6 +336,7 @@ export default function Checkout() {
       return;
     }
     if (subWeeks) subs.add(lines.map((l) => ({ id: l.id, qty: l.qty })), subWeeks, isoIn(subWeeks * 7));
+    setSubWeeks(null); // the next cart starts without it
     router.push(`/orders/${d.id}`);
   };
 
@@ -608,9 +609,9 @@ export default function Checkout() {
                   );
                 })}
                 {!cartUnknown && ([
-                  [`Member prices (${MEMBER_SAVE_PCT}% off)`, o.retail - o.base - o.bundle],
+                  [`Member Discount (${MEMBER_SAVE_PCT}% off)`, o.retail - o.base - o.bundle],
                   ["Bundle price", o.bundle],
-                  [`Box discount (${BOX.pct}% off)`, o.box],
+                  [`Box Discount (${BOX.pct}% off)`, o.box],
                   [`Subscribe & Save (${SUBSCRIBE.pct}% off)`, o.subscribe],
                 ] as const).map(([k, v]) => v >= 0.005 && (
                   <div key={k} className="flex justify-between gap-4" data-breakdown="discount">

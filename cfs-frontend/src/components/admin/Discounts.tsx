@@ -71,11 +71,11 @@ export function Discounts() {
           <fieldset className="grid gap-6 sm:grid-cols-3">
             <legend className="sr-only">Percentages</legend>
             <div>
-              <Percent id="d-member" label="Member prices" min={1} max={90} value={f.member} onChange={(member) => edit({ member })} />
+              <Percent id="d-member" label="Member Discount" min={1} max={90} value={f.member} onChange={(member) => edit({ member })} />
               <p className="field-help">Off retail, on everything.</p>
             </div>
             <div>
-              <Percent id="d-box" label="Box discount" min={0} max={90} value={f.box} onChange={(box) => edit({ box })} />
+              <Percent id="d-box" label="Box Discount" min={0} max={90} value={f.box} onChange={(box) => edit({ box })} />
               <p className="field-help">Any {info.box_size} or more items. 0 turns it off.</p>
             </div>
             <div>

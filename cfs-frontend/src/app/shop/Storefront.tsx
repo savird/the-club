@@ -194,7 +194,10 @@ function GuestStill() {
         data-shop-everything
         className="group absolute inset-x-0 top-0 z-10 flex items-end justify-between gap-6 p-6 max-lg:flex-col max-lg:items-start max-lg:gap-2 text-[#111111] sm:p-8 lg:pr-[max(2rem,calc(50vw-800px+3rem))]"
       >
-        <span className="display block text-[24px] leading-tight sm:text-[28px]">Sun-grown in Snowflake, Arizona</span>
+        <span className="display block leading-tight">
+          <span className="block text-[24px] font-bold sm:text-[28px]">Copperstate Farms</span>
+          <span className="block text-[21px] whitespace-nowrap sm:text-[26px] lg:text-[22px] xl:text-[26px]" data-sun-grown>Sun Grown in Snowflake, Arizona</span>
+        </span>
         <span className="nav-link smallcaps shrink-0">Shop everything</span>
       </Link>
     </div>

@@ -310,23 +310,31 @@ export function MembershipFlow({
                 </button>
               ))}
             </div>
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-6 rounded-[var(--radius-card)] border border-[var(--color-hairline-strong)] p-5">
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-6 rounded-[var(--radius-card)] border border-[var(--color-ivory)] p-5">
               <div className="min-w-0 flex-1 basis-[240px]">
-                <p className="flex items-center gap-2 text-[15px] font-medium">
-                  <MessageCircle size={17} strokeWidth={1.6} className="text-[var(--color-brass)]" aria-hidden /> Text {PERSONA.name} anytime
-                </p>
-                <p className="mt-1 text-[14px] text-[var(--color-muted)]">
-                  Save her number and text her to shop, reorder or check on a delivery. No login needed.
-                </p>
+                {valNumber ? (
+                  <p role="status" className="text-[22px] leading-snug font-bold sm:text-[24px]" data-text-val>
+                    {texted ? <span className="flex items-center gap-2.5"><Check size={24} strokeWidth={3} className="shrink-0 text-[var(--color-sage)]" aria-hidden /> Got your text</span> : `Scan the QR code and send a text to ${PERSONA.name} to complete your membership.`}
+                  </p>
+                ) : (
+                  <p className="flex items-center gap-2 text-[15px] font-medium">
+                    <MessageCircle size={17} strokeWidth={1.6} className="text-[var(--color-brass)]" aria-hidden /> Text {PERSONA.name} anytime
+                  </p>
+                )}
+                {valNumber && !texted && (
+                  <p className="mt-3 text-[15px]">
+                    Send it from {formatPhone(mobile)}. She can&rsquo;t text you until you do.<span className="sm:hidden"> On this phone, just tap her number.</span>
+                  </p>
+                )}
+                {(!valNumber || texted) && (
+                  <p className="mt-1 text-[14px] text-[var(--color-muted)]">
+                    Save her number and text her to shop, reorder or check on a delivery. No login needed.
+                  </p>
+                )}
                 {valNumber && (
                   <a href={textHref(valNumber)} className="num mt-4 inline-block text-[28px] leading-none tracking-tight hover:text-[var(--color-brass)]">
                     +1 {formatPhone(valNumber)}
                   </a>
-                )}
-                {valNumber && (
-                  <p role="status" className="mt-4 flex items-center gap-2 text-[14px] font-medium">
-                    {texted ? <><Check size={16} strokeWidth={2.5} className="shrink-0 text-[var(--color-sage)]" aria-hidden /> Got your text</> : `Text her from ${formatPhone(mobile)} to finish joining.`}
-                  </p>
                 )}
               </div>
               {valNumber && <TextValCode number={valNumber} className="mx-auto sm:mx-0" />}

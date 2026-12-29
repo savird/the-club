@@ -1,17 +1,18 @@
 "use client";
 
 import { useRef } from "react";
-import { Minus, Plus, X } from "lucide-react";
-import { BOX, bundleFor, byId, cardBrand, facts, MEMBER_SAVE_PCT, money, SERVICE_FEE_PCT, unitPrice, type Product } from "@/lib/data";
+import { Minus, Plus, Repeat, Trash2 } from "lucide-react";
+import { BOX, SUBSCRIBE, bundleFor, byId, cardBrand, everyLabel, facts, MEMBER_SAVE_PCT, money, SERVICE_FEE_PCT, unitPrice, type Product } from "@/lib/data";
 import { canAdd, mostOf, stockOf, stockProblem } from "@/lib/stock";
+import { useSubscribeChoice } from "@/lib/subscriptions";
 import { itemTotals } from "@/lib/pricing";
 import { ProductArt } from "./ProductArt";
 import { useSession } from "@/lib/session";
 
 export type Line = { id: string; qty: number; fresh?: boolean };
 
-export function totals(lines: Line[]) {
-  const { retail, base, box, items: member, count } = itemTotals(lines);
+export function totals(lines: Line[], subscribed = false) {
+  const { retail, base, box, items: member, count } = itemTotals(lines, subscribed);
   return { retail, base, box, boxed: box > 0, toBox: Math.max(0, BOX.size - count), member, savings: Math.round((retail - member) * 100) / 100, count };
 }
 
@@ -157,7 +158,7 @@ export function CartLine({
             className="-mt-1 -mr-1 grid size-7 shrink-0 place-items-center rounded-none text-[var(--color-faint)] hover:text-[var(--color-ivory)]"
             aria-label={`Remove ${p.name}`}
           >
-            <X size={14} />
+            <Trash2 size={16} strokeWidth={1.5} aria-hidden />
           </button>
         </div>
         <div className="mt-2 flex items-end justify-between">
@@ -249,17 +250,17 @@ export function SavingsBreakdown({
       </div>
       <dl className="mt-3.5 space-y-2 border-t border-[var(--color-brass)]/20 pt-3 text-[14px]">
         <div className="flex items-center justify-between gap-3">
-          <dt className="flex items-center gap-2.5">{chip(`−${MEMBER_SAVE_PCT}%`)} Member prices</dt>
+          <dt className="flex items-center gap-2.5">{chip(`−${MEMBER_SAVE_PCT}%`)} Member Discount</dt>
           <dd className="tnum font-medium text-[var(--color-brass)]">−{money(memberOff)}</dd>
         </div>
         {t.boxed ? (
           <div className="flex items-center justify-between gap-3" data-box-line>
-            <dt className="flex items-center gap-2.5">{chip(`−${BOX.pct}%`)} Box discount</dt>
+            <dt className="flex items-center gap-2.5">{chip(`−${BOX.pct}%`)} Box Discount</dt>
             <dd className="tnum font-medium text-[var(--color-brass)]">−{money(t.box)}</dd>
           </div>
         ) : BOX.pct > 0 && (
           <div className="flex items-center justify-between gap-3 text-[var(--color-muted)]">
-            <dt className="flex items-center gap-2.5">{chip(`−${BOX.pct}%`, false)} Box discount</dt>
+            <dt className="flex items-center gap-2.5">{chip(`−${BOX.pct}%`, false)} Box Discount</dt>
             <dd className="text-[13px]">Add {t.toBox} more to unlock</dd>
           </div>
         )}
@@ -274,13 +275,49 @@ export function SavingsBreakdown({
   );
 }
 
+/** Subscribe & Save for the whole cart: whether it's on, how often, and what it takes off. The same choice as checkout's. */
+export function SubscribeChoice({ lines, className = "" }: { lines: Line[]; className?: string }) {
+  const { member } = useSession();
+  const [weeks, setWeeks] = useSubscribeChoice();
+  const saves = money(itemTotals(lines, true).subscribe);
+  return (
+    <div className={`border p-4 transition-colors ${weeks ? "border-[var(--color-ivory)] bg-[var(--color-raised-2)]" : "border-[var(--color-hairline-strong)]"} ${className}`} data-cart-subscribe={weeks ?? "off"}>
+      <label className="flex cursor-pointer items-start justify-between gap-4">
+        <span className="flex gap-3">
+          <Repeat size={17} strokeWidth={1.4} className="mt-0.5 shrink-0" aria-hidden />
+          <span>
+            <span className="display block text-[18px] leading-tight">Subscribe &amp; Save {SUBSCRIBE.pct}%</span>
+            <span className="mt-0.5 block text-[13px] leading-snug text-[var(--color-muted)]">
+              {weeks ? `${member ? "You save" : "Members save"} ${saves} today, and ${SUBSCRIBE.pct}% on every delivery.` : `Get this cart on repeat and ${member ? "save" : "members save"} ${saves} today.`}
+            </span>
+          </span>
+        </span>
+        <input type="checkbox" role="switch" className="peer sr-only" checked={weeks !== null} onChange={(e) => setWeeks(e.target.checked ? SUBSCRIBE.default_weeks : null)} />
+        <span
+          className="relative mt-0.5 h-6 w-10 shrink-0 rounded-full border border-[var(--color-hairline-strong)] transition-colors peer-checked:border-[var(--color-brass)] peer-checked:bg-[var(--color-brass)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 after:absolute after:top-[3px] after:left-[3px] after:size-4 after:rounded-full after:bg-[var(--color-muted)] after:transition-transform peer-checked:after:translate-x-4 peer-checked:after:bg-[var(--color-on-brass)]"
+          aria-hidden
+        />
+      </label>
+      {weeks && (
+        <label className="mt-3 flex items-center gap-2 text-[13px]">
+          Deliver
+          <select value={weeks} onChange={(e) => setWeeks(+e.target.value)} className="field h-9 flex-1 px-2.5 text-[13px]" aria-label="Delivery frequency">
+            {SUBSCRIBE.weeks.map((w) => <option key={w} value={w}>{everyLabel(w).toLowerCase()}</option>)}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}
+
 const AtCheckout = () => (
   <div className="text-[12px] text-[var(--color-muted)]">Tax, a {SERVICE_FEE_PCT}% service fee and your tip are added at checkout.</div>
 );
 
 export function CartSummary({ lines }: { lines: Line[] }) {
   const { member } = useSession();
-  const t = totals(lines);
+  const [weeks] = useSubscribeChoice();
+  const t = totals(lines, weeks !== null);
   if (!member)
     return (
       <dl className="space-y-2.5 text-[14px]">
@@ -305,7 +342,7 @@ export function CartSummary({ lines }: { lines: Line[] }) {
         <dt className="text-[var(--color-muted)]">Retail value</dt>
         <dd className="tnum text-[var(--color-muted)] line-through">{money(t.retail)}</dd>
       </div>
-      <SavingsBreakdown lines={lines} />
+      <SavingsBreakdown lines={lines} subscribe={weeks ? { pct: SUBSCRIBE.pct, amount: itemTotals(lines, true).subscribe } : undefined} />
       <div className="flex justify-between">
         <dt className="text-[var(--color-muted)]">Delivery</dt>
         <dd>Free</dd>

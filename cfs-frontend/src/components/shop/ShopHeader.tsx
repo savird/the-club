@@ -132,8 +132,12 @@ function AccountMenu() {
             <p className="text-[13px] leading-relaxed text-[var(--color-muted)]">We can&rsquo;t load your account right now. Trying again.</p>
           ) : (
             <>
-              <Link href={signInHref} onClick={() => setOpen(false)} className="btn btn-primary w-full">
-                Sign in
+              <p className="display text-[22px] leading-tight">Sign In or Create Account</p>
+              <Link href={signInHref} onClick={() => setOpen(false)} className="btn btn-primary mt-4 w-full">
+                Sign In
+              </Link>
+              <Link href="/join" onClick={() => setOpen(false)} className="btn btn-outline mt-2 w-full">
+                Create Account
               </Link>
               <p className="mt-4 text-[13px] leading-relaxed text-[var(--color-muted)]">
                 New here? Keep browsing and fill your cart. You&rsquo;ll join Val at checkout and unlock member prices.

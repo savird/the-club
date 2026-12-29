@@ -51,7 +51,7 @@ async function checkout(name, m, viewport) {
   const arrives = (rows, items) => Math.round(rows.reduce((n, [kind, , v]) => n + (kind === "item" ? v : -v), 0) * 100) === Math.round(items * 100);
   let l = await lines();
   let rows = await breakdown();
-  ok(rows.filter(([k]) => k === "item").length === CART.length && rows.some(([, t]) => /^Member prices/.test(t)) && rows.some(([, t]) => /^Box discount/.test(t)) && arrives(rows, l.items), `${name}: the items and discounts shown add up to the items' price (${rows.map(([, t, v]) => `${t} ${v}`).join("; ")})`);
+  ok(rows.filter(([k]) => k === "item").length === CART.length && rows.some(([, t]) => /^Member Discount/.test(t)) && rows.some(([, t]) => /^Box Discount/.test(t)) && arrives(rows, l.items), `${name}: the items and discounts shown add up to the items' price (${rows.map(([, t, v]) => `${t} ${v}`).join("; ")})`);
   ok(l.items === 69.3 && l.fee === 3.47 && l.tip === 12.47 && l.tax === 17.39 && l.total === 102.63, `${name}: shows the approved amounts`);
   ok((await p.getByRole("tablist", { name: "Delivery day" }).getByRole("tab").allInnerTexts()).join() === "Today" && (await p.locator('[data-val^="slot-"]').allInnerTexts()).join() === "11am - 1pm" && (await p.locator('input[name="slot"]').isChecked()), `${name}: the only delivery window is Today, 11am - 1pm, already picked`);
   const text = await p.locator("main").innerText();

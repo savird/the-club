@@ -16,7 +16,7 @@ const sms = await fetch(`${A}/sms/status`).then((r) => r.json()).catch(() => ({}
 if (sms.active && !sms.dry_run) { console.log("This backend can send real texts. Use a throwaway one."); process.exit(1); }
 const { catalog, settings } = await fetch(`${A}/data`).then((r) => r.json());
 const selling = catalog.filter((p) => !p.retired);
-const OLD = /val['’]s club|the club|\bnora\b|copper ?state|shop the house|member discount|box of \d/i;
+const OLD = /val['’]s club|the club|\bnora\b|copper ?state|shop the house|box of \d/i;
 const SIZES = [[375, 667], [375, 812], [768, 1024], [1440, 900]];
 const b = await chromium.launch({ channel: "chrome" });
 
@@ -172,8 +172,8 @@ async function checkout() {
     const [G, F] = ["edb-003", "flw-001"].map((id) => catalog.find((x) => x.id === id));
     const c = (v) => Math.round(v * 100);
     const retail = c(G.retail_price) + 2 * c(F.retail_price), member = c(G.member_price) + 2 * c(F.member_price), box = Math.floor((member * settings.box.pct + 50) / 100);
-    ok((await row("Member prices").innerText()).includes(((retail - member) / 100).toFixed(2)), `${n}: "Member prices" takes off ${(retail - member) / 100}`);
-    ok((await row("Box discount").innerText()).includes((box / 100).toFixed(2)), `${n}: "Box discount" takes off ${box / 100}`);
+    ok((await row("Member Discount").innerText()).includes(((retail - member) / 100).toFixed(2)), `${n}: "Member Discount" takes off ${(retail - member) / 100}`);
+    ok((await row("Box Discount").innerText()).includes((box / 100).toFixed(2)), `${n}: "Box Discount" takes off ${box / 100}`);
     await p.getByLabel("Promo code").pressSequentially("pilot");
     ok((await p.getByLabel("Promo code").inputValue()) === "PILOT", `${n}: the code shows in capitals`);
     await p.getByRole("button", { name: "Apply" }).click();

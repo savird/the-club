@@ -17,10 +17,10 @@ try {
   await ctx.addCookies([{ name: "val_admin", value: team["x-admin-session"], url: U }]);
   const p = await ctx.newPage(); p.setDefaultTimeout(15000); p.on("pageerror", (e) => ok(false, `page error: ${e.message}`));
   await p.goto(`${U}/admin/discounts`);
-  await p.getByLabel("Box discount").waitFor();
-  ok((await p.getByLabel("Member prices").inputValue()) === "30" && (await p.getByLabel("Box discount").inputValue()) === "10" && (await p.getByLabel("Subscribe & Save").inputValue()) === "5", "the page starts at 30, 10 and 5");
+  await p.getByLabel("Box Discount").waitFor();
+  ok((await p.getByLabel("Member Discount").inputValue()) === "30" && (await p.getByLabel("Box Discount").inputValue()) === "10" && (await p.getByLabel("Subscribe & Save").inputValue()) === "5", "the page starts at 30, 10 and 5");
   ok((await p.getByLabel("Code", { exact: true }).inputValue()) === "PILOT", "and lists PILOT");
-  await p.getByLabel("Box discount").fill("20");
+  await p.getByLabel("Box Discount").fill("20");
   await p.getByRole("button", { name: "Add a code" }).click();
   await p.getByLabel("Code", { exact: true }).last().fill("friends");
   await p.getByRole("button", { name: "Add a code" }).click();
@@ -29,12 +29,12 @@ try {
   if (OUT) await p.screenshot({ path: `${OUT}/discounts-computer.png`, fullPage: true });
   await p.getByRole("button", { name: "Save", exact: true }).click();
   await p.getByText("Saved. The website shows it within a minute.").waitFor();
-  await p.reload(); await p.getByLabel("Box discount").waitFor();
-  ok((await p.getByLabel("Box discount").inputValue()) === "20" && (await p.locator("[data-code-row]").count()) === 3, "saved: still there after a reload");
-  await p.getByLabel("Box discount").fill("95"); await p.getByRole("button", { name: "Save", exact: true }).click(); await p.waitForTimeout(500);
+  await p.reload(); await p.getByLabel("Box Discount").waitFor();
+  ok((await p.getByLabel("Box Discount").inputValue()) === "20" && (await p.locator("[data-code-row]").count()) === 3, "saved: still there after a reload");
+  await p.getByLabel("Box Discount").fill("95"); await p.getByRole("button", { name: "Save", exact: true }).click(); await p.waitForTimeout(500);
   ok((await fetch(`${A}/data`).then((r) => r.json())).settings.box.pct === 20, "95% isn't taken");
   await p.setViewportSize({ width: 390, height: 844 });
-  await p.reload(); await p.getByLabel("Box discount").waitFor();
+  await p.reload(); await p.getByLabel("Box Discount").waitFor();
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "fits a phone");
   if (OUT) await p.screenshot({ path: `${OUT}/discounts-phone.png`, fullPage: true });
 
@@ -43,7 +43,7 @@ try {
   await fetch(`${A}/cart`, { method: "PUT", headers: { "Content-Type": "application/json", ...who.headers }, body: JSON.stringify({ lines: [{ id: "edb-003", qty: 3 }] }) });
   const mine = await b.newContext({ viewport: { width: 1440, height: 1000 } }); await signInAs(mine, U, who);
   const c = await mine.newPage(); c.setDefaultTimeout(15000);
-  const box = () => c.locator('[data-breakdown="discount"]', { hasText: "Box discount" }).innerText().catch(() => "");
+  const box = () => c.locator('[data-breakdown="discount"]', { hasText: "Box Discount" }).innerText().catch(() => "");
   let line = "";
   for (let i = 0; i < 9 && !/20%/.test(line); i++) { if (i) await c.waitForTimeout(8000); await c.goto(`${U}/checkout?nogate`); await c.locator('[data-breakdown="discount"]').first().waitFor(); line = await box(); }
   ok(/20% off/.test(line), `checkout uses the new box discount (${line.replace(/\s+/g, " ")})`);

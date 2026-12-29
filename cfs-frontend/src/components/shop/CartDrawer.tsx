@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShoppingBag, X } from "lucide-react";
-import { BoxMeter, CartLine, CartSummary, totals } from "@/components/cart";
+import { BoxMeter, CartLine, CartSummary, SubscribeChoice, totals } from "@/components/cart";
 import { BOX, money } from "@/lib/data";
 import { useSession } from "@/lib/session";
+import { useSubscribeChoice } from "@/lib/subscriptions";
 import { Monogram } from "@/components/brand";
 import { useShop } from "./ShopState";
 
@@ -14,7 +15,8 @@ export function CartDrawer() {
   const { lines, cartUnknown, setQty, remove, cartOpen, setCartOpen, setChatOpen } = useShop();
   const router = useRouter();
   const { member } = useSession();
-  const t = totals(lines);
+  const [weeks] = useSubscribeChoice();
+  const t = totals(lines, weeks !== null);
   const boxNote = t.boxed ? `box ${BOX.pct}% off` : t.toBox > 0 ? `add ${t.toBox} more for ${BOX.pct}% off` : "";
   const savingsLine = [member ? `You save ${money(t.savings)}` : `Members pay ${money(t.member)}`, boxNote].filter(Boolean).join(" · ");
 
@@ -104,6 +106,7 @@ export function CartDrawer() {
                   </p>
                 </div>
               )}
+              <SubscribeChoice lines={lines} className="mb-3" />
               <BoxMeter lines={lines} className="mb-5" />
               <CartSummary lines={lines} />
             </section>

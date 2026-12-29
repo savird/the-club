@@ -24,7 +24,7 @@ for (const [size, viewport] of Object.entries({ phone: { width: 390, height: 844
   await p.getByText("ID verified").waitFor();
   await p.getByRole("button", { name: "Continue" }).click();
   const start = p.getByRole("button", { name: /Start membership/ });
-  await p.getByText(`Text her from ${shown} to finish joining.`).waitFor();
+  await p.getByText(`Send it from ${shown}. She can’t text you until you do.`).waitFor();
   ok(await p.getByText("+1 (602) 555-0100").isVisible(), `${size}: Val's number is shown`);
   ok(await start.isDisabled(), `${size}: can't finish before the text`);
   await text(`+1${newPhone()}`);
@@ -40,4 +40,5 @@ for (const [size, viewport] of Object.entries({ phone: { width: 390, height: 844
   const me = async () => { for (let i = 0; i < 50; i++) { const a = await p.evaluate(() => fetch("/api/account/me").then((r) => r.ok && r.json())); if (a?.account) return a; await p.waitForTimeout(200); } };
   ok((await me())?.account?.phone === shown, `${size}: the account is made with that number, and signed in`);
 }
-await b.close();
+await Promise.race([b.close(), new Promise((r) => setTimeout(r, 5000))]); // Chrome can hang while closing
+process.exit();

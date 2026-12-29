@@ -9,7 +9,8 @@ import { useCall } from "@/components/useCall";
 import { ensureGuest } from "@/lib/guest";
 import { sentenceSplitter, speechChunks, useVoice, type Spoken } from "./voice";
 import { liveSupported, useLiveVoice } from "./live";
-import { PERSONA, bundleFor, byId, cardBrand, facts, money } from "@/lib/data";
+import { PERSONA, SUBSCRIBE, bundleFor, byId, cardBrand, everyLabel, facts, money } from "@/lib/data";
+import { chooseSubscribe } from "@/lib/subscriptions";
 import { canAdd, stockLabel } from "@/lib/stock";
 import type { ValEvent, Pick } from "@/lib/agent/events";
 import { ValAvatar } from "@/components/brand";
@@ -251,6 +252,15 @@ export function ValChat() {
         later(() => moveCart(e));
         break;
       }
+      case "subscribe":
+        ensureLiveBubble();
+        liveNewPara.current = true;
+        later(() => {
+          chooseSubscribe(e.weeks);
+          patchVal((parts) => [...parts, ...subscribeLine(e.weeks)]);
+          bumpCart();
+        });
+        break;
       case "call":
         ensureLiveBubble();
         liveNewPara.current = true;
@@ -316,6 +326,12 @@ export function ValChat() {
   const cartLabel = (e: CartEvent) => {
     const name = byId(e.id).name;
     return e.op === "add" ? `Added ${name}${e.qty > 1 ? ` × ${e.qty}` : ""}` : e.op === "set" ? `${name} set to ${e.qty}` : `Removed ${name}`;
+  };
+
+  /** Val switched Subscribe & Save on or off: say so in the chat, with a picture from the cart. */
+  const subscribeLine = (weeks: number | null): Part[] => {
+    const id = linesRef.current[0]?.id;
+    return id ? [{ k: "status", id, text: weeks ? `Subscribe & Save on · ${everyLabel(weeks).toLowerCase()} · ${SUBSCRIBE.pct}% off` : "Subscribe & Save off" }] : [];
   };
 
   /** A cart move Val made, animated from her card (or status line) into the cart. */
@@ -467,6 +483,14 @@ export function ValChat() {
           later(() => moveCart(e));
           break;
         }
+        case "subscribe":
+          breakPara();
+          later(() => {
+            chooseSubscribe(e.weeks);
+            patchVal((parts) => [...parts, ...subscribeLine(e.weeks)]);
+            bumpCart();
+          });
+          break;
         case "call":
           breakPara();
           show(() => patchVal((parts) => [...parts, { k: "call", id: e.id, text: e.text }]));

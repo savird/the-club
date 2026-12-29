@@ -98,6 +98,18 @@ _TOOLS = [
         "input_schema": {"type": "object", "properties": {}},
     },
     {
+        "name": "subscribe_and_save",
+        "description": "Website and voice only, not text messages. Switch Subscribe & Save on or off for the whole cart: everything in it repeats on one schedule, at a discount today and on every delivery. Call it only when the shopper has said yes (or asks to stop). It shows in their cart and at checkout, and starts when the order is placed. Returns what it saves on this cart.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "on": {"type": "boolean"},
+                "weeks": {"type": "integer", "enum": shop.SETTINGS["subscribe"]["weeks"], "description": "Weeks between deliveries. Leave out for every 4 weeks."},
+            },
+            "required": ["on"],
+        },
+    },
+    {
         "name": "get_member_profile",
         "description": "Return the member's name, plan, saved delivery addresses, past orders (with product ids) and the_usual (their most recent order, ready to add; null when they haven't ordered yet).",
         "input_schema": {"type": "object", "properties": {}},
@@ -207,6 +219,11 @@ class _CallId(BaseModel):
     call_id: str = Field(min_length=1, max_length=40)
 
 
+class _Subscribe(BaseModel):
+    on: bool
+    weeks: int | None = None
+
+
 class _Empty(BaseModel):
     pass
 
@@ -219,6 +236,7 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "remove_from_cart": _Id,
     "update_quantity": _Item,
     "view_cart": _Empty,
+    "subscribe_and_save": _Subscribe,
     "get_member_profile": _Empty,
     "get_bundles": _Empty,
     "go_to_checkout": _Checkout,
@@ -235,6 +253,12 @@ class Outcome(BaseModel):
 
 def _json(v: Any) -> Outcome:
     return Outcome(content=json.dumps(v))
+
+
+def _offer(cart: list[shop.Line]) -> dict[str, Any]:
+    """What Subscribe & Save would do for this cart."""
+    t = shop.order_totals(cart, subscribed=True)
+    return {"pct": shop.SETTINGS["subscribe"]["pct"], "saves_today": t["subscribe"], "items_total_with_it": t["items"]}
 
 
 def _missing(pid: str) -> Outcome:
@@ -291,7 +315,10 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
                     cart.append({"id": it["id"], "qty": it["qty"]})
                 emit({"t": "cart", "op": "add", "id": it["id"], "qty": it["qty"]})
                 added.append(f"{p['name']} × {it['qty']}")
-            return Outcome(content=json.dumps({"added": added, "problems": problems, "cart": shop.cart_view(cart)}),
+            out = {"added": added, "problems": problems, "cart": shop.cart_view(cart)}
+            if added and not phone:
+                out["subscribe_and_save"] = _offer(cart)
+            return Outcome(content=json.dumps(out),
                            is_error=not added)
         case "remove_from_cart":
             line = next((l for l in cart if l["id"] == a["id"]), None)
@@ -309,6 +336,21 @@ def run_tool(name: str, raw: Any, cart: list[shop.Line], emit: Emit, member: boo
             line["qty"] = a["qty"]
             emit({"t": "cart", "op": "set", "id": a["id"], "qty": a["qty"]})
             return _json({"updated": a["id"], "qty": a["qty"], "cart": shop.cart_view(cart)})
+        case "subscribe_and_save":
+            if phone:
+                return Outcome(content="That can't be done by text. They can switch on Subscribe & Save in the cart or at checkout on the website.", is_error=True)
+            sub = shop.SETTINGS["subscribe"]
+            if not a["on"]:
+                emit({"t": "subscribe", "weeks": None})
+                return _json({"subscribe_and_save": "off"})
+            if not cart:
+                return Outcome(content="The cart is empty. Add something first.", is_error=True)
+            weeks = a["weeks"] or sub["default_weeks"]
+            if weeks not in sub["weeks"]:
+                return Outcome(content=f"Deliveries can be every {', '.join(map(str, sub['weeks']))} weeks. Ask which one.", is_error=True)
+            emit({"t": "subscribe", "weeks": weeks})
+            return _json({"subscribe_and_save": "on", "every_weeks": weeks, **_offer(cart),
+                          "note": "It covers the whole cart and starts when they place this order." + ("" if member else " They join at checkout first; the savings are off member prices.")})
         case "view_cart":
             return _json(shop.cart_view(cart))
         case "get_member_profile":

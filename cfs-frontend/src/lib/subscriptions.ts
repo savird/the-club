@@ -50,6 +50,34 @@ function subscribe(cb: () => void) {
   };
 }
 
+/* Subscribe & Save for the cart they have now: how many weeks apart, or null when it's off. One choice for the whole
+ * cart, kept for this tab, so the cart, checkout and Val all show and change the same one. */
+const CHOICE_KEY = "club-subscribe-choice";
+let choice: number | null | undefined;
+function readChoice(): number | null {
+  if (choice === undefined) {
+    try {
+      choice = Number(sessionStorage.getItem(CHOICE_KEY)) || null;
+    } catch {
+      choice = null;
+    }
+  }
+  return choice && SUBSCRIBE.weeks.includes(choice) ? choice : null;
+}
+export function chooseSubscribe(weeks: number | null) {
+  choice = weeks;
+  try {
+    if (weeks) sessionStorage.setItem(CHOICE_KEY, String(weeks));
+    else sessionStorage.removeItem(CHOICE_KEY);
+  } catch {}
+  window.dispatchEvent(new Event(CHOICE_KEY));
+}
+const onChoice = (cb: () => void) => {
+  window.addEventListener(CHOICE_KEY, cb);
+  return () => window.removeEventListener(CHOICE_KEY, cb);
+};
+export const useSubscribeChoice = () => [useSyncExternalStore(onChoice, readChoice, () => null), chooseSubscribe] as const;
+
 /** YYYY-MM-DD for today plus `days`, in local time. */
 export function isoIn(days: number, from = new Date()) {
   const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + days);
