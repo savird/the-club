@@ -139,9 +139,6 @@ function AccountMenu() {
               <Link href="/join" onClick={() => setOpen(false)} className="btn btn-outline mt-2 w-full">
                 Create Account
               </Link>
-              <p className="mt-4 text-[13px] leading-relaxed text-[var(--color-muted)]">
-                New here? Keep browsing and fill your cart. You&rsquo;ll join Val at checkout and unlock the Member Discount.
-              </p>
             </>
           )}
         </div>
