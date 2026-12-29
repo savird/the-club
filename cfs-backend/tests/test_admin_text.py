@@ -1,5 +1,8 @@
 """Admin by text, end to end: every message goes in as a post to the webhook that real texts arrive on.
 Made-up 555 numbers, the in-memory store and dry-run texting: nothing is texted, called or charged."""
+import base64
+import functools
+import hmac
 import json
 import logging
 import os
@@ -11,7 +14,7 @@ from unittest import mock
 
 from app import stock
 from app.agent import shop
-from app.channels import admin_ai, admin_text, ezepay, sendblue_sms, sms_bridge, team
+from app.channels import admin_ai, admin_text, ezepay, sendblue_sms, sms_bridge, team, twilio_sms
 from app.store import accounts, admin_log, admin_pins, admins, call_log, cart_codes, cart_store, drivers, guests, kv, messages, orders, pilot, shifts
 from tests import people, test_admin_access, test_calls
 from tests.fake_phone import Phone
@@ -176,6 +179,121 @@ class Access(Base):
         with mock.patch.object(kv, "fetch", side_effect=kv.Unavailable("down")):
             api.post(f"/sms/sendblue?key={sendblue_sms.webhook_key()}", json={"from_number": OWNER, "content": "admin", "message_handle": "z1"})
         self.assertEqual((self.shopping, self.sent(OWNER)), ([], []))
+
+
+class NumberFirst(Base):
+    """Being on the team list decides everything, on every text. The PIN only comes after."""
+
+    def test_an_unlisted_number_is_only_ever_a_customer(self):
+        o = self.order()
+        self.enter()  # an owner being signed in changes nothing for anyone else
+        said = ["admin", PIN, f"admin {PIN}", "help", "orders", f"cancel {o['id']}", "YES"]
+        self.assertEqual([self.say(MEMBER, t) for t in said], [""] * len(said))  # no PIN prompt, no hint
+        self.assertEqual(self.shopping, [(MEMBER, t) for t in said])  # Val got each one, like any text
+        self.assertEqual([self.say(STRANGER, t) for t in said], [""] * len(said))
+        self.assertEqual([k for k in kv._mem if "6025550150" in k and ":admin:" in k or "6025550199" in k], [])
+        self.assertEqual((orders.get(o["id"])["status"], {e["name"] for e in admin_log.recent()}), ("confirmed", {"Owner"}))
+
+    def test_guessing_from_an_unlisted_number_teaches_nothing(self):
+        for _ in range(8):
+            self.say(MEMBER, "admin"), self.say(MEMBER, WRONG)
+        self.assertEqual(self.sent(MEMBER), [])  # never told it's wrong, or locked
+
+    def test_removal_ends_it_on_the_next_text_and_voids_what_was_waiting(self):
+        accounts.create(STAFF, first="Sam", last="Shopper", email="s@example.com", plan="Val Monthly", id_checked_at=1.0)
+        o = self.order()
+        self.enter(STAFF)
+        link = re.search(r"#(\S+)", self.say(STAFF, "reset password for Marco"))[1]
+        self.assertIn("Reply YES", self.say(STAFF, f"cancel {o['id']}"))
+        admins.remove(STAFF)
+        for t in ("YES", "orders", "admin", PIN):
+            self.assertEqual(self.say(STAFF, t), "", t)
+        self.assertEqual([t for _, t in self.shopping], ["YES", "orders", "admin", PIN])  # a customer now, like anyone
+        self.assertEqual(api.post("/driver-password", json={"token": link, "password": "river-stone-88"}).status_code, 404)
+        admins.add(STAFF, "Sam", "staff", by="test")  # put back: nothing from before comes back with them
+        self.say(STAFF, "YES")
+        self.assertEqual(orders.get(o["id"])["status"], "confirmed")
+        self.assertEqual(api.post("/driver-password", json={"token": link, "password": "river-stone-88"}).status_code, 404)
+        self.assertIn("Set your text PIN", self.say(STAFF, "admin"))
+
+    def test_removal_while_a_question_is_waiting(self):
+        self.enter(STAFF)
+        self.assertIn("Which one?", self.say(STAFF, "add 2 gummies to Idris"))
+        admins.remove(STAFF)
+        self.say(STAFF, "1")
+        self.assertEqual(self.lines("idris"), {})
+
+    def test_a_store_error_refuses_and_never_becomes_shopping(self):
+        accounts.create(OWNER, first="Olive", last="Owner", email="o@example.com", plan="Val Monthly", id_checked_at=1.0)
+        o, real = self.order(), kv.fetch
+        self.enter()
+        had = list(self.sent(OWNER))
+        only_the_list = lambda k, *x, **kw: (_ for _ in ()).throw(kv.Unavailable("down")) if k == admins.KEY else real(k, *x, **kw)  # noqa: E731
+        for broken in (mock.Mock(side_effect=kv.Unavailable("down")), only_the_list):
+            for t in ("admin", PIN, f"packed {o['id']}", "two gummies please"):
+                with mock.patch.object(kv, "fetch", broken):
+                    api_down = test_admin_access.TestClient(test_admin_access.app, raise_server_exceptions=False)
+                    self.n += 1
+                    api_down.post(f"/sms/sendblue?key={sendblue_sms.webhook_key()}", json={"from_number": OWNER, "content": t, "message_handle": f"down{self.n}"})
+        with mock.patch.object(kv, "fetch", only_the_list):
+            sorry = self.say(MEMBER, "admin")
+        self.assertIn("something went wrong on my side", sorry)  # what any customer hears: it says nothing about admin mode
+        self.assertLessEqual(set(self.sent(OWNER)[len(had):]), {sorry})
+        self.assertEqual((self.shopping, orders.get(o["id"])["status"]), ([], "confirmed"))
+
+
+class ProviderProof(Base):
+    """A made-up webhook could claim to come from an admin's number, so nothing in one is read without proof."""
+
+    def setUp(self):
+        super().setUp()
+        self.enter()
+        self.o, self.had = self.order(), len(sms_bridge.state["outbox"])
+        self.logged = len(admin_log.recent())
+
+    def nothing_happened(self):
+        self.assertEqual((orders.get(self.o["id"])["status"], len(sms_bridge.state["outbox"]), len(admin_log.recent()), self.shopping), ("confirmed", self.had, self.logged, []))
+
+    def test_sendblue(self):
+        body = {"from_number": OWNER, "content": f"packed {self.o['id']}", "message_handle": "forged"}
+        key = sendblue_sms.webhook_key()
+        for q in ("", "?key=", "?key=wrong", f"?key={key[:-1]}", f"?key={key.upper()}x"):
+            self.assertEqual(api.post(f"/sms/sendblue{q}", json=body).status_code, 403, q)
+        with mock.patch.object(sendblue_sms, "SECRET", ""):  # not set up: nothing gets in, whatever the key
+            self.assertEqual(api.post(f"/sms/sendblue?key={key}", json=body).status_code, 403)
+        self.nothing_happened()
+        self.assertEqual(api.post(f"/sms/sendblue?key={key}", json=body).status_code, 200)  # the forgeries didn't use up its id
+        self.assertEqual(orders.get(self.o["id"])["status"], "packed")
+
+    def test_twilio(self):
+        import asyncio
+
+        site, real = "https://val.example", twilio_sms.signature_ok
+        body = {"From": OWNER, "Body": f"packed {self.o['id']}", "MessageSid": "SMx"}
+
+        def sign(b, token="t", at=site):
+            payload = at + twilio_sms.WEBHOOK_PATH + "".join(k + b[k] for k in sorted(b))
+            return base64.b64encode(hmac.new(token.encode(), payload.encode(), "sha1").digest()).decode()
+
+        def post(b, sig=None):
+            return api.post("/sms/twilio", data=b, headers={"x-club-origin": site, **({"x-twilio-signature": sig} if sig is not None else {})}).status_code
+
+        with mock.patch.object(sms_bridge, "PROVIDER", "twilio"), mock.patch.object(sms_bridge, "_inbox", asyncio.Queue()):
+            with mock.patch.object(twilio_sms, "signature_ok", functools.partial(real, token="t")):
+                forged = {**body, "From": MEMBER}
+                for sig in (None, "", "wrong", sign(body, token="other"), sign(forged), sign(body, at="https://elsewhere.example")):
+                    self.assertEqual(post(body, sig), 403, sig)  # sign(forged): a real text, with the sender changed
+                self.assertTrue(sms_bridge._inbox.empty())
+                self.assertEqual(post(body, sign(body)), 200)
+                self.assertEqual(sms_bridge._inbox.qsize(), 1)
+            with mock.patch.object(twilio_sms, "signature_ok", functools.partial(real, token="")):
+                self.assertEqual(post(body, sign(body, token="")), 403)
+        self.nothing_happened()
+
+    def test_the_test_only_way_in_is_shut_when_texting_is_real(self):
+        with mock.patch.object(sms_bridge, "DRY_RUN", False):
+            self.assertEqual(api.post("/sms/inject", json={"handle": OWNER, "text": f"packed {self.o['id']}"}).status_code, 400)
+        self.nothing_happened()
 
 
 class Safety(Base):
