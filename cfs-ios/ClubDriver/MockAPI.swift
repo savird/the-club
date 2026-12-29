@@ -22,8 +22,8 @@ final class MockAPI: DriverAPI {
                 id: o.0, status: .confirmed, steps: Steps(), customer: o.1, customer_full: o.2, address_label: o.3,
                 address_line: o.4, location: [-112.09, 33.458], pickup: Pickup(name: "Val", address: "2250 E Copper Way", location: [-112.024, 33.4373]),
                 day: "Today", slot: "6:00 – 8:00 PM",
-                items: [Item(id: "flw-001", qty: 1, name: "Desert Bloom 3.5g", brand: "Copper State", category: "Flower"),
-                        Item(id: "pre-002", qty: 2, name: "Sunset Pre-roll", brand: "Copper State", category: "Pre-rolls")],
+                items: [Item(id: "flw-001", qty: 1, name: "Desert Bloom 3.5g", brand: "Copperstate Farms", category: "Flower"),
+                        Item(id: "pre-002", qty: 2, name: "Sunset Pre-roll", brand: "Copperstate Farms", category: "Pre-rolls")],
                 units: 3, miles: o.5, minutes: Int(o.5 * 2.6 + 6), pay: Pay(base: 5.5, distance: (o.5 * 0.65 * 100).rounded() / 100, tip: o.6,
                                                                        total: ((5.5 + o.5 * 0.65 + o.6) * 100).rounded() / 100),
                 finished_at: now - Double(i))

@@ -1,10 +1,10 @@
 import Link from "next/link";
 
-/** `plain` drops the letter and keeps just the ring (used on formal documents like the trip report). */
-export function Monogram({ size = 36, plain = false }: { size?: number; plain?: boolean }) {
+/** The V mark. `plain` drops the letter and keeps just the ring (used on formal documents like the trip report). */
+export function Monogram({ size = 36, plain = false, color = "var(--color-ivory)", className }: { size?: number; plain?: boolean; color?: string; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden>
-      <circle cx="20" cy="20" r="19.25" fill="none" stroke="var(--color-ivory)" strokeWidth="0.75" />
+    <svg width={size} height={size} viewBox="0 0 40 40" className={className} aria-hidden>
+      <circle cx="20" cy="20" r="19.25" fill="none" stroke={color} strokeWidth="0.75" />
       {!plain && (
         <text
           x="20"
@@ -13,7 +13,7 @@ export function Monogram({ size = 36, plain = false }: { size?: number; plain?: 
           fontFamily="var(--font-cormorant), 'Cormorant Garamond', serif"
           fontSize="22"
           fontWeight="500"
-          fill="var(--color-ivory)"
+          fill={color}
         >
           V
         </text>
@@ -22,12 +22,13 @@ export function Monogram({ size = 36, plain = false }: { size?: number; plain?: 
   );
 }
 
-/** The wordmark: tracked Cormorant capitals. No logo tile, no icon. */
+/** The logo, everywhere it appears: the V mark and the word "Val". It takes the color of the text around it. */
 export function Wordmark({ href = "/", className = "" }: { href?: string; className?: string }) {
   return (
-    <Link href={href} className={`inline-flex items-center ${className}`} aria-label="Val's Club, home">
-      <span className="font-[family-name:var(--font-display)] text-[19px] font-medium tracking-[0.32em] whitespace-nowrap uppercase sm:text-[21px]">
-        Val&rsquo;s Club
+    <Link href={href} className={`inline-flex items-center gap-2.5 ${className}`} aria-label="Val, home">
+      <Monogram size={32} color="currentColor" className="shrink-0" />
+      <span className="font-[family-name:var(--font-display)] text-[25px] leading-none font-medium whitespace-nowrap sm:text-[27px]">
+        Val
       </span>
     </Link>
   );

@@ -192,7 +192,7 @@ function GuestStill() {
         className="group absolute inset-x-0 top-0 z-10 flex items-end justify-between gap-6 p-6 max-lg:flex-col max-lg:items-start max-lg:gap-2 text-[#111111] sm:p-8 lg:pr-[max(2rem,calc(50vw-800px+3rem))]"
       >
         <span>
-          <span className="smallcaps block text-[11px] text-[#111111]/70">Copper State Farms</span>
+          <span className="smallcaps block text-[11px] text-[#111111]/70">Copperstate Farms</span>
           <span className="display mt-1 block text-[24px] leading-tight sm:text-[28px]">From the house, grown in Arizona</span>
         </span>
         <span className="nav-link smallcaps shrink-0">Shop the house</span>
@@ -283,7 +283,7 @@ export function Storefront() {
 
         <BoxBand />
 
-        <Rail id="rail-house" title="From Copper State Farms" note="Grown and made in Arizona" href="/shop?q=Copperstate" items={house} limit={4} />
+        <Rail id="rail-house" title="From Copperstate Farms" note="Grown and made in Arizona" href="/shop?q=Copperstate" items={house} limit={4} />
 
         {/* Val: one quiet line, not a widget */}
         <section aria-label={`Ask ${PERSONA.name}`} data-reveal className="border-y border-[var(--color-hairline)] py-16 text-center sm:py-24">
