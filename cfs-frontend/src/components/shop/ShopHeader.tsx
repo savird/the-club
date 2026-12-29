@@ -240,7 +240,7 @@ function Header() {
             <ClubSeal /> {member ? `Member prices on · you save ${MEMBER_SAVE_PCT}%` : `Members save ${MEMBER_SAVE_PCT}%${unreachable ? "" : " · join at checkout"}`}
           </span>
           <div className="smallcaps flex flex-1 items-center gap-7 md:max-lg:gap-[18px] lg:gap-8 2xl:justify-center">
-            <Link href="/shop" className="nav-link shrink-0" aria-current={path === "/shop" && !active && !params.get("q") ? "page" : undefined}>
+            <Link href="/shop" className="nav-link shrink-0" aria-current={(path === "/shop" || path === "/") && !active && !params.get("q") ? "page" : undefined}>
               All
             </Link>
             {CATEGORIES.map((c) => (
