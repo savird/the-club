@@ -92,3 +92,10 @@ The user decided on 2026-12-28 to replace Upstash with Supabase: `val-dev` for P
 - Only the backend reads or writes data. Row Level Security is on everywhere and the publishable key can read nothing.
 - The browser gets a "something changed" signal through Supabase Realtime and then reads through the existing API. No customer data goes in a signal. A slow poll stays as the fallback.
 - The live site stays on Upstash until the user approves the switch. No agent connects to `val-prod` or the live Upstash.
+
+## 9. Driver page at /driver (added 2026-12-29)
+
+- Page: `/driver` and `/driver/*` are bare and open without `SITE_PASSWORD`; everything under `/api/driver` needs a driver sign-in. Site route: `GET /api/driver/road`.
+- Backend: `GET /driver/alerts/key`, `POST /driver/{did}/alerts`, `POST /driver/alerts`. Order, Board, Pay and the order statuses are unchanged, so the iOS app still decodes them.
+- Keys: `club:driver-push:<driver id>` (alerts while they're online) and `club:driver-push-key` (private signing key, made on first use; if it's lost, drivers allow alerts again).
+- The geocoder and router are in `src/lib/roads.ts`, shared with `/api/route`.
