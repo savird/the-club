@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agent import shop
-from app.channels import delivery, onfleet, sms_bridge
+from app.channels import delivery, driver_push, onfleet, sms_bridge
 from app.core import config, driver_auth, passwords, stops, trip_report
 from app.store import drivers, kv, messages, orders
 
@@ -238,9 +238,64 @@ def location(did: str, req: Spot, _me: dict = ME):
 
 @router.post("/{did}/offline")
 def offline(did: str, _me: dict = ME):
-    """The driver went offline: forget where they were."""
+    """The driver went offline: forget where they were, and stop alerts to the web page."""
     kv.put(_spot_key(did), None, 1)
+    driver_push.forget(did)
     return {"ok": True}
+
+
+# ---------- alerts for the web page (driver_push.py) ----------
+
+
+class Phone(BaseModel):
+    address: str = Field(max_length=1000)  # where the browser's maker takes pushes for this phone
+
+
+@router.get("/alerts/key")
+def alerts_key(_me: dict = Depends(driver_auth.signed_in)):
+    return {"key": driver_push.public_key()}
+
+
+@router.post("/{did}/alerts")
+def alerts_on(did: str, req: Phone, _me: dict = ME):
+    """This phone wants alerts, until the driver goes offline."""
+    if not driver_push.allowed(req.address):
+        return JSONResponse({"message": "This browser can't get alerts."}, status_code=400)
+    driver_push.add(did, req.address)
+    return {"ok": True}
+
+
+@router.post("/alerts")
+def alerts(req: Phone, me: dict = Depends(driver_auth.signed_in)):
+    """A push woke this phone: what to show, as things stand now. The words match the iOS app's (Dash.swift)."""
+    return {"alerts": [a for w in driver_push.take(me["id"], req.address) if (a := _alert(w["kind"], w["order"], me["id"]))]}
+
+
+def _alert(kind: str, oid: str, did: str) -> dict | None:
+    o = orders.get(oid)
+    if not o:
+        return None
+    has = (o.get("driver") or {}).get("id")
+    if kind == "offer":
+        if has or o["status"] not in ("confirmed", "packed") or not orders.payable(o):
+            return {"id": f"offer-{oid}", "title": "That order was taken", "body": "Another one will come along."}
+        v = _offer(o)
+        by = v["slot"].replace("-", "–").split("–")[-1].strip() or "ASAP"
+        return {"id": f"offer-{oid}", "title": f"New order · ${v['pay']['total']:.2f}", "body": f"{v['miles']:g} mi, deliver by {by}. Open Val Driver to accept."}
+    if kind == "gone":
+        if has == did and o["status"] != "canceled":
+            return None  # they have it again
+        what = "was canceled" if o["status"] == "canceled" else "was taken off you by the team"
+        return {"id": f"gone-{oid}", "title": f"Order {oid} {what}", "body": "Open Val Driver for what to do next."}
+    if has != did:
+        return None
+    v = _view(o)
+    if kind == "given":
+        return {"id": f"given-{oid}", "title": "New order from the team", "body": f"{oid} for {v['customer']}. Head to Val."}
+    chat = messages.waiting([oid])[oid]
+    if not chat["unread"]:
+        return None
+    return {"id": f"chat-{oid}", "title": f"Message from {v['customer'].split()[0]}", "body": chat["last_message"] or "Open Val Driver to read it."}
 
 
 class IdCheck(BaseModel):
@@ -345,6 +400,8 @@ async def step(did: str, oid: str, req: Step, d: dict = ME):
             except onfleet.OnfleetError:
                 pass
         o = await delivery.move(oid, driver=None, set_driver=True)
+        if o:
+            await asyncio.to_thread(driver_push.offer, o, did)
         return {"ok": True, "order": _view(o)}
 
     if req.action == "at_store":

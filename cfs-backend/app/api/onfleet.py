@@ -15,7 +15,7 @@ import logging
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from app.channels import delivery, onfleet
+from app.channels import delivery, onfleet, team
 from app.store import drivers, orders
 
 log = logging.getLogger("val")
@@ -72,7 +72,9 @@ async def webhook(request: Request):
             if wid and not driver:
                 note("Assigned in Onfleet to someone who isn't linked to a Val driver. Link them under Drivers, or assign it here.")
                 return {"ok": True, "applied": False}
-            await delivery.move(o["id"], driver=driver, set_driver=True)
+            now = await delivery.move(o["id"], driver=driver, set_driver=True)
+            if now:
+                await team.tell_drivers(o, now)
             if driver:
                 await delivery.send_order(driver["id"])
     elif trigger == DELETED:

@@ -6,7 +6,7 @@ allows it, and raises admins.Refused, or TeamError with words for the person ask
 import asyncio
 from typing import Any, Callable
 
-from app.channels import delivery, onfleet
+from app.channels import delivery, driver_push, onfleet
 from app.core import passwords
 from app.store import admins, live, orders
 from app.store import drivers as driver_list
@@ -29,6 +29,17 @@ class TeamError(Exception):
 def drivers() -> list[dict]:
     """Who can be given a delivery: every driver staff have added and not disabled."""
     return driver_list.active()
+
+
+async def tell_drivers(was: dict[str, Any], o: dict[str, Any]) -> None:
+    """The team moved an order: alert the driver who lost it, the one who got it, or everyone who could take it."""
+    before, after = (was.get("driver") or {}).get("id"), (o.get("driver") or {}).get("id")
+    if before and (before != after or (o["status"] == "canceled" and was["status"] != "canceled")):
+        await asyncio.to_thread(driver_push.gone, before, o["id"])
+    if after and before != after and o["status"] in ("confirmed", "packed", "out"):
+        await asyncio.to_thread(driver_push.given, after, o["id"])
+    if before and not after:
+        await asyncio.to_thread(driver_push.offer, o, before)
 
 
 async def change_order(admin: dict[str, Any], oid: str, *, status: str | None = None, driver_id: str | None = None,
@@ -64,6 +75,7 @@ async def change_order(admin: dict[str, Any], oid: str, *, status: str | None = 
     o = await delivery.move(oid, status=status, driver=driver, set_driver=set_driver, notify=notify)
     if not o:
         raise TeamError(404, "No such order.")
+    await tell_drivers(current, o)
     if set_driver and driver:
         await delivery.send_order(driver["id"])
     if status == "delivered":

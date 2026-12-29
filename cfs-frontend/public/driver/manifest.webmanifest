@@ -1,0 +1,15 @@
+{
+  "name": "Val Driver",
+  "short_name": "Val Driver",
+  "id": "/driver",
+  "start_url": "/driver",
+  "scope": "/driver",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf9f6",
+  "theme_color": "#faf9f6",
+  "icons": [
+    { "src": "/driver/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/driver/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -24,3 +24,7 @@ if os.environ.get("VAL_TEST_STORE") == "postgres":  # the same tests, with a thr
     from tests import pg  # noqa: E402
 
     pg.behind_everything()
+
+from app.channels import driver_push  # noqa: E402
+
+driver_push._post = lambda address, auth: 201  # no test ever calls Google, Apple or Mozilla

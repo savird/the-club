@@ -5,15 +5,19 @@ import { NextResponse, type NextRequest } from "next/server";
 const PHONE_PAGE = "/id";
 const FOR_PHONES = [PHONE_PAGE, "/api/account/id/phone/open", "/api/account/id/phone/photos"];
 
+/** The driver page (src/app/driver) has its own sign-in, like the iPhone app, so it doesn't ask for the site password
+ *  and comes without the shop. Its worker, icons and manifest are under /driver/. */
+const isDriver = (path: string) => path === "/driver" || path.startsWith("/driver/");
+
 /**
  * Optional password for the hosted demo. Set SITE_PASSWORD (and optionally SITE_USER, default
  * "club") on the host and the browser asks for them once. Unset locally, so nothing changes here.
  */
 export function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
-  if (FOR_PHONES.includes(path)) {
+  if (FOR_PHONES.includes(path) || isDriver(path)) {
     const headers = new Headers(req.headers);
-    if (path === PHONE_PAGE) headers.set("x-val-bare", "1"); // the root layout looks for it
+    if (path === PHONE_PAGE || isDriver(path)) headers.set("x-val-bare", "1"); // the root layout looks for it
     return NextResponse.next({ request: { headers } });
   }
   const password = process.env.SITE_PASSWORD;

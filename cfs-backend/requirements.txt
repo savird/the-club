@@ -7,3 +7,4 @@ zxing-cpp>=2.2
 pillow>=10
 psycopg[binary]>=3.3,<4
 websockets>=14
+cryptography>=44

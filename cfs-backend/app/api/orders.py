@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from app.agent import shop
 from app.agent.turn import CartLine
 from app.api import driver
-from app.channels import ordering, sms_bridge
+from app.channels import driver_push, ordering, sms_bridge
 from app.core import admin_auth, member_auth, trip_report
 from app.store import admins, messages, orders
 
@@ -128,9 +128,11 @@ def orders_message(oid: str, req: driver.Message, k: str = "", me: dict | None =
     if not o:
         return NOT_YOURS
     try:
-        messages.send(o, "member", (o.get("customer") or {}).get("first") or "Member", req.text, req.key)
+        _, new = messages.send(o, "member", (o.get("customer") or {}).get("first") or "Member", req.text, req.key)
     except messages.Refused as e:
         return JSONResponse({"message": str(e)}, status_code=409)
+    if new and not messages.watching(oid, "driver"):
+        driver_push.message(o)
     return {"messages": messages.read(oid, "member"), "open": True}
 
 

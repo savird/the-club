@@ -5,7 +5,7 @@ import logging
 from typing import Any
 
 from app.agent import shop
-from app.channels import onfleet, sms_bridge
+from app.channels import driver_push, onfleet, sms_bridge
 from app.core import stops
 from app.store import accounts, cart_store, drivers, orders
 
@@ -23,6 +23,7 @@ def _items(o: dict) -> list[str]:
 async def dispatch(o: dict[str, Any]) -> dict[str, Any]:
     """A paid order: create its Onfleet task. Never blocks the order; a failure is recorded on it.
     An order waiting on its eZePay payment isn't sent yet; the payment's postback sends it."""
+    await asyncio.to_thread(driver_push.offer, o)
     if not onfleet.ENABLED or not orders.payable(o) or o["status"] in ("delivered", "canceled") or (o.get("onfleet") or {}).get("task"):
         return o
     try:

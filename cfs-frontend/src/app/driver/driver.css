@@ -1,0 +1,116 @@
+/* The driver page (/driver): the iPhone app's look (cfs-ios/ClubDriver/Theme.swift). Drivers read it in full sun and at
+   night, so its colors are stronger than the shop's. Plain points there are px here. */
+.driver-app {
+  --color-canvas: #faf9f6;
+  --color-plate: #ece8e1;
+  --color-ink: #111111;
+  --color-ivory: #111111;
+  --color-muted: #4a453d;
+  --color-faint: #565047;
+  --color-copper: #a14722;
+  --copper-fill: #a14722;
+  --copper-deep: #7f3618;
+  --color-sage: #4c5e42;
+  --sage-fill: #4c5e42;
+  --color-clay: #8e3b28;
+  --clay-fill: #8e3b28;
+  --color-hairline: rgb(17 17 17 / 0.16);
+  --color-hairline-strong: rgb(17 17 17 / 0.5);
+  --d-group: #ffffff;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  background: var(--color-plate);
+  color: var(--color-ink);
+  font: 400 15px/1.2 -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Segoe UI", sans-serif;
+  letter-spacing: normal;
+  font-feature-settings: normal;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+:root[data-theme="dark"] .driver-app {
+  --color-canvas: #111111;
+  --color-plate: #1c1c1c;
+  --color-ink: #f3f0e9;
+  --color-ivory: #f3f0e9;
+  --color-muted: #c4bdb2;
+  --color-faint: #b0a99e;
+  --color-copper: #e8926a;
+  --color-sage: #a9ba9d;
+  --color-clay: #f0a08c;
+  --color-hairline: rgb(243 240 233 / 0.16);
+  --color-hairline-strong: rgb(243 240 233 / 0.5);
+  --d-group: #636366;
+}
+/* before the page's script has read the choice: as the phone is */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .driver-app { --color-canvas: #111111; --color-plate: #1c1c1c; --color-ink: #f3f0e9; --color-ivory: #f3f0e9; }
+}
+html:has(.driver-app) { overscroll-behavior: none; transition: none; }
+.driver-app p, .driver-app h1, .driver-app h2 { text-wrap: wrap; }
+.driver-app .display { letter-spacing: normal; line-height: 1.2; }
+.driver-app input, .driver-app textarea { -webkit-user-select: text; user-select: text; }
+.driver-app :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+
+.d-phone { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 480px; height: 100%; overflow: hidden; background: var(--color-canvas); }
+.d-caps { font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; }
+
+.d-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 54px; font-size: 16px; font-weight: 600; }
+.d-btn:disabled, .d-slide[aria-disabled="true"] { opacity: 0.4; }
+.d-primary { background: var(--copper-fill); color: #fff; }
+.d-primary:active:not(:disabled) { background: var(--copper-deep); }
+.d-dark { background: var(--color-ink); color: var(--color-canvas); }
+.d-dark:active:not(:disabled) { opacity: 0.8; }
+.d-outline { border: 1px solid var(--color-hairline-strong); font-weight: 500; color: var(--color-ink); }
+.d-outline:active:not(:disabled) { background: color-mix(in srgb, var(--color-ink) 6%, transparent); }
+.d-compact { width: auto; min-height: 38px; padding: 0 14px; font-size: 14px; }
+.d-text { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 0 auto; font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+.d-text:active { opacity: 0.6; }
+.d-text:disabled { opacity: 0.4; }
+
+/* the bottom sheet under the map */
+.d-under { position: relative; z-index: 10; flex: 1; min-height: 0; margin-top: -24px; background: var(--color-canvas); box-shadow: 0 -8px 28px rgb(0 0 0 / 0.18); }
+.d-under::before { content: ""; position: absolute; z-index: 1; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--color-hairline-strong); }
+.d-scroll { height: 100%; overflow: hidden auto; overscroll-behavior: contain; padding: 26px 20px 24px; }
+
+/* sheets that slide up over the page */
+.d-scrim { position: absolute; inset: 0; z-index: 40; display: flex; align-items: flex-end; background: rgb(0 0 0 / 0.3); animation: d-fade 200ms both; }
+.d-sheet { display: flex; flex-direction: column; width: 100%; background: var(--color-canvas); border-radius: 34px 34px 0 0; overflow: hidden; animation: d-up 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.d-alert { width: min(300px, calc(100% - 48px)); margin: auto; padding: 22px 18px 16px; border-radius: 32px; background: var(--color-canvas); box-shadow: 0 16px 50px rgb(0 0 0 / 0.25); animation: d-pop 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.d-pill { flex: 1; min-height: 48px; border-radius: 24px; background: color-mix(in srgb, var(--color-ink) 9%, transparent); font-size: 17px; font-weight: 500; }
+.d-menu { position: absolute; z-index: 30; right: 0; top: 100%; width: 210px; padding: 8px; border-radius: 26px; background: var(--color-canvas); box-shadow: 0 10px 40px rgb(0 0 0 / 0.28); animation: d-pop 160ms both; transform-origin: top right; }
+
+.d-step { animation: d-step 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.d-pulse::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--color-sage); animation: d-pulse 1.2s ease-out infinite; }
+.d-spin { width: 20px; height: 20px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: d-spin 0.8s linear infinite; }
+.d-shimmer { background: linear-gradient(90deg, var(--color-ink) 40%, var(--color-canvas) 50%, var(--color-ink) 60%) 100% 0 / 300% 100%; background-clip: text; -webkit-background-clip: text; color: transparent; animation: d-shimmer 2.4s ease-in-out 0.6s infinite; }
+
+.d-wheel { height: 216px; overflow-y: scroll; scroll-snap-type: y mandatory; overscroll-behavior: contain; padding: 90px 0; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 38%, #000 62%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 38%, #000 62%, transparent); }
+.d-wheel::-webkit-scrollbar { display: none; }
+.d-wheel > button { display: block; width: 100%; height: 36px; scroll-snap-align: center; font-size: 21px; font-variant-numeric: tabular-nums; }
+
+/* map */
+.driver-app .leaflet-container { background: var(--map-ground); font: inherit; }
+.driver-app .leaflet-control-attribution { margin: 0 0 24px; font-size: 9px; line-height: 1.4; background: color-mix(in srgb, var(--color-canvas) 75%, transparent); color: var(--color-muted); }
+.driver-app .leaflet-control-attribution a { color: inherit; }
+.driver-app .d-pin { display: grid; place-items: center; }
+.d-pin em { position: absolute; top: 31px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 600; font-style: normal; line-height: 1; white-space: nowrap; color: var(--color-ink); text-shadow: 0 0 2px var(--color-canvas), 0 0 2px var(--color-canvas), 0 0 4px var(--color-canvas); }
+.d-pin-val { display: grid; place-items: center; width: 24px; height: 24px; background: var(--color-ink); color: var(--color-canvas); font: 400 13px/1 ui-serif, "New York", Georgia, serif; }
+.d-pin-home { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff; background: var(--color-copper); box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-copper) 22%, transparent); }
+.d-pin-car { position: relative; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--color-ink); background: radial-gradient(var(--color-ink) 3.5px, var(--color-canvas) 4px); }
+.d-pin-car::before { content: ""; position: absolute; z-index: -1; inset: -8px; border-radius: 50%; background: var(--color-sage); opacity: 0.25; animation: d-pulse 1.4s ease-out infinite; }
+
+@keyframes d-fade { from { opacity: 0; } }
+@keyframes d-up { from { transform: translateY(100%); } }
+@keyframes d-pop { from { opacity: 0; transform: scale(0.92); } }
+@keyframes d-down { from { opacity: 0; transform: translateY(-16px); } }
+@keyframes d-step { from { opacity: 0; transform: translateX(48px); } }
+@keyframes d-spin { to { transform: rotate(1turn); } }
+@keyframes d-pulse { from { transform: scale(1); opacity: 0.4; } to { transform: scale(2.2); opacity: 0; } }
+@keyframes d-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .driver-app *, .driver-app *::before { animation: none !important; transition: none !important; }
+  .d-shimmer { background: none; color: var(--color-ink); }
+}

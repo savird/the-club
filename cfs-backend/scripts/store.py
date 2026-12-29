@@ -35,7 +35,7 @@ RECORDS = (
     "club:account:", "club:account-login:", "club:account-phone:", "club:admin:driver-reset:", "club:admin:log:", "club:admin:mode:",
     "club:admin:pin:", "club:admin:pin-fails:", "club:admin:pin-lock:", "club:admin:session:", "club:admins", "club:calls", "club:calls:limit:",
     "club:calls:to:", "club:calls:told:", "club:cart:", "club:cart-code:", "club:cart-code-misses:", "club:cart-code-of:", "club:cart-code-opened:",
-    "club:chat:", "club:chat:here:", "club:codes:", "club:driver-at:", "club:driver:session:", "club:drivers", "club:ezepay:autopay",
+    "club:chat:", "club:chat:here:", "club:codes:", "club:driver-at:", "club:driver-push:", "club:driver-push-key", "club:driver:session:", "club:drivers", "club:ezepay:autopay",
     "club:ezepay:payments", "club:ezepay:postbacks", "club:ezepay:sessions", "club:guest:", "club:guest-join:", "club:member:id-link:", "club:member:reset:",
     "club:discounts", "club:member:session:", "club:member:texted:", "club:member:ticket:", "club:onfleet:drivers", "club:order:", "club:order-sent:", "club:orders", "club:pilot",
     "club:shift", "club:sms:lock:", "club:sms:look", "club:sms:replies:", "club:sms:seen:", "club:sms:thread:", "club:stock:", "club:stock:gap", "club:tries:",
