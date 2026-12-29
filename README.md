@@ -80,7 +80,7 @@ Customers and the Val team use the same number. The approved list (`cfs-backend/
 - **Driver messages:** `cfs-backend/app/store/messages.py`. The driver writes in the Val Driver app and the member on their order page, from when a driver has the order until it's finished. Val texts the member a driver's message, with a link to answer, unless they have the chat open. New messages arrive over a WebSocket (`app/api/live.py`, at `/api/live/`); `app/store/live.py` passes the signal between copies of the backend through Upstash. Kept 30 days; the team can read them on the order page.
 - **Onfleet:** with `ONFLEET_API_KEY` set, orders, drivers, windows, stop order and finished deliveries show there. Onfleet can assign a driver but never start or finish an order: that takes the ID check in the driver app.
 - **Support calls:** the text "I'm working" makes calls ring that person's phone; `off` stops them, and `hand off to Sam` or `swap Alex for Sam` puts someone else on. The same is under Calls on the dashboard. This only routes calls; it isn't the POS time clock. A missed caller's number is texted to whoever is on.
-- **A caller's cart:** guests read out the 4-character code on their screen. Text `add 2 LA Baker to K7PM`, or open the code under Calls. While someone is on the phone with a caller, texts don't need the code.
+- **A caller's cart:** guests read out the 6-character code on their screen. Text `add 2 LA Baker to K7PMQ4`, or open the code under Calls. While someone is on the phone with a caller, texts don't need the code.
 - **Tests:** from `cfs-backend/`, `.venv/bin/python -m unittest discover -s tests -t .` (nothing is really texted).
 
 ## Voice mode
