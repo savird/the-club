@@ -1,4 +1,4 @@
-import { CarFront, Clock, FileText, KeyRound, Landmark, LayoutGrid, PackageCheck, Percent, Phone, Route, ShieldCheck, Truck, Users, type LucideIcon } from "lucide-react";
+import { CarFront, Clock, FileText, FlaskConical, KeyRound, Landmark, LayoutGrid, PackageCheck, Percent, Phone, Route, ShieldCheck, Truck, Users, type LucideIcon } from "lucide-react";
 import { ACTIVE, needsFollowUp, type Overview } from "./data";
 
 /**
@@ -18,6 +18,7 @@ export const VIEWS: View[] = [
   { href: "/admin/stock", label: "Stock", Icon: PackageCheck, action: "carts.view" },
   { href: "/admin/trips", label: "Trip reports", Icon: FileText, action: "trips.view" },
   { href: "/admin/payments", label: "Payments", Icon: Landmark, action: "payments.view" },
+  { href: "/admin/pilot", label: "Pilot", Icon: FlaskConical, action: "pilot.settings" },
   { href: "/admin/hours", label: "Order hours", Icon: Clock, action: "pilot.settings" },
   { href: "/admin/discounts", label: "Discounts", Icon: Percent, action: "discounts.settings" },
   { href: "/admin/team", label: "Team", Icon: ShieldCheck, action: "admins.manage" },

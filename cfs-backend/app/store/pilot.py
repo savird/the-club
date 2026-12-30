@@ -9,7 +9,7 @@ import re
 import time
 from typing import Any
 
-from app.store import kv, orders
+from app.store import kv, orders, pilot_rules
 
 KEY = "club:pilot"
 LOCK = "club:pilot:lock"
@@ -75,6 +75,14 @@ def _problem(s: dict[str, Any]) -> str | None:
     return None
 
 
+def _not_theirs(mid: str | None) -> str | None:
+    """Why the pilot's own rules (pilot_rules.py) don't let this customer order now, or None."""
+    try:
+        return pilot_rules.order_problem(mid)
+    except Exception:
+        return "Val can't take orders right now."
+
+
 def place(order: dict[str, Any], key: str = "") -> dict[str, Any]:
     """Save a new order if the limits allow it, else raise Closed. One at a time, so two orders arriving
     together can't both take the last place under the cap. `key` is the checkout's own mark for this order:
@@ -89,7 +97,7 @@ def place(order: dict[str, Any], key: str = "") -> dict[str, Any]:
     try:
         if sent and (before := orders.get(kv.fetch(sent) or "")):
             return {**before, "repeat": True}
-        why = problem()
+        why = problem() or _not_theirs(order.get("member"))
         if why:
             raise Closed(why)
         o = orders.add(order)

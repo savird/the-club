@@ -3,8 +3,8 @@
 Filed automatically, once, when the driver finishes the delivery in the driver app (ID checked and
 handed off) or returns an undeliverable order. Everything on it comes from what actually happened
 on the order: the driver's steps and their times, the ID check, the products and their retail value. The
-licensee, vehicle list and agent licenses come from compliance.json once those are the real ones
-(registers_confirmed). Anything nobody recorded is None, and its requirement says "not_collected": the
+licensee and the agents' license numbers are what an owner entered on the dashboard's Pilot page. The vehicle list
+comes from compliance.json once it's the real one (registers_confirmed). Anything nobody recorded is None, and its requirement says "not_collected": the
 report never fills a gap in. The record is frozen when it's filed and carries a
 SHA-256 digest of its contents, so a later change would show.
 
@@ -19,6 +19,7 @@ from typing import Any
 
 from app.agent import shop
 from app.core import config
+from app.store import pilot_rules
 
 COMPLIANCE = config.load("compliance.json")
 LIMITS = config.load("limits.json")
@@ -72,6 +73,10 @@ def build(o: dict[str, Any]) -> dict[str, Any]:
     delivered = o["status"] == "delivered"
     agent = driver.get("name")
     real = COMPLIANCE.get("registers_confirmed") is True
+    rules = pilot_rules.settings()
+    lic, card = rules["license"], rules["agents"].get(driver.get("id")) or None
+    licensee = ({"name": lic["name"], "license": lic["number"], "address": rules["pickup"]["address"], "inspection_contact": "not recorded"}
+                if lic["name"] and lic["number"] else COMPLIANCE["premises"] if real else None)
     listed = next((v for v in COMPLIANCE["fleet"] if v["plate"] == driver.get("plate")), None) if real else None
 
     # Only times something was recorded at. "picked up" is when the driver left with the order.
@@ -121,7 +126,7 @@ def build(o: dict[str, Any]) -> dict[str, Any]:
     GAP = "not_collected"
     planned = (("pass" if times["accepted"] <= times["depart"] else "fail") if times["accepted"] and times["depart"] else GAP)
     checks = [
-        ("Delivery agent carries a current facility agent license", "Agent license numbers aren't recorded.", "R9-18-308(A)(8)(b)", GAP),
+        ("Delivery agent carries a current facility agent license", f"License {card}. Whether it's current isn't recorded." if card else "The agent's license number wasn't recorded.", "R9-18-308(A)(8)(b)", GAP),
         ("Vehicle is on the delivery vehicle list", f"{listed['unit']}, AZ plate {listed['plate']}" if listed else "No confirmed vehicle list to check against.",
          "R9-18-312.01(A)(1)", "pass" if listed else GAP),
         ("Vehicle unmarked, registered, with locked compartment; products not visible", "Not recorded.", "R9-18-312(E)(2)", GAP),
@@ -154,8 +159,8 @@ def build(o: dict[str, Any]) -> dict[str, Any]:
         "outcome": "delivered" if delivered else "returned",
         "filed_at": now,
         "retain_until": _two_years_on(datetime.fromtimestamp(now, AZ).date()).isoformat(),
-        "licensee": COMPLIANCE["premises"] if real else None,
-        "agent": {"id": driver.get("id"), "name": agent, "card": None},
+        "licensee": licensee,
+        "agent": {"id": driver.get("id"), "name": agent, "card": card},
         "vehicle": {"description": driver.get("vehicle") or None, "plate": driver.get("plate") or None, "unit": (listed or {}).get("unit")},
         "consumer": {"name": name, "address": address, "label": o.get("address_label") or "", "dob": c.get("dob") or None},
         "window": f"{o.get('day') or ''} {o.get('slot') or ''}".strip(),
