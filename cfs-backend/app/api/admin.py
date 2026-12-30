@@ -5,7 +5,7 @@ along (x-admin-session, from cfs-frontend/src/lib/admin/session.ts); app/core/ad
 """
 import re
 import time
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
@@ -13,8 +13,8 @@ from pydantic import BaseModel, Field
 
 from app.agent import shop
 from app.channels import onfleet, support, team
-from app.core import admin_auth, trip_report
-from app.store import accounts, admin_log, admin_pins, admins, call_log, cart_codes, cart_store, discounts, guests, kv, orders, pilot
+from app.core import admin_auth, geocode, trip_report
+from app.store import accounts, admin_log, admin_pins, admins, call_log, cart_codes, cart_store, discounts, drivers, guests, kv, orders, pilot, pilot_rules
 
 router = APIRouter(prefix="/admin")
 
@@ -282,6 +282,76 @@ def pilot_put(req: PilotSettings, _me: dict = Depends(admin_auth.require("pilot.
         return JSONResponse({"message": str(e)}, status_code=400)
     except OSError:
         return JSONResponse({"message": "Couldn't save the order hours. Nothing changed. Try again."}, status_code=503)
+
+
+# ---------- the pilot: who may join and order, and what drivers and reports need (owners only) ----------
+
+
+class Pickup(BaseModel):
+    name: str = Field(max_length=80)
+    address: str = Field(max_length=160)
+
+
+class License(BaseModel):
+    name: str = Field(max_length=120)
+    number: str = Field(max_length=60)
+
+
+class PilotRules(BaseModel):
+    """Only what's sent is changed."""
+    on: bool | None = None
+    numbers: list[Annotated[str, Field(max_length=40)]] | None = Field(default=None, max_length=2000)
+    max_members: int | None = None
+    one_order: bool | None = None
+    hold: bool | None = None
+    free_membership: bool | None = None
+    closed_message: str | None = Field(default=None, max_length=400)
+    pickup: Pickup | None = None
+    license: License | None = None
+    agents: dict[Annotated[str, Field(max_length=40)], Annotated[str, Field(max_length=60)]] | None = Field(default=None, max_length=200)  # driver id: license number
+
+
+def _pilot_rules() -> dict:
+    return {"settings": pilot_rules.settings(), "joined": pilot_rules.joined(),
+            "drivers": [{"id": d["id"], "name": d["name"]} for d in sorted(drivers.everyone(), key=lambda d: d["name"].lower())]}
+
+
+@router.get("/pilot/rules")
+def pilot_rules_get(_me: dict = Depends(admin_auth.require("pilot.settings"))):
+    try:
+        return _pilot_rules()
+    except OSError:
+        return JSONResponse({"message": "Couldn't read the pilot settings. Try again."}, status_code=503)
+
+
+@router.put("/pilot/rules")
+def pilot_rules_put(req: PilotRules, _me: dict = Depends(admin_auth.require("pilot.settings"))):
+    new = req.model_dump(exclude_none=True)
+    try:
+        if "license" in new:
+            new["license"] = {k: v.strip() for k, v in new["license"].items()}
+        if "agents" in new:
+            new["agents"] = {d: n.strip() for d, n in new["agents"].items() if n.strip()}
+        if "pickup" in new:
+            new["pickup"] = _located(new["pickup"])
+        pilot_rules.save(new)
+        return _pilot_rules()
+    except ValueError as e:
+        return JSONResponse({"message": str(e)}, status_code=400)
+    except OSError:
+        return JSONResponse({"message": "Couldn't save the pilot settings. Try again."}, status_code=503)
+
+
+def _located(p: dict) -> dict:
+    """Where drivers go is worked out here from the address, never taken from the page."""
+    p = {k: " ".join(v.split()) for k, v in p.items()}
+    was = pilot_rules.settings()["pickup"]
+    if not p["name"] or not p["address"]:
+        raise ValueError("Enter the pickup place's name and address.")
+    at = was["location"] if p["address"] == was["address"] else geocode.find(p["address"])
+    if not at:
+        raise ValueError("Couldn't find that pickup address. Check it, with the city and ZIP code. Nothing was saved.")
+    return {**p, "location": at}
 
 
 # ---------- discounts and promo codes (owners only) ----------

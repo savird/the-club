@@ -18,7 +18,7 @@ from app.agent import verify as id_check
 from app.api import verify as id_api
 from app.channels import sms_bridge
 from app.core import admin_auth, codes, member_auth, passwords
-from app.store import accounts, admins, join_text, orders
+from app.store import accounts, admins, join_text, kv, orders, pilot_rules
 
 router = APIRouter(prefix="/account")
 
@@ -157,6 +157,8 @@ def begin(req: Start, x_club_visitor: str = Header(default=""), x_admin_session:
         wrong.append(passwords.Problem("phone", "Enter a 10-digit US mobile number."))
     elif accounts.by_phone(d):
         wrong.append(passwords.Problem("phone", HAS_ACCOUNT, 409))
+    elif why := pilot_rules.join_problem(d):
+        wrong.append(passwords.Problem("phone", why, 403))
     if wrong:
         return _wrong(*wrong)
     join_text.expect(d)
@@ -319,9 +321,15 @@ def join(req: Join):
     if sms_bridge.join_text_needed() and not join_text.came(t["phone"]):
         return _say(409, "Text Val from the mobile number you entered to finish joining.")
     first, _, last = passed["name"].partition(" ")
-    a = accounts.create(t["phone"], first=first, last=last.strip(), email=req.email, plan=f"Val {req.plan}", id_checked_at=passed["at"],
-                        mid=t["mid"], username=t["username"], hashed=t["hash"]) \
-        or accounts.get(t["mid"])  # sent twice: the first one made it
+    with kv.lock(pilot_rules.JOINED):  # one at a time, so two can't take the last place on the pilot
+        a = accounts.get(t["mid"])  # sent twice: the first one made it
+        if not a:
+            if not accounts.by_phone(t["phone"]) and (why := pilot_rules.join_problem(t["phone"])):  # the list may have changed since /start
+                return _wrong(passwords.Problem("phone", why, 403))
+            a = accounts.create(t["phone"], first=first, last=last.strip(), email=req.email, plan=f"Val {req.plan}", id_checked_at=passed["at"],
+                                mid=t["mid"], username=t["username"], hashed=t["hash"])
+        if a:
+            pilot_rules.note_joined(a["id"])
     if not a:  # someone took the username or the number while they were joining
         return _wrong(passwords.Problem("username", TAKEN, 409) if accounts.login(t["username"]) else passwords.Problem("phone", HAS_ACCOUNT, 409))
     token = member_auth.start(a)

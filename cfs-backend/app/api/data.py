@@ -4,7 +4,7 @@ from fastapi import APIRouter
 from app import stock
 from app.agent import shop
 from app.core import config
-from app.store import cart_store
+from app.store import cart_store, pilot_rules
 
 router = APIRouter()
 
@@ -20,7 +20,11 @@ SHOP_DATA["compliance"] = {k: v for k, v in SHOP_DATA["compliance"].items() if k
 
 def _now(name: str):
     """The catalog with each product's stock as it is now, never what the file says; everything else as it's kept.
+    Whether membership is free is what an owner has set (/admin/pilot).
     `left` is how many can be bought, when there's a count: the page shows it when few are left, and stops there."""
+    if name == "settings":
+        s = SHOP_DATA[name]
+        return {**s, "membership": {**s["membership"], "free": pilot_rules.free_membership()}}
     if name != "catalog":
         return SHOP_DATA[name]
     s = stock.get_many([p["id"] for p in SHOP_DATA["catalog"]])
