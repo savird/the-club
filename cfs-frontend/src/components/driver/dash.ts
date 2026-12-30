@@ -1,16 +1,26 @@
 import type { LatLng } from "@/lib/geo";
 import { alertsNow, alertsOn, type Alerts } from "./alerts";
-import { Failed, KEYS, call, firstName, haptics, point, saved, stageOf, type Board, type Driver, type Order } from "./driver";
+import { Failed, KEYS, call, firstName, haptics, placeOf, point, saved, stageOf, ticksFor, type Board, type Driver, type Order, type Stage } from "./driver";
 import { Position } from "./position";
 import { LiveRoute } from "./route";
 
 export type Shift = { minutes: number; deliveries: number; earned: number };
 const visible = () => document.visibilityState === "visible";
 
+/** The bags' ticks from before a reload. */
+function savedTicks(): Record<string, string[]> {
+  try {
+    const t: unknown = JSON.parse(saved.get(KEYS.ticks) ?? "{}");
+    return t && typeof t === "object" ? Object.fromEntries(Object.entries(t).filter(([, v]) => Array.isArray(v))) : {};
+  } catch {
+    return {};
+  }
+}
+
 /**
  * The driver's shift: online or not, the board (offers, the active order, today's finished ones), the offer timer, the
  * driver's position while online, and each delivery step sent to the backend. It follows cfs-ios/ClubDriver/Dash.swift
- * step for step: change them together.
+ * step for step: change them together. Routes (one pickup for several orders) are only here, not in the iPhone app.
  */
 export class Dash {
   static OFFER_S = 45;
@@ -42,6 +52,9 @@ export class Dash {
   private wantsOnline = false;
   private asked = false; // for the location, since the page opened
   private mine: Order | null = null; // the active order at the last refresh
+  private routed: Order[] = []; // the orders on a route at the last refresh
+  private routes = new Set<string>(); // routes the driver has been told about
+  private ticks = savedTicks(); // what's been checked at the pickup, by order
   private unread: Record<string, number> = {};
   private settled = new Set<string>(); // orders this driver finished or gave back here
   private declined = new Set<string>();
@@ -80,6 +93,18 @@ export class Dash {
 
   get active() {
     return this.board?.active[0] ?? null;
+  }
+  /** The bags to pick up together, in stop order: the active order's route, less what's already in the car. */
+  get pickup(): Order[] {
+    const first = this.active;
+    if (!first?.route || first.status === "out") return [];
+    return this.board!.active.filter((o) => o.route?.id === first.route!.id && o.status !== "out").sort((a, b) => a.route!.n - b.route!.n);
+  }
+  /** Where the driver is with the active order. A bag added after they reached the pickup doesn't send them back out. */
+  get stage(): Stage | null {
+    const o = this.active;
+    if (!o) return null;
+    return this.pickup.some((b) => b.steps.at_store) ? "atStore" : stageOf(o);
   }
   get done() {
     return this.board?.done ?? [];
@@ -165,6 +190,7 @@ export class Dash {
       this.board = fresh;
       this.failures = 0;
       this.disconnected = false;
+      this.keepTicks();
       this.noticeChanges(first);
       this.noticeMessages(first);
       // A delivery in progress means the driver is on shift, even on a new phone.
@@ -180,22 +206,56 @@ export class Dash {
 
   /** The team can assign, take back or cancel an order while the driver has it. They must hear about it. */
   private noticeChanges(first: boolean) {
-    const old = this.mine, now = this.active;
+    const old = this.mine, now = this.active, had = this.routed;
     this.mine = now;
-    if (first) return;
-    if (old && !this.board?.active.some((o) => o.id === old.id) && !this.settled.has(old.id)) {
-      const done = this.done.find((o) => o.id === old.id);
-      if (done?.status !== "delivered") {
-        const what = done?.status === "canceled" ? "was canceled" : "was taken off you by the team";
-        this.gone = `Order ${old.id} for ${old.customer} ${what}.${old.status === "out" ? " Bring the bag back to Val, sealed." : ""}`;
-        haptics.warning();
-      }
+    this.routed = this.board?.active.filter((o) => o.route) ?? [];
+    // Sending the routes again gives them new ids; only bags the driver didn't have on one are news, and only once.
+    const fresh = this.routed.find((o) => !had.some((b) => b.id === o.id) && !this.routes.has(o.route!.id));
+    if (fresh) this.routes.add(fresh.route!.id);
+    for (const o of this.routed) {
+      if (!had.some((b) => b.id === o.id)) this.settled.delete(o.id); // given back once, and now on a route
     }
-    if (now && now.id !== old?.id && !now.steps.accepted && !this.busy) {
+    if (first) {
+      for (const o of this.routed) this.routes.add(o.route!.id);
+      return;
+    }
+    // every bag on a route counts, not only the next stop's: it may already be in the car
+    for (const o of old && !had.some((b) => b.id === old.id) ? [old, ...had] : had) {
+      if (this.board?.active.some((a) => a.id === o.id) || this.settled.has(o.id)) continue;
+      const done = this.done.find((d) => d.id === o.id);
+      if (done?.status === "delivered") continue;
+      const what = done?.status === "canceled" ? "was canceled" : "was taken off you by the team";
+      const then = o.status === "out" ? " Bring the bag back to Val, sealed." : o.route ? " Leave its bag behind." : "";
+      this.gone = `${this.gone ? `${this.gone} ` : ""}Order ${o.id} for ${o.customer} ${what}.${then}`;
+      haptics.warning();
+    }
+    if (fresh) {
+      const n = fresh.route!.of;
+      this.show(`Your route is ready: ${n} ${n === 1 ? "stop" : "stops"}.`);
+      haptics.warning();
+    } else if (now && now.id !== old?.id && !now.route && !now.steps.accepted && !this.busy) {
       this.settled.delete(now.id);
       this.show(`The team gave you order ${now.id}.`);
       haptics.warning();
     }
+  }
+
+  // --- the bags of a route ---
+
+  ticked = (o: Order, what: string) => this.ticks[o.id]?.includes(what) ?? false;
+  checked = (o: Order) => ticksFor(o).every((t) => this.ticked(o, t));
+  toggleTick(o: Order, what: string) {
+    const had = this.ticks[o.id] ?? [];
+    this.ticks = { ...this.ticks, [o.id]: had.includes(what) ? had.filter((x) => x !== what) : [...had, what] };
+    saved.set(KEYS.ticks, JSON.stringify(this.ticks));
+    this.emit();
+  }
+  /** Forgets the ticks of bags that are picked up, or aren't this driver's any more. */
+  private keepTicks() {
+    const keep = Object.entries(this.ticks).filter(([id]) => this.board?.active.some((o) => o.id === id && o.status !== "out"));
+    if (keep.length === Object.keys(this.ticks).length) return;
+    this.ticks = Object.fromEntries(keep);
+    saved.set(KEYS.ticks, keep.length ? JSON.stringify(this.ticks) : null);
   }
 
   /** A member wrote about one of this driver's orders. */
@@ -271,7 +331,7 @@ export class Dash {
   private get stop(): LatLng | null {
     const o = this.active;
     if (!o) return null;
-    const s = stageOf(o);
+    const s = this.stage;
     return s === "toStore" ? point(o.pickup.location) : s === "toCustomer" ? point(o.location) ?? this.route.member : null;
   }
 
@@ -285,10 +345,10 @@ export class Dash {
   private noticeArrival() {
     const o = this.active, m = this.position.meters(this.stop);
     if (!o || m === null || m >= 120) return;
-    const key = `${o.id}-${stageOf(o)}`;
+    const s = this.stage, key = `${s === "toStore" && o.route ? o.route.id : o.id}-${s}`;
     if (this.near === key) return;
     this.near = key;
-    this.show(stageOf(o) === "toStore" ? "You’re at Val. Tap Arrived." : `You’re at ${o.customer}’s address. Tap Arrived.`);
+    this.show(s === "toStore" ? `You’re at ${placeOf(o)}. Tap Arrived.` : `You’re at ${o.customer}’s address. Tap Arrived.`);
     haptics.success();
   }
 
@@ -388,6 +448,33 @@ export class Dash {
       haptics.error();
       this.show(e instanceof Failed ? e.message : "That didn’t go through. Try again.");
       if (e instanceof Failed && e.status === 409) this.declined.add(o.id);
+    } finally {
+      if (!this.stopped) await this.refresh();
+      this.busy = false;
+      this.emit();
+    }
+  }
+
+  /** One step for every bag on the pickup screen. Safe to send again: the backend skips what's already done. */
+  async actRoute(action: "at_store" | "picked_up") {
+    const bags = this.pickup;
+    if (this.busy || !bags.length) return;
+    this.busy = true;
+    this.emit();
+    const send = (a: typeof action, orders: Order[]) => call(`${encodeURIComponent(this.driver.id)}/route`, { action: a, orders: orders.map((o) => o.id) });
+    try {
+      // a bag the team added after the driver arrived
+      const late = bags.filter((o) => !o.steps.at_store);
+      if (action === "picked_up" && late.length) await send("at_store", late);
+      await send(action, bags);
+      if (action === "picked_up") {
+        this.show(`${bags.length} ${bags.length === 1 ? "bag" : "bags"} picked up. First stop: ${bags[0].customer}`.replace(/\.?$/, "."));
+        haptics.success();
+      } else haptics.tap();
+    } catch (e) {
+      if (e instanceof Failed && e.status === 401) return this.expired();
+      haptics.error();
+      this.show(e instanceof Failed ? e.message : "That didn’t go through. Try again.");
     } finally {
       if (!this.stopped) await this.refresh();
       this.busy = false;

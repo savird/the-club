@@ -23,6 +23,8 @@ export type Order = {
   finished_at?: number;
   unread?: number;
   last_message?: string | null;
+  /** Its place on a route the team sent: stop n of so many. Missing on an order that isn't part of one. */
+  route?: { id: string; n: number; of: number } | null;
 };
 export type Board = { at: number; driver: Driver; offers: Order[]; active: Order[]; done: Order[]; week?: { day: string; deliveries: number; total: number }[] };
 export type Stage = "toStore" | "atStore" | "toCustomer" | "atDoor";
@@ -30,6 +32,13 @@ export type Message = { id: string; from: "driver" | "member"; name: string; tex
 export type Chat = { messages: Message[]; open: boolean };
 
 export const stageOf = (o: Order): Stage => (o.status === "out" ? (o.steps.arrived ? "atDoor" : "toCustomer") : o.steps.at_store ? "atStore" : "toStore");
+
+/** Where an order is picked up, as the driver reads it. */
+export const placeOf = (o: Order) => (o.route && o.pickup.name) || "Val";
+/** What has to be ticked before a bag can go. The quantity is part of it: one the team changes is counted again. */
+export const SEALED = "sealed";
+export const tickOf = (i: Item) => `${i.id}:${i.qty}`;
+export const ticksFor = (o: Order) => [...o.items.map(tickOf), SEALED];
 
 /** "6:00 – 8:00 PM" -> "8:00 PM" */
 export const deliverBy = (o: Order) => (o.slot.split(/[–-]/).pop() ?? "").trim() || "ASAP";
@@ -77,7 +86,7 @@ export function directions(app: MapsApp, location: [number, number] | null | und
 }
 
 /** Remembered on this phone, under the same names as the iPhone app. */
-export const KEYS = { online: "club-driver-online", username: "club-driver-username", maps: "club-driver-maps", theme: "club-driver-theme", asked: "club-driver-asked-location" };
+export const KEYS = { online: "club-driver-online", username: "club-driver-username", maps: "club-driver-maps", theme: "club-driver-theme", asked: "club-driver-asked-location", ticks: "club-driver-ticks" };
 export const saved = {
   get(k: string) {
     try {

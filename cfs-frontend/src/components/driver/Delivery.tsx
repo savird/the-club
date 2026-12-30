@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Calendar, Check, ChevronRight, IdCard, MessageCircle, Package, Store, X } from "lucide-react";
 import type { Dash } from "./dash";
-import { MAPS, PROBLEMS, cityOf, deliverBy, directions, firstName, haptics, itemsText, mapsApp, milesText, money, point, stageOf, type MapsApp, type Order } from "./driver";
+import { MAPS, PROBLEMS, SEALED, cityOf, deliverBy, directions, firstName, haptics, itemsText, mapsApp, milesText, money, placeOf, point, stageOf, tickOf, type Item, type MapsApp, type Order } from "./driver";
 import { Alert, Caps, CheckRow, Head, Hint, Line, NorthArrow, PinSpot, Primary, Sheet, Slide, Stats } from "./pieces";
 
 // --- a new order ------------------------------------------------------------
@@ -89,18 +89,8 @@ export function Active({ order, dash }: { order: Order; dash: Dash }) {
 
   return (
     <>
-      <div className="mb-5 flex gap-2" role="img" aria-label={pickupDone ? "Step 2 of 2, deliver" : "Step 1 of 2, pick up"}>
-        {["Pick up", "Deliver"].map((s, i) => {
-          const on = (i === 0) !== pickupDone;
-          return (
-            <div key={s} className="flex-1">
-              <div className={`mb-1.5 h-1 ${i === 0 && pickupDone ? "bg-[var(--color-ink)]" : on ? "bg-[var(--color-copper)]" : "bg-[var(--color-hairline-strong)]"}`} />
-              <Caps className={on ? "text-[var(--color-ink)]" : "text-[var(--color-faint)]"}>{s}</Caps>
-            </div>
-          );
-        })}
-      </div>
-      {n > 1 && <p className="mb-3 text-[13px] text-[var(--color-muted)]">{n - 1} more {n === 2 ? "order" : "orders"} after this one</p>}
+      <Steps pickupDone={pickupDone} />
+      {order.route ? <p className="mb-3 text-[13px] text-[var(--color-muted)]">Stop {order.route.n} of {order.route.of}</p> : n > 1 && <p className="mb-3 text-[13px] text-[var(--color-muted)]">{n - 1} more {n === 2 ? "order" : "orders"} after this one</p>}
       {dash.board?.active.filter((o) => (o.id === order.id ? o.unread !== undefined : (o.unread ?? 0) > 0)).map((o) => <MessageRow key={o.id} order={o} onOpen={() => dash.openChat(o)} />)}
 
       {stage === "toStore" && (
@@ -124,15 +114,7 @@ export function Active({ order, dash }: { order: Order; dash: Dash }) {
               const on = checked.includes(i.id);
               return (
                 <div key={i.id}>
-                  <CheckRow on={on} toggle={() => setChecked(on ? checked.filter((x) => x !== i.id) : [...checked, i.id])}>
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span className="tnum w-[30px] shrink-0 font-semibold">{i.qty}×</span>
-                      <span className="min-w-0">
-                        <span className="block truncate">{i.name}</span>
-                        <span className="mt-px block truncate text-[12px] text-[var(--color-muted)]">{[i.brand, i.category].filter(Boolean).join(" · ")}</span>
-                      </span>
-                    </span>
-                  </CheckRow>
+                  <ItemRow item={i} on={on} toggle={() => setChecked(on ? checked.filter((x) => x !== i.id) : [...checked, i.id])} />
                   <Line />
                 </div>
               );
@@ -167,6 +149,105 @@ export function Active({ order, dash }: { order: Order; dash: Dash }) {
       {farAway !== null && (
         <Alert title="Not there yet?" text={`Your location is about ${milesText(farAway)} mi from ${stage === "toStore" ? "Val" : order.address_line}.`} yes="I’m here" no="Not yet" onYes={() => arrive(true)} onNo={() => setFarAway(null)} />
       )}
+    </>
+  );
+}
+
+/** Pick up, then deliver: which of the two the driver is on. */
+function Steps({ pickupDone }: { pickupDone: boolean }) {
+  return (
+    <div className="mb-5 flex gap-2" role="img" aria-label={pickupDone ? "Step 2 of 2, deliver" : "Step 1 of 2, pick up"}>
+      {["Pick up", "Deliver"].map((s, i) => {
+        const on = (i === 0) !== pickupDone;
+        return (
+          <div key={s} className="flex-1">
+            <div className={`mb-1.5 h-1 ${i === 0 && pickupDone ? "bg-[var(--color-ink)]" : on ? "bg-[var(--color-copper)]" : "bg-[var(--color-hairline-strong)]"}`} />
+            <Caps className={on ? "text-[var(--color-ink)]" : "text-[var(--color-faint)]"}>{s}</Caps>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ItemRow({ item: i, on, toggle }: { item: Item; on: boolean; toggle: () => void }) {
+  return (
+    <CheckRow on={on} toggle={toggle}>
+      <span className="flex min-w-0 items-center gap-2.5">
+        <span className="tnum w-[30px] shrink-0 font-semibold">{i.qty}×</span>
+        <span className="min-w-0">
+          <span className="block truncate">{i.name}</span>
+          <span className="mt-px block truncate text-[12px] text-[var(--color-muted)]">{[i.brand, i.category].filter(Boolean).join(" · ")}</span>
+        </span>
+      </span>
+    </CheckRow>
+  );
+}
+
+/** One pickup for a whole route: where to go, every bag in stop order, then one slide for all of them. */
+export function RoutePickup({ bags, dash }: { bags: Order[]; dash: Dash }) {
+  const [farAway, setFarAway] = useState<number | null>(null);
+  const { busy, stage } = dash, { pickup, route } = bags[0], place = placeOf(bags[0]);
+  const count = `${bags.length} ${bags.length === 1 ? "bag" : "bags"}`;
+  const ready = bags.filter(dash.checked).length;
+  const arrive = (sure: boolean) => {
+    const away = dash.milesAway;
+    if (!sure && away !== null) {
+      haptics.warning();
+      return setFarAway(away);
+    }
+    setFarAway(null);
+    void dash.actRoute("at_store");
+  };
+  return (
+    <>
+      <Steps pickupDone={false} />
+      {bags.filter((o) => (o.unread ?? 0) > 0).map((o) => <MessageRow key={o.id} order={o} onOpen={() => dash.openChat(o)} />)}
+
+      {stage === "toStore" ? (
+        <>
+          <Head icon={Store} kicker={`Your route · ${count}`} title={`Head to ${place}`} sub={pickup.address} />
+          <Directions location={pickup.location} address={pickup.address} />
+          <Hint>Park in the driver bay and show your driver card at the pickup window.</Hint>
+          <Primary className="mt-6" disabled={busy} onClick={() => arrive(false)}>{busy ? "One moment…" : `Arrived at ${place}`}</Primary>
+          <ul className="mt-6">
+            {bags.map((o) => (
+              <li key={o.id} className="border-t border-[var(--color-hairline)] py-3">
+                <p className="text-[12px] text-[var(--color-muted)]">Bag {o.route!.n} of {o.route!.of}</p>
+                <p className="mt-0.5 flex justify-between gap-3 text-[15px]"><span className="truncate font-medium">{o.customer}</span><span className="shrink-0 text-[var(--color-muted)]">{itemsText(o)}</span></p>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <>
+          <Head icon={Package} kicker={`${place} · ${pickup.address}`} title={`Pick up ${count}`} sub="Check each item against its bag" />
+          {bags.map((o) => (
+            <section key={o.id} className="mt-7" aria-label={`Bag ${o.route!.n} of ${o.route!.of}, ${o.customer}`}>
+              <div className="flex items-end justify-between gap-3 pb-3">
+                <div className="min-w-0">
+                  <Caps>Bag {o.route!.n} of {o.route!.of}</Caps>
+                  <h3 className="mt-1 truncate text-[18px] font-medium">{o.customer}</h3>
+                </div>
+                <p className="shrink-0 text-[12px] text-[var(--color-muted)]">{dash.checked(o) ? "Ready" : `Order ${o.id}`}</p>
+              </div>
+              <Line />
+              {o.items.map((i) => (
+                <div key={i.id}>
+                  <ItemRow item={i} on={dash.ticked(o, tickOf(i))} toggle={() => dash.toggleTick(o, tickOf(i))} />
+                  <Line />
+                </div>
+              ))}
+              <CheckRow on={dash.ticked(o, SEALED)} toggle={() => dash.toggleTick(o, SEALED)}>Bag is sealed and goes in the locked compartment</CheckRow>
+              <Line />
+            </section>
+          ))}
+          <p className="mt-6 text-center text-[13px] text-[var(--color-muted)]">{ready} of {count} ready</p>
+          <Slide key={route!.id} title="Slide to confirm pickup" busy={busy} disabled={ready < bags.length} onDone={() => void dash.actRoute("picked_up")} />
+        </>
+      )}
+
+      {farAway !== null && <Alert title="Not there yet?" text={`Your location is about ${milesText(farAway)} mi from ${place}.`} yes="I’m here" no="Not yet" onYes={() => arrive(true)} onNo={() => setFarAway(null)} />}
     </>
   );
 }
