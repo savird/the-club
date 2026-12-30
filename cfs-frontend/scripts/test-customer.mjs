@@ -49,7 +49,8 @@ async function whole() {
   await p.getByText("ID verified").waitFor();
   await shot(p, "id"); await next();
   await p.getByRole("button", { name: /Start membership/ }).waitFor();
-  ok(/nothing is charged/i.test(await p.locator("main").innerText()), "join: says nothing is charged today");
+  const plans = await p.getByRole("radiogroup", { name: "Plan" }).innerText();
+  ok((plans.match(/\$0(?![.\d])/g) ?? []).length === 2 && !/billed/i.test(plans), "join: both plans are $0 during the pilot");
   const code = p.getByRole("link", { name: /^Text Val: opens Messages/ });
   await code.locator("svg").first().scrollIntoViewIfNeeded();
   ok((await scan(p, code.locator("> svg"))) === "SMSTO:+18085550100:Hi Val", "join: the code on the page scans, to Val's number with Hi Val typed in");

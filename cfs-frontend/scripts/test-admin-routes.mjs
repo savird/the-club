@@ -62,6 +62,8 @@ await route(dana).waitFor();
 ok((await p.locator("nav a[aria-current=page]").first().innerText()) === "Routes", "Routes is in the menu");
 const both = [await names(dana), await names(ana)].sort((x, y) => x.length - y.length);
 ok(both.join().split(",").length === 5 && both.some((x) => x.includes("Wanda") && x.includes("Wes")) && both.some((x) => x.includes("Eli") && x.includes("Edith")), `five orders split by side of town (${both.join(" | ")})`);
+await p.locator("[data-pin]").nth(3).waitFor({ timeout: 5000 }).catch(() => {}); // the map loads after the lists
+console.log("     pins:", await pins(), "unknown:", await p.getByText("couldn’t be found on the map").count());
 ok(await pins() === 4 && await p.getByText("couldn’t be found on the map").count() === 1, "four numbered pins, and a warning on the address with no location");
 ok((await route(dana).getByText(/2 items: 2 × /).count()) > 0 && /mi · finishes about \d/.test(await route(dana).innerText()), "stops show their items; the route shows miles and finish");
 await p.waitForFunction(() => document.querySelectorAll(".leaflet-tile-loaded").length > 3);
