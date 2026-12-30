@@ -192,7 +192,7 @@ def test_multi_stop():
     for oid in (a, b):
         c.patch(f"/admin/orders/{oid}", json={"driver": "d3"}).raise_for_status()
     active = lambda: [o["id"] for o in c.get("/driver/d3/board", headers=signed_in("d3")).json()["active"]]  # noqa: E731
-    assert active() == [b, a]  # b was assigned second, but it's on the way
+    assert active() == [a, b]  # a is nearer the store now, so it goes out first
     step("d3", a, "at_store")
     step("d3", a, "picked_up")
     assert active() == [b, a] and track(a)["eta"]  # still at Val: the other bag for this window goes out too

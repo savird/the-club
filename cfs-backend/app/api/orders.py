@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from app.agent import shop
 from app.agent.turn import CartLine
 from app.api import driver
-from app.channels import driver_push, ordering, sms_bridge
+from app.channels import driver_push, ordering, routes, sms_bridge
 from app.core import admin_auth, member_auth, trip_report
 from app.store import admins, messages, orders
 
@@ -81,6 +81,8 @@ def orders_get(oid: str, k: str = "", me: dict | None = Depends(member_auth.mayb
     out["tracking"] = None  # Onfleet's map follows drivers in Onfleet's own app, and ours use Val Driver
     out["steps"] = o.get("steps") or {}
     out["eta"] = driver.drive_minutes(o)  # None: the page shows the delivery window instead
+    if between := routes.between(o):  # on a route: a range that narrows, never minutes
+        out["between"], out["eta"] = between, None
     out["rating"] = {k: o["rating"].get(k) for k in ("stars", "comment")} if o.get("rating") else None
     pay = o.get("payment")
     out["payment"] = ({k: pay.get(k) for k in ("status", "id", "channel", "account", "method", "processor", "amount", "return_code", "session", "authorized_at")}
