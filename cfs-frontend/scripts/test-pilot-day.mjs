@@ -7,7 +7,8 @@
 //   cd cfs-frontend && node scripts/test-pilot-day.mjs [screenshot folder]
 // Use a fresh backend each time. PART=join,plan,ordering,routes,off runs some of it.
 // PICKUP=api does the drivers' pickup through the backend, for a site without the one-pickup screen.
-import { chromium } from "playwright";
+// BROWSER=webkit uses Safari's engine; its sign-in cookies need the site on https, so put a local https proxy in front.
+import * as browsers from "playwright";
 import { adminHeader, signIn } from "./admin-sign-in.mjs";
 import { driver } from "./driver-sign-in.mjs";
 import { customer, newPhone, newUsername, PASSWORD, signInAs } from "./customer-sign-in.mjs";
@@ -43,10 +44,10 @@ const cheap = catalog.find((p) => p.member_price <= 20), dear = catalog.find((p)
 const LINE = "418 Ocotillo Lane, Phoenix, AZ 85018";
 const order = (who, line = LINE, lines = [{ id: cheap.id, qty: 1 }]) => api("/orders", "POST", { slot: "11am - 1pm", address_line: line, address_label: "Home", lines, promo: "PILOT" }, who);
 
-const b = await chromium.launch({ channel: "chrome" });
+const b = process.env.BROWSER === "webkit" ? await browsers.webkit.launch() : await browsers.chromium.launch({ channel: "chrome" });
 /** A page of its own. Maps and roads from other sites are left out, so nothing here asks a public service. */
 async function page(name, { who, viewport = { width: 402, height: 860 }, ...more } = {}) {
-  const ctx = await b.newContext({ viewport, serviceWorkers: "block", ...more });
+  const ctx = await b.newContext({ viewport, serviceWorkers: "block", ignoreHTTPSErrors: true, ...more });
   await ctx.route((u) => !["localhost", "127.0.0.1"].includes(u.hostname) && u.protocol.startsWith("http"), (r) => r.abort());
   await ctx.route("**/api/driver/road?*", (r) => {
     const q = new URL(r.request().url()).searchParams;
@@ -58,7 +59,7 @@ async function page(name, { who, viewport = { width: 402, height: 860 }, ...more
   const p = await ctx.newPage();
   p.setDefaultTimeout(12000);
   p.on("pageerror", (e) => ok(false, `${name}: page error: ${e.message}`));
-  p.on("console", (m) => m.type() === "error" && !/Failed to load resource|ERR_|40[139]/.test(m.text()) && ok(false, `${name}: console: ${m.text().slice(0, 300)}`));
+  p.on("console", (m) => m.type() === "error" && !/Failed to load resource|ERR_|40[139]|interactive-widget/.test(m.text()) && ok(false, `${name}: console: ${m.text().slice(0, 300)}`));
   return p;
 }
 const sees = (p, text, timeout = 9000) => p.getByText(text).first().waitFor({ timeout }).then(() => true, () => false);
@@ -368,7 +369,7 @@ async function routes() {
   if (byApi) await api(`/driver/${mia.id}/route`, "POST", { action: "at_store", orders: left }, mia);
   else {
     await arrive(mp, /^Arrived/);
-    ok(await sees(mp, /Bag 1 of 4/), "canceled: before the pickup, that bag isn't on the list any more");
+    ok(await mp.getByRole("heading", { name: "Pick up 4 bags" }).waitFor().then(() => true, () => false), "canceled: before the pickup, that bag isn't on the list any more");
   }
   ok(!new RegExp(`${people[gone].first}\\b`).test(await mp.locator("main, body").first().innerText()), "canceled: and its customer isn't named");
   const rest = await api(`/driver/${mia.id}/route`, "POST", { action: "picked_up", orders: left }, mia);
