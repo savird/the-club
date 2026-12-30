@@ -51,6 +51,11 @@ export function Routes() {
   const [busy, setBusy] = useState<"" | "plan" | "send">("");
   const [error, setError] = useState("");
   const [sent, setSent] = useState<Sent | null>(null);
+  const news = useRef<HTMLDivElement>(null);
+  // Send and Move can be far down the page: bring what came of them into view.
+  useEffect(() => {
+    if (!busy && (sent || error)) news.current?.scrollIntoView({ block: "nearest" });
+  }, [busy, sent, error]);
   if (!data) return null;
 
   const drivers = data.drivers;
@@ -135,21 +140,23 @@ export function Routes() {
         </button>
       </div>
 
-      {error && <Warning className="mt-6">{error}</Warning>}
-      {sent && busy !== "send" && (
-        <div role="status" className="mt-6 border border-[var(--color-hairline-strong)] bg-[var(--color-raised)] px-4 py-3 text-[14px]">
-          <p className="font-medium">{sent.problems.length ? "Sent, with problems" : "Routes sent"}</p>
-          <p className="mt-1 text-[var(--color-muted)]">
-            {plan?.routes.map((r) => `${r.driver.name}: ${count(r.stops.filter((s) => s.sent && s.driver === r.driver.id).length, "stop")} · `)}
-            {sent.texted ? `${count(sent.texted, "member")} texted` : "No members texted"}
-          </p>
-          {sent.problems.length > 0 && (
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-[var(--color-clay)]">
-              {sent.problems.map((p, i) => <li key={i}>{p}</li>)}
-            </ul>
-          )}
-        </div>
-      )}
+      <div ref={news} className="scroll-mt-32">
+        {error && <Warning alert className="mt-6">{error}</Warning>}
+        {sent && busy !== "send" && (
+          <div role="status" className="mt-6 border border-[var(--color-hairline-strong)] bg-[var(--color-raised)] px-4 py-3 text-[14px]">
+            <p className="font-medium">{sent.problems.length ? "Sent, with problems" : "Routes sent"}</p>
+            <p className="mt-1 text-[var(--color-muted)]">
+              {plan?.routes.map((r) => `${r.driver.name}: ${count(r.stops.filter((s) => s.sent && s.driver === r.driver.id).length, "stop")} · `)}
+              {sent.texted ? `${count(sent.texted, "member")} texted` : "No members texted"}
+            </p>
+            {sent.problems.length > 0 && (
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-[var(--color-clay)]">
+                {sent.problems.map((p, i) => <li key={i}>{p}</li>)}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
       {(added.length > 0 || gone.length > 0) && (
         <Warning className="mt-6">
           {added.length > 0 && `${count(added.length, "new order")} since these routes were made. `}
@@ -204,7 +211,7 @@ export function Routes() {
                               <span className="text-[var(--color-muted)]">{count(s.units, "item")}{lines?.length ? ": " : ""}</span>
                               {lines?.map((l) => `${l.qty > 1 ? `${l.qty} × ` : ""}${byId(l.id)?.name ?? l.id}`).join(", ")}
                             </p>
-                            {!s.location && <Warning className="mt-2.5">This address couldn’t be found on the map, so its place in the route and its time are a guess. Check the address.</Warning>}
+                            {!s.location && <Warning className="mt-2.5">This address couldn’t be found on the map, so its place in the route and its time are guesses. Check the address.</Warning>}
                             {(s.sent || other) && (
                               <div className="mt-2 flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1">
                                 {s.sent ? <Pill tone={s.driver === r.driver.id ? "good" : "warn"}>{s.driver === r.driver.id ? "Sent" : `With ${holder} until you send`}</Pill> : <span />}
@@ -240,9 +247,9 @@ export function Routes() {
   );
 }
 
-function Warning({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+function Warning({ children, className = "", alert }: { children: React.ReactNode; className?: string; alert?: boolean }) {
   return (
-    <p role="alert" className={`flex items-start gap-2 bg-[var(--color-clay)]/10 px-3 py-2 text-[13px] text-[var(--color-clay)] ${className}`}>
+    <p role={alert ? "alert" : undefined} className={`flex items-start gap-2 bg-[var(--color-clay)]/10 px-3 py-2 text-[13px] text-[var(--color-clay)] ${className}`}>
       <TriangleAlert size={15} strokeWidth={1.8} className="mt-0.5 shrink-0" aria-hidden />
       <span>{children}</span>
     </p>
