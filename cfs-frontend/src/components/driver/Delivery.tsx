@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Calendar, Check, ChevronRight, IdCard, MessageCircle, Package, Store, X } from "lucide-react";
+import { Check, ChevronRight, IdCard, MessageCircle, Package, Store, X } from "lucide-react";
 import type { Dash } from "./dash";
 import { MAPS, PROBLEMS, SEALED, cityOf, deliverBy, directions, firstName, haptics, itemsText, mapsApp, milesText, money, placeOf, point, stageOf, tickOf, type Item, type MapsApp, type Order } from "./driver";
-import { Alert, Caps, CheckRow, Head, Hint, Line, NorthArrow, PinSpot, Primary, Sheet, Slide, Stats } from "./pieces";
+import { Alert, Caps, CheckRow, Head, Hint, Line, NorthArrow, PinSpot, Primary, Slide, Stats } from "./pieces";
 
 // --- a new order ------------------------------------------------------------
 
@@ -273,24 +273,12 @@ function Directions({ location, address }: { location: [number, number] | null; 
   );
 }
 
-// --- the ID check: valid ID, name matches, 21+ by the date of birth ---------
+// --- the ID check: valid ID, 21 or older, name matches ----------------------
 
-type Dob = { y: number; m: number; d: number }; // m from 1
-const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString("en-US", { month: "long" }));
-const daysIn = (y: number, m: number) => new Date(y, m, 0).getDate();
-function ageOf({ y, m, d }: Dob) {
-  const t = new Date();
-  const a = t.getFullYear() - y - (t.getMonth() + 1 < m || (t.getMonth() + 1 === m && t.getDate() < d) ? 1 : 0);
-  return a >= 0 && a < 130 ? a : null;
-}
-
-function IdStep({ order, busy, onProblem, onDone }: { order: Order; busy: boolean; onProblem: () => void; onDone: (c: { valid_id: boolean; name_match: boolean; age_21: boolean; dob: string }) => void }) {
+function IdStep({ order, busy, onProblem, onDone }: { order: Order; busy: boolean; onProblem: () => void; onDone: (c: { valid_id: boolean; name_match: boolean; age_21: boolean }) => void }) {
   const [validId, setValidId] = useState(false);
+  const [old, setOld] = useState(false);
   const [nameMatch, setNameMatch] = useState(false);
-  const [dob, setDob] = useState<Dob | null>(null);
-  const [picking, setPicking] = useState(false);
-  const age = dob && ageOf(dob);
-  const old = age !== null && age >= 21;
   return (
     <>
       <Head icon={IdCard} kicker={`Order ${order.id} · ${itemsText(order)}`} title="Check ID" sub="Look at the ID in person before you hand over the bag." />
@@ -298,114 +286,18 @@ function IdStep({ order, busy, onProblem, onDone }: { order: Order; busy: boolea
         <Caps>Name on the order</Caps>
         <p className="mt-0.5 text-[20px] font-medium">{order.customer_full}</p>
       </div>
-      <div className="mt-4">
-        <Caps>Date of birth on the ID</Caps>
-        <button type="button" onClick={() => setPicking(true)} className="mt-1.5 flex w-full items-center justify-between border-b border-[var(--color-hairline-strong)] py-2.5 text-left text-[17px]">
-          <span className={dob ? "" : "text-[var(--color-faint)]"}>{dob ? `${MONTHS[dob.m - 1]} ${dob.d}, ${dob.y}` : "Enter date of birth"}</span>
-          <Calendar size={19} strokeWidth={1.7} className="text-[var(--color-muted)]" />
-        </button>
-        <p aria-live="polite" className={`mt-1.5 text-[13px] ${age === null ? "text-[var(--color-muted)]" : old ? "text-[var(--color-sage)]" : "text-[var(--color-clay)]"}`}>
-          {age === null ? "Enter it to check the age." : old ? `${age} years old: OK` : `${age} years old: under 21. Don’t hand it over.`}
-        </p>
-      </div>
       <div className="mt-3">
         <Line />
         <CheckRow on={validId} toggle={() => setValidId(!validId)}>Valid government photo ID, not expired, photo matches</CheckRow>
         <Line />
+        <CheckRow on={old} toggle={() => setOld(!old)}>21 or older</CheckRow>
+        <Line />
         <CheckRow on={nameMatch} toggle={() => setNameMatch(!nameMatch)}>Name on the ID is {order.customer_full}</CheckRow>
         <Line />
       </div>
-      <Slide title="Slide to complete delivery" busy={busy} disabled={!(validId && nameMatch && old)}
-        onDone={() => dob && onDone({ valid_id: validId, name_match: nameMatch, age_21: old, dob: `${dob.y}-${String(dob.m).padStart(2, "0")}-${String(dob.d).padStart(2, "0")}` })} />
+      <Slide title="Slide to complete delivery" busy={busy} disabled={!(validId && old && nameMatch)} onDone={() => onDone({ valid_id: validId, name_match: nameMatch, age_21: old })} />
       <button type="button" className="d-text mt-2 text-[var(--color-clay)]" disabled={busy} onClick={onProblem}>Problem with this delivery</button>
-      {picking && (
-        <DobSheet
-          first={dob}
-          onClose={() => setPicking(false)}
-          onPick={(d) => {
-            setDob(d);
-            setPicking(false);
-            if ((ageOf(d) ?? 0) >= 21) haptics.tap();
-            else haptics.warning();
-          }}
-        />
-      )}
     </>
-  );
-}
-
-function DobSheet({ first, onPick, onClose }: { first: Dob | null; onPick: (d: Dob) => void; onClose: () => void }) {
-  const today = new Date(), thisYear = today.getFullYear();
-  const [v, setV] = useState<Dob>(first ?? { y: thisYear - 30, m: today.getMonth() + 1, d: Math.min(today.getDate(), daysIn(thisYear - 30, today.getMonth() + 1)) });
-  const set = (c: Partial<Dob>) =>
-    setV((was) => {
-      const n = { ...was, ...c };
-      n.d = Math.min(n.d, daysIn(n.y, n.m));
-      return new Date(n.y, n.m - 1, n.d) > today ? { y: thisYear, m: today.getMonth() + 1, d: today.getDate() } : n; // nobody is born tomorrow
-    });
-  return (
-    <Sheet label="Date of birth" height="360px" onClose={onClose}>
-        <div className="flex items-center justify-between p-4 text-[17px]">
-          <button type="button" className="min-h-6 text-[var(--color-copper)]" onClick={onClose}>Cancel</button>
-          <p className="text-[16px] font-semibold">Date of birth</p>
-          <button type="button" className="min-h-6 font-semibold text-[var(--color-copper)]" onClick={() => onPick(v)}>Done</button>
-        </div>
-        <div className="relative mx-4 grid grid-cols-[1.6fr_0.8fr_1fr]">
-          <div className="absolute inset-x-0 top-[90px] h-9 rounded-[18px] bg-[var(--color-ink)]/8" />
-          <Wheel label="Month" items={MONTHS} at={v.m - 1} onAt={(i) => set({ m: i + 1 })} />
-          <Wheel label="Day" items={Array.from({ length: daysIn(v.y, v.m) }, (_, i) => String(i + 1))} at={v.d - 1} onAt={(i) => set({ d: i + 1 })} />
-          <Wheel label="Year" items={Array.from({ length: 121 }, (_, i) => String(thisYear - 120 + i))} at={v.y - thisYear + 120} onAt={(i) => set({ y: thisYear - 120 + i })} />
-        </div>
-    </Sheet>
-  );
-}
-
-/** One column of the date wheel: scroll it, tap a row, or use the arrow keys. */
-function Wheel({ label, items, at, onAt }: { label: string; items: string[]; at: number; onAt: (i: number) => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const settle = useRef(0);
-  const told = useRef(at);
-  const tell = useRef(onAt);
-  tell.current = onAt;
-  const n = items.length;
-  useEffect(() => {
-    const el = box.current;
-    // moved from outside (the 31st when the month has 30), not by this finger
-    if (el && Math.round(el.scrollTop / 36) !== at) el.scrollTop = at * 36;
-    told.current = at;
-  }, [at, n]);
-  useEffect(() => () => window.clearTimeout(settle.current), []);
-  return (
-    <div
-      ref={box}
-      className="d-wheel relative"
-      role="spinbutton"
-      tabIndex={0}
-      aria-label={label}
-      aria-valuenow={at + 1}
-      aria-valuemin={1}
-      aria-valuemax={n}
-      aria-valuetext={items[at]}
-      onKeyDown={(e) => {
-        const by = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 }[e.key];
-        if (!by) return;
-        e.preventDefault();
-        onAt(Math.min(n - 1, Math.max(0, at + by)));
-      }}
-      onScroll={(e) => {
-        const i = Math.min(n - 1, Math.max(0, Math.round(e.currentTarget.scrollTop / 36)));
-        if (i !== told.current) {
-          told.current = i;
-          haptics.tick();
-        }
-        window.clearTimeout(settle.current);
-        settle.current = window.setTimeout(() => tell.current(i), 90);
-      }}
-    >
-      {items.map((t, i) => (
-        <button key={t} type="button" tabIndex={-1} aria-hidden className={i === at ? "" : "text-[var(--color-muted)]"} onClick={() => box.current?.scrollTo({ top: i * 36, behavior: "smooth" })}>{t}</button>
-      ))}
-    </div>
   );
 }
 

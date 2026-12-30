@@ -1,6 +1,6 @@
 import type { LatLng } from "@/lib/geo";
 import { alertsNow, alertsOn, type Alerts } from "./alerts";
-import { Failed, KEYS, call, firstName, haptics, placeOf, point, saved, stageOf, ticksFor, type Board, type Driver, type Order, type Stage } from "./driver";
+import { Failed, KEYS, call, firstName, haptics, placeOf, point, saved, stageOf, ticksFor, unpaid, unpaidBoard, type Board, type Driver, type Order, type Stage } from "./driver";
 import { Position } from "./position";
 import { LiveRoute } from "./route";
 
@@ -184,7 +184,7 @@ export class Dash {
 
   async refresh() {
     try {
-      const fresh = await call<Board>(`${encodeURIComponent(this.driver.id)}/board`);
+      const fresh = unpaidBoard(await call<Board>(`${encodeURIComponent(this.driver.id)}/board`));
       if (this.stopped || fresh.at < (this.board?.at ?? 0)) return; // an older answer that arrived late
       const first = !this.board;
       this.board = fresh;
@@ -442,7 +442,7 @@ export class Dash {
       if (a === "accept" || a === "picked_up" || a === "delivered") haptics.success();
       else if (a === "undeliverable") haptics.warning();
       else haptics.tap();
-      if (a === "delivered" || a === "undeliverable") this.finished = order;
+      if (a === "delivered" || a === "undeliverable") this.finished = unpaid(order);
     } catch (e) {
       if (e instanceof Failed && e.status === 401) return this.expired();
       haptics.error();

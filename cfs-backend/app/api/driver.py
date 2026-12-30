@@ -280,7 +280,7 @@ def _alert(kind: str, oid: str, did: str) -> dict | None:
             return {"id": f"offer-{oid}", "title": "That order was taken", "body": "Another one will come along."}
         v = _offer(o)
         by = v["slot"].replace("-", "–").split("–")[-1].strip() or "ASAP"
-        return {"id": f"offer-{oid}", "title": f"New order · ${v['pay']['total']:.2f}", "body": f"{v['miles']:g} mi, deliver by {by}. Open Val Driver to accept."}
+        return {"id": f"offer-{oid}", "title": "New order", "body": f"{v['miles']:g} mi, deliver by {by}. Open Val Driver to accept."}
     if kind == "gone":
         if has == did and o["status"] != "canceled":
             return None  # they have it again

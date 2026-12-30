@@ -434,8 +434,6 @@ async function routes() {
       ok(await until(async () => /at your door/.test(await words())) && !hasRange(await words(), half), "member: at the door, the page says so and the range is gone");
     }
     for (const c of await kp.getByRole("checkbox").all()) await c.click();
-    await kp.getByRole("button", { name: /Enter date of birth/ }).click();
-    await kp.getByRole("button", { name: "Done", exact: true }).click(); // the wheel starts 30 years ago
     await slide(kp, "Slide to complete delivery");
     if (await until(async () => (await board()).find((o) => o.id === id).status === "delivered")) done.push(id);
     const next = kp.getByRole("button", { name: /Back to dashing|Next stop|Continue/ });

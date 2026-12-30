@@ -27,6 +27,9 @@ export type Order = {
   route?: { id: string; n: number; of: number } | null;
 };
 export type Board = { at: number; driver: Driver; offers: Order[]; active: Order[]; done: Order[]; week?: { day: string; deliveries: number; total: number }[] };
+/** The pilot: drivers are paid separately, not through this page, so every amount on it is $0. The iPhone app isn't changed. */
+export const unpaid = (o: Order): Order => ({ ...o, pay: { base: 0, distance: 0, tip: 0, total: 0 } });
+export const unpaidBoard = (b: Board): Board => ({ ...b, offers: b.offers.map(unpaid), active: b.active.map(unpaid), done: b.done.map(unpaid), week: b.week?.map((d) => ({ ...d, total: 0 })) });
 export type Stage = "toStore" | "atStore" | "toCustomer" | "atDoor";
 export type Message = { id: string; from: "driver" | "member"; name: string; text: string; at: number };
 export type Chat = { messages: Message[]; open: boolean };

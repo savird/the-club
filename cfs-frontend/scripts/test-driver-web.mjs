@@ -150,27 +150,21 @@ async function whole() {
   if (await p.getByText("Not there yet?").isVisible().catch(() => false)) await tap("I’m here");
   await p.getByRole("heading", { name: "Check ID" }).waitFor();
   await t.shot("at_door");
-  for (const c of await p.getByRole("checkbox").all()) await c.click();
-  const done = p.getByRole("button", { name: "Slide to complete delivery" });
-  const year = new Date().getFullYear();
-  const born = async (y) => {
-    await p.getByRole("button", { name: /Enter date of birth|, \d{4}$/ }).click();
-    const wheel = p.getByRole("spinbutton", { name: "Year" });
-    await p.waitForTimeout(450);
-    await wheel.evaluate((e, i) => e.scrollTo({ top: i * 36 }), 120 - (year - y));
-    await p.waitForFunction((v) => document.querySelector('[aria-label="Year"]')?.getAttribute("aria-valuetext") === v, String(y));
-    if (y < 2000) await t.shot("dob");
-    await tap("Done");
-  };
-  await born(year - 20);
-  say((await sees("under 21. Don’t hand it over.")) && (await done.getAttribute("aria-disabled")) === "true", "someone under 21 can't be handed the order");
-  await born(year - 34);
-  say((await sees("years old: OK")) && (await done.getAttribute("aria-disabled")) === "false", "21 or older, valid and the name matches: it can");
+  const done = p.getByRole("button", { name: "Slide to complete delivery" }), locked = async () => (await done.getAttribute("aria-disabled")) === "true";
+  say(!(await p.getByText(/date of birth/i).count()), "no date of birth is asked for");
+  const ticks = await p.getByRole("checkbox").all();
+  for (const c of ticks) await c.click();
+  say(ticks.length === 3 && !(await locked()), "valid, 21 or older and the name matches: it can be handed over");
+  const over21 = p.getByRole("checkbox", { name: "21 or older" });
+  await over21.click();
+  say(await locked(), "without 21 or older ticked, it can't");
+  await over21.click();
   await t.slide("Slide to complete delivery");
   say(await sees("Delivery complete"), "delivered");
   await p.waitForTimeout(900);
   await t.shot("finished");
   say((await state(o.id)).status === "delivered", "the team's board says delivered");
+  say((await p.getByRole("img", { name: "Earned $0.00" }).count()) === 1 && (await p.getByRole("img", { name: "Earned today $0.00" }).count()) === 1, "it shows $0 earned: the pilot pays drivers separately");
   await tap("Back to dashing");
   say(await sees("Looking for orders"), "back to looking for orders");
 }
@@ -379,9 +373,6 @@ async function route() {
     const complete = p.getByRole("button", { name: "Slide to complete delivery" });
     say((await complete.getAttribute("aria-disabled")) === "true", `stop ${n}: locked until the ID is checked`);
     for (const c of await boxes.all()) await c.click();
-    await p.getByRole("button", { name: /Enter date of birth/ }).click();
-    await p.waitForTimeout(450);
-    await tap("Done");
     await t.slide("Slide to complete delivery");
     await sees("Delivery complete");
     await tap("Back to dashing");
