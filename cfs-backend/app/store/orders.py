@@ -100,7 +100,7 @@ def _change(oid: str, edit) -> dict[str, Any] | None:
     return kv.change(KEY + oid, apply) if get(oid) else None
 
 
-def update(oid: str, *, status: str | None = None, driver: dict | None = None, set_driver: bool = False) -> dict[str, Any] | None:
+def update(oid: str, *, status: str | None = None, driver: dict | None = None, set_driver: bool = False, route: dict | None = None) -> dict[str, Any] | None:
     """The team moves an order along or assigns its driver. The tracking page follows within seconds."""
     now = time.time()
 
@@ -111,6 +111,8 @@ def update(oid: str, *, status: str | None = None, driver: dict | None = None, s
                 o["steps"], o["arrived_at"] = {}, None  # the new driver starts from the beginning
                 o.pop("route", None)  # and it isn't part of the old one's route
             o["driver"] = driver
+            if route:
+                o["route"] = route  # with the driver, so they never see it as a lone order first
         if status and status != o["status"]:
             o["status"] = status
             o["history"] = [*(o.get("history") or []), {"status": status, "at": now}]

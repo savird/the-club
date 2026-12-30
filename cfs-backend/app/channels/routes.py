@@ -220,6 +220,7 @@ async def send(groups: list[dict], text: bool) -> dict[str, Any]:
                     problems.append(f"{s['id']} was picked up or canceled just now, so it wasn't sent.")
                     continue
                 before = (was.get("driver") or {}).get("id")
+                place = {"id": rid, "n": n, "of": len(r["stops"]), "between": s["between"]}
                 if before != d["id"]:
                     changed = True
                     if task := delivery.open_task(was):
@@ -227,10 +228,10 @@ async def send(groups: list[dict], text: bool) -> dict[str, Any]:
                             await asyncio.to_thread(onfleet.assign, task, drivers.worker(d["id"]))
                         except onfleet.OnfleetError as e:  # the driver works from Val's own page: Onfleet doesn't hold it up
                             problems.append(f"{s['id']} isn't assigned in Onfleet. {e}")
-                    await delivery.move(s["id"], driver=d, set_driver=True)
+                    await delivery.move(s["id"], driver=d, set_driver=True, route=place)
                     if before:
                         await asyncio.to_thread(driver_push.gone, before, s["id"])
-                o = orders.set_route(s["id"], {"id": rid, "n": n, "of": len(r["stops"]), "between": s["between"]})
+                o = orders.set_route(s["id"], place)
                 if o:
                     told.append((o, (was.get("route") or {}).get("between") != s["between"]))
             if changed:

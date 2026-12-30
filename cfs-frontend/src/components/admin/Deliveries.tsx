@@ -19,7 +19,8 @@ const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string; Icon: 
   out: { to: "delivered", label: "Mark delivered", Icon: Check },
 };
 
-const STEP_TEXT: Partial<Record<OrderStatus, string>> = {
+const STEP_TEXT: Partial<Record<OrderStatus | "route", string>> = {
+  route: "their delivery time",
   packed: "packed",
   out: "out for delivery",
   delivered: "delivered",

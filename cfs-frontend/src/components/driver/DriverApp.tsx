@@ -13,8 +13,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { BellRing, Check, Eye, EyeOff, LogOut, NavigationOff, Power, User, Wallet, WifiOff } from "lucide-react";
 import { ChatSheet } from "./ChatSheet";
 import { Dash } from "./dash";
-import { Active, Finished, Offer } from "./Delivery";
-import { Failed, KEYS, MAPS, call, clock, firstName, haptics, initials, mapsApp, milesText, money, saved, stageOf, type Driver, type MapsApp } from "./driver";
+import { Active, Finished, Offer, RoutePickup } from "./Delivery";
+import { Failed, KEYS, MAPS, call, clock, firstName, haptics, initials, mapsApp, milesText, money, saved, type Driver, type MapsApp } from "./driver";
 import { Alert, Caps, Line, LOOKS, LookButton, Mark, NorthArrow, Primary, Sheet, Stats, useLook, type Look } from "./pieces";
 import { RouteMap } from "./RouteMap";
 
@@ -144,10 +144,10 @@ function Main({ driver, onfleet, look, onLook, onSignOut, onExpired }: { driver:
   useSyncExternalStore(dash.subscribe, dash.snapshot, dash.snapshot);
   useEffect(() => dash.start(), [dash]);
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("dash");
-  const { active, offer, finished, online, position } = dash;
+  const { active, offer, finished, online, position, pickup } = dash;
 
   // Which screen the sheet shows. When it changes, the new step slides in.
-  const step = finished ? `finished-${finished.id}` : active ? `${active.id}-${stageOf(active)}` : online ? "looking" : "offline";
+  const step = finished ? `finished-${finished.id}` : active ? `${pickup.length ? `route-${active.route!.id}` : active.id}-${dash.stage}` : online ? "looking" : "offline";
   return (
     <>
       <header className="relative z-20 flex items-center gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)] pt-[max(4px,env(safe-area-inset-top))] pr-1.5 pb-1 pl-4">
@@ -180,6 +180,8 @@ function Main({ driver, onfleet, look, onLook, onSignOut, onExpired }: { driver:
                 <div className="d-step">
                   {finished ? (
                     <Finished order={finished} onDone={() => dash.set({ finished: null })} />
+                  ) : pickup.length ? (
+                    <RoutePickup bags={pickup} dash={dash} />
                   ) : active ? (
                     <Active order={active} dash={dash} />
                   ) : online ? (

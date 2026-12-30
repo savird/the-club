@@ -69,10 +69,10 @@ async def send_order(did: str) -> None:
 
 
 async def move(oid: str, *, status: str | None = None, driver: dict | None = None, set_driver: bool = False,
-               notify: bool = True) -> dict[str, Any] | None:
+               notify: bool = True, route: dict | None = None) -> dict[str, Any] | None:
     """Change an order's status and/or driver, then text the member about a new status."""
     before = (orders.get(oid) or {}).get("status")
-    o = orders.update(oid, status=status, driver=driver, set_driver=set_driver)
+    o = orders.update(oid, status=status, driver=driver, set_driver=set_driver, route=route)
     if not o:
         return None
     if status == "delivered" and before != "delivered":
