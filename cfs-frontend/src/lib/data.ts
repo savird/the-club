@@ -83,7 +83,8 @@ export type ShopData = {
     service_fee_pct: number;
     payments: { bank_connected: boolean };
     delivery_slots: Record<string, string[]>;
-    membership: { monthly: number; yearly: number };
+    /** `free`: joining costs nothing now, whichever plan. Missing when an older backend is still running. */
+    membership: { monthly: number; yearly: number; free?: boolean };
     box: { size: number; pct: number };
     subscribe: Subscribe;
   };
@@ -148,6 +149,8 @@ export let SERVICE_FEE_PCT = 0;
 export let BANK_CONNECTED = false;
 /** Membership fees. */
 export let PLANS: { name: string; perMonth: number; billed: string }[] = [];
+/** Both plans cost $0 for now: their prices show crossed out at sign-up. */
+export let MEMBERSHIP_FREE = false;
 /** How much less members pay than retail across the menu, as a whole percent (every product is the same today). */
 export let MEMBER_SAVE_PCT = 0;
 /** The Box: any `size` items in one order take `pct` off the member subtotal (mix and match). */
@@ -220,6 +223,7 @@ export function setData(d: ShopData) {
     { name: "Monthly", perMonth: settings.membership.monthly, billed: `$${settings.membership.monthly} billed each month. Cancel anytime.` },
     { name: "Yearly", perMonth: Math.round((settings.membership.yearly / 12) * 100) / 100, billed: `$${settings.membership.yearly} billed once a year.` },
   ];
+  MEMBERSHIP_FREE = settings.membership.free === true;
   MEMBER_SAVE_PCT = catalog.length
     ? Math.round((catalog.reduce((s, p) => s + (1 - p.member_price / p.retail_price), 0) / catalog.length) * 100)
     : 0;
