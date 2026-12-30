@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from app.agent import shop
 from app.channels import onfleet, support, team
-from app.core import admin_auth, geocode, trip_report
+from app.core import admin_auth, geocode, passwords, trip_report
 from app.store import accounts, admin_log, admin_pins, admins, call_log, cart_codes, cart_store, discounts, drivers, guests, kv, orders, pilot, pilot_rules
 
 router = APIRouter(prefix="/admin")
@@ -36,6 +36,62 @@ def overview(me: dict = Depends(admin_auth.require("orders.view"))):
         "shared": kv.SHARED,  # False: carts and orders live in this process only (no database)
         "onfleet": onfleet.ENABLED,
     }
+
+
+class NewClient(BaseModel):
+    first: str = Field(min_length=1, max_length=40)
+    last: str = Field(min_length=1, max_length=40)
+    email: str = Field(max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    phone: str = Field(max_length=30)
+    username: str = Field(max_length=60)
+    password: str = Field(max_length=200)
+    plan: Literal["Monthly", "Yearly"] = "Monthly"
+    address: str = Field(default="", max_length=200)
+    over_21: bool = False
+
+
+@router.post("/clients")
+def create_client(req: NewClient, me: dict = Depends(admin_auth.require("clients.create"))):
+    """An owner makes a member's account for them: no ID photos and no text to Val. The driver still checks
+    the ID at the door, and id_checked_at stays empty because nobody checked a photo here."""
+    def no(message: str, status: int = 400) -> JSONResponse:
+        return JSONResponse({"message": message}, status_code=status)
+
+    first, last, line = (" ".join(v.split()) for v in (req.first, req.last, req.address))
+    if not first or not last:
+        return no("Enter their first and last name.")
+    if not req.over_21:
+        return no("Confirm they are 21 or older.")
+    if line and len(line) < 5:
+        return no("Enter the full delivery address, or leave it empty.")
+    d = admins.phone10(req.phone)
+    if not d:
+        return no("Enter a 10-digit US mobile number.")
+    try:
+        name = passwords.username(req.username)
+        passwords.check(req.password, name)
+    except passwords.Problem as e:
+        return no(e.message, e.status)
+    if accounts.login(name):
+        return no("That username is taken. Try another.", 409)
+    if accounts.by_phone(d):
+        return no("That number already has an account.", 409)
+    entry = admin_log.start(me, "create client account", via="dashboard")
+    with kv.lock(pilot_rules.JOINED):  # one at a time, as when they join themselves
+        if pilot_rules.join_problem(d):
+            admin_log.done(entry, "refused")
+            return no("That number isn't on the pilot list, or the pilot is full. Change it on the Pilot page.", 403)
+        a = accounts.create(d, first=first, last=last, email=req.email, plan=f"Val {req.plan}", id_checked_at=None,
+                            username=name, hashed=passwords.hashed(req.password))
+        if a:
+            pilot_rules.note_joined(a["id"])
+    if not a:
+        admin_log.done(entry, "refused")
+        return no("That username or number already has an account.", 409)
+    if line:
+        accounts.save_address(a["id"], line, line.split(",")[0][:40], geocode.find(line))
+    admin_log.done(entry, "done", a["id"])
+    return {"ok": True, "id": a["id"]}
 
 
 class CartChange(BaseModel):

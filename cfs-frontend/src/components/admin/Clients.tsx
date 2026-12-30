@@ -7,6 +7,7 @@ import { Headset, Lock, MessageCircle, Monitor, PhoneCall, PhoneMissed, Search }
 import { DELIVERY_SLOTS, SERVICE_FEE_PCT, limitProblem, money, unitPrice } from "@/lib/data";
 import { orderTotals } from "@/lib/pricing";
 import { CartEditor } from "./CartEditor";
+import { NewClient } from "./NewClient";
 import { ago, cartTotal, eventSource, eventText, fullName, itemCount, needsFollowUp, useAdmin, type Member } from "./data";
 import { Avatar, CallRow, Empty, OrderPill, PageHeader, Panel } from "./ui";
 
@@ -15,6 +16,7 @@ export function Clients() {
   const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState("");
+  const [adding, setAdding] = useState(false);
   const [first, setFirst] = useState(""); // who the page opened on: someone joining later must not take their place
   if (!data) return null;
   const { members, calls } = data;
@@ -24,7 +26,19 @@ export function Clients() {
 
   return (
     <>
-      <PageHeader title="Clients" sub={`${members.length} members · carts update live as they shop, text Val or you change them`} />
+      <PageHeader title="Clients" sub={`${members.length} members · carts update live as they shop, text Val or you change them`}>
+        {data.me.role === "owner" && !adding && <button className="btn btn-sm btn-outline" onClick={() => setAdding(true)}>New client</button>}
+      </PageHeader>
+      {adding && (
+        <NewClient
+          onCancel={() => setAdding(false)}
+          onDone={(id) => {
+            setAdding(false);
+            setQ("");
+            router.replace(`/admin/clients?c=${id}`, { scroll: false });
+          }}
+        />
+      )}
       <div className="grid gap-10 lg:grid-cols-[280px_1fr] lg:gap-12">
         <aside aria-label="Client list">
           <label htmlFor="client-q" className="sr-only">Find a client</label>

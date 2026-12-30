@@ -72,7 +72,7 @@ def name(a: dict[str, Any] | None) -> str:
     return " ".join(p for p in ((a or {}).get("first"), (a or {}).get("last")) if p)
 
 
-def create(phone: str, *, first: str, last: str, email: str, plan: str, id_checked_at: float, mid: str | None = None,
+def create(phone: str, *, first: str, last: str, email: str, plan: str, id_checked_at: float | None, mid: str | None = None,
            username: str = "", hashed: str = "") -> dict[str, Any] | None:
     """A new account, or None when the number or the username already has one."""
     d = phone10(phone)

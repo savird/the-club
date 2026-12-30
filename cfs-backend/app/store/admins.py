@@ -45,6 +45,7 @@ ACTIONS: dict[str, frozenset[str]] = {
     "payments.take": _team,
     "payments.update": _team,  # settle, return
     "admins.manage": _owner,
+    "clients.create": _owner,  # make a member's account for them, without the photo ID check
     "pilot.settings": _owner,  # order hours and the order cap
     "discounts.settings": _owner,  # discount percentages and promo codes
 }
