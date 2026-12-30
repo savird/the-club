@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { LatLngBounds, LayerGroup, Map as LeafletMap, TileLayer } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { ScanSearch } from "lucide-react";
-import { clubOf, milesText, stageOf } from "./driver";
+import { clubOf, milesText, placeOf } from "./driver";
 import type { Dash } from "./dash";
 
 // Esri's basemaps, as on the site's other maps (no key needed).
@@ -21,7 +21,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 export function RouteMap({ dash }: { dash: Dash }) {
   const { route, now, online } = dash;
   const order = dash.active, here = dash.position.here;
-  const stage = order && stageOf(order);
+  const stage = dash.stage;
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<{ L: typeof import("leaflet"); m: LeafletMap; g: LayerGroup } | null>(null);
   const [moved, setMoved] = useState(false);
@@ -89,7 +89,7 @@ export function RouteMap({ dash }: { dash: Dash }) {
   if (order) {
     const min = route.minutes(now);
     const left = min === null ? "" : ` · ${min} min${route.miles === null ? "" : ` · ${milesText(route.miles)} mi`}`;
-    label = { toStore: `Heading to Val${left}`, atStore: "At Val", toCustomer: `Driving to ${name}${left}`, atDoor: `At ${name}’s door` }[stage!];
+    label = { toStore: `Heading to ${placeOf(order)}${left}`, atStore: `At ${placeOf(order)}`, toCustomer: `Driving to ${name}${left}`, atDoor: `At ${name}’s door` }[stage!];
   }
   return (
     <section className="relative z-0 h-[280px] shrink-0" aria-label={`Map. ${label}`}>
