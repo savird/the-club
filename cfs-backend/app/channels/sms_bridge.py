@@ -570,6 +570,11 @@ def reset() -> dict:
     return status()
 
 
+def _between(o: dict) -> str:
+    a, b = (dt.datetime.fromtimestamp(t, dt.timezone(dt.timedelta(hours=-7))) for t in o["route"]["between"])
+    return f"{a:%-I:%M %p} and {b:%-I:%M %p}"
+
+
 def _order_text(o: dict, status: str, first: str) -> str | None:
     """What Val texts when the Val team moves a delivery along. None: nothing to say for this step."""
     oid, d = o["id"], o.get("driver") or {}
@@ -577,6 +582,8 @@ def _order_text(o: dict, status: str, first: str) -> str | None:
     link = f" Track it here: {_track_link(o)}" if _link_base() else ""
     if status == "packed":
         return f"Hi {first}, it's {config.load('persona.json')['name']}. Your order {oid} is packed and waiting for a driver. I'll text you when it's on the way."
+    if status == "route":
+        return f"Hi {first}, it's {config.load('persona.json')['name']}. Your order {oid} should arrive between {_between(o)}. Have your ID ready: I'll text you when it's on the way.{link}"
     if status == "out":
         car = f" in a {d['vehicle']} ({d['plate']})" if d.get("vehicle") else ""
         who = f"{d['name']} is bringing it{car}" if d.get("name") else "Your driver is on the way"

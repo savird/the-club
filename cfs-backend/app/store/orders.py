@@ -109,6 +109,7 @@ def update(oid: str, *, status: str | None = None, driver: dict | None = None, s
             if (o.get("driver") or {}).get("id") != (driver or {}).get("id"):
                 o["driver_at"] = now if driver else None  # when this driver took the order (tracking page timeline)
                 o["steps"], o["arrived_at"] = {}, None  # the new driver starts from the beginning
+                o.pop("route", None)  # and it isn't part of the old one's route
             o["driver"] = driver
         if status and status != o["status"]:
             o["status"] = status
@@ -147,6 +148,16 @@ def set_onfleet(oid: str, info: dict[str, Any] | None) -> dict[str, Any] | None:
 def by_task(task_id: str) -> dict[str, Any] | None:
     """The order an Onfleet task belongs to."""
     return next((o for o in all_orders() if (o.get("onfleet") or {}).get("task") == task_id), None)
+
+
+def set_route(oid: str, route: dict[str, Any]) -> dict[str, Any] | None:
+    """Its place on a route the team sent ({id, n, of, between}); see channels/routes.py."""
+    return _change(oid, lambda o: o.update(route=route))
+
+
+def set_spot(oid: str, at: list[float]) -> dict[str, Any] | None:
+    """Where the address is, when the order came without it."""
+    return _change(oid, lambda o: o.update(address_at=o.get("address_at") or at))
 
 
 def set_trip(oid: str, report: dict[str, Any]) -> dict[str, Any] | None:

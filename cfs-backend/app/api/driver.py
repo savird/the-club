@@ -17,15 +17,13 @@ from pydantic import BaseModel, Field
 
 from app.agent import shop
 from app.channels import delivery, driver_push, onfleet, sms_bridge
-from app.core import config, driver_auth, passwords, stops, trip_report
-from app.store import drivers, kv, messages, orders
+from app.core import driver_auth, passwords, stops, trip_report
+from app.store import drivers, kv, messages, orders, pilot_rules
 
 signin = APIRouter(prefix="/driver/login")
 router = APIRouter(prefix="/driver")
 ME = Depends(driver_auth.own)  # the signed-in driver; 403 when the path names another one
 
-PREMISES = config.load("compliance.json")["premises"]
-PREMISES_AT = stops.VAL_AT
 
 # Demo pay: guaranteed base plus distance, plus the member's whole tip.
 BASE_PAY = 5.50
@@ -77,7 +75,7 @@ def drive_minutes(o: dict) -> int | None:
         # The page counts down from when the order left, so: the time already driven plus what's left from
         # where the driver really is. The spot itself never goes to the page, only these minutes.
         return max(1, round((here["at"] - out_at) / 60 + _miles([here["lng"], here["lat"]], where) * 2.6 + 2))
-    return _minutes(_miles(PREMISES_AT, where)) - 4
+    return _minutes(_miles(stops.pickup_at(), where)) - 4
 
 
 # Where each online driver is: only the latest spot, forgotten when they go offline or it stops coming.
@@ -103,7 +101,7 @@ def _view(o: dict) -> dict:
     first = m.get("first") or "Member"
     last = (m.get("last") or "").strip()
     where = o.get("address_at")
-    miles = _miles(PREMISES_AT, where) if where else 4.2
+    miles = _miles(stops.pickup_at(), where) if where else 4.2
     tip = float(o.get("tip") or 0)
     distance = round(miles * PER_MILE, 2)
     items = [
@@ -122,7 +120,7 @@ def _view(o: dict) -> dict:
         "address_label": o.get("address_label") or "",
         "address_line": o.get("address_line") or "",
         "location": where,
-        "pickup": {"name": "Val", "address": PREMISES["address"], "location": PREMISES_AT},
+        "pickup": pilot_rules.pickup(),
         "day": o.get("day") or "Today",
         "slot": o.get("slot") or "",
         "items": items,
@@ -135,6 +133,7 @@ def _view(o: dict) -> dict:
         "id_check": o.get("id_check"),
         "problem": o.get("problem"),
         "trip_report": (o.get("trip_report") or {}).get("number"),
+        **({"route": {k: o["route"][k] for k in ("id", "n", "of")}} if o.get("route") else {}),
     }
 
 
@@ -173,7 +172,7 @@ def board(did: str, me: dict = ME):
     """Everything the driver app shows: open offers, this driver's active order, today's finished ones."""
     day_start = time.time() - 60 * 60 * 18
     all_o = orders.all_orders()
-    offers = [o for o in all_o if o["status"] in ("confirmed", "packed") and not o.get("driver") and orders.payable(o)]
+    offers = [] if pilot_rules.holding() else [o for o in all_o if o["status"] in ("confirmed", "packed") and not o.get("driver") and orders.payable(o)]
     mine = [o for o in all_o if (o.get("driver") or {}).get("id") == did]
     active = stops.plan(mine)  # the app works the first one
     chats = messages.waiting([o["id"] for o in active])
@@ -290,6 +289,9 @@ def _alert(kind: str, oid: str, did: str) -> dict | None:
     if has != did:
         return None
     v = _view(o)
+    if kind == "route":
+        n = (o.get("route") or {}).get("of", 1)
+        return {"id": f"route-{oid}", "title": "Your route is ready", "body": f"{n} {'stop' if n == 1 else 'stops'}. Head to {v['pickup']['name']}."}
     if kind == "given":
         return {"id": f"given-{oid}", "title": "New order from the team", "body": f"{oid} for {v['customer']}. Head to Val."}
     chat = messages.waiting([oid])[oid]
@@ -372,6 +374,8 @@ async def step(did: str, oid: str, req: Step, d: dict = ME):
             return JSONResponse({"message": "This order isn't available any more."}, status_code=409)
         if not orders.payable(o):
             return JSONResponse({"message": "This order isn't paid yet."}, status_code=409)
+        if not owner and pilot_rules.holding():
+            return JSONResponse({"message": "The Val team is sending routes today. Yours will show up here."}, status_code=409)
         if task:
             try:
                 await asyncio.to_thread(onfleet.assign, task, drivers.worker(did))
@@ -429,3 +433,18 @@ async def step(did: str, oid: str, req: Step, d: dict = ME):
         o = _file_trip(oid) or o
         o = await delivery.close_task(oid, False, f"Returned to Val: {PROBLEMS[req.reason]}.") or o
     return {"ok": True, "order": _view(o)} if o else JSONResponse({"message": "That order is gone."}, status_code=404)
+
+
+class RoutePickup(BaseModel):
+    action: Literal["at_store", "picked_up"]
+    orders: list[str] = Field(min_length=1, max_length=40)
+
+
+@router.post("/{did}/route")
+async def route_pickup(did: str, req: RoutePickup, d: dict = ME):
+    """One step for every bag of a route at once. Safe to send again: bags already picked up stay that way."""
+    ids = list(dict.fromkeys(req.orders))
+    if any(not _theirs(did, i) for i in ids):
+        return NOT_YOURS
+    done = await asyncio.gather(*(step(did, i, Step(action=req.action), d) for i in ids))
+    return next((r for r in done if isinstance(r, JSONResponse)), {"ok": True})

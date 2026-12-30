@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
-from app.store import drivers, kv, orders
+from app.store import drivers, kv, orders, pilot_rules
 
 log = logging.getLogger("val.driver_push")
 
@@ -162,6 +162,8 @@ def offer(o: dict[str, Any], but: str = "") -> None:
     if o.get("driver") or o["status"] not in ("confirmed", "packed") or not orders.payable(o):
         return
     try:
+        if pilot_rules.holding():
+            return  # it waits for the team's routes
         dids = [d["id"] for d in drivers.active() if d["id"] != but]
         if not any(kv.fetch_all([OF + d for d in dids])):
             return  # nobody to tell: don't read every order for nothing
@@ -173,6 +175,11 @@ def offer(o: dict[str, Any], but: str = "") -> None:
 
 def given(did: str, oid: str) -> None:
     _tell([did], "given", oid)
+
+
+def route(did: str, oid: str) -> None:
+    """The team sent them a route; `oid` is its first stop. One alert, however many bags."""
+    _tell([did], "route", oid)
 
 
 def gone(did: str, oid: str) -> None:

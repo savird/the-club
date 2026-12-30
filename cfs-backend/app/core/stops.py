@@ -11,7 +11,9 @@ from functools import lru_cache
 from itertools import groupby
 from typing import Any
 
-VAL_AT = [-112.024, 33.4373]  # [lng, lat] of Val (the Onfleet hub)
+from app.store import pilot_rules
+
+VAL_AT = pilot_rules.DEFAULTS["pickup"]["location"]  # [lng, lat] of the pickup until an owner changes it (pickup_at)
 AZ = timezone(timedelta(hours=-7))  # Arizona: MST all year
 EXACT = 9  # up to this many stops, every order is weighed; past it, always the nearest next
 
@@ -21,6 +23,11 @@ def miles(a: list[float], b: list[float]) -> float:
     lng1, lat1, lng2, lat2 = map(math.radians, (*a, *b))
     h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lng2 - lng1) / 2) ** 2
     return 2 * 3958.8 * math.asin(math.sqrt(h)) * 1.3
+
+
+def pickup_at() -> list[float]:
+    """Where drivers collect the bags now, as set on the dashboard."""
+    return pilot_rules.pickup()["location"]
 
 
 def window(o: dict[str, Any]) -> tuple[float, float] | None:
@@ -85,19 +92,20 @@ def plan(mine: list[dict], loading_first: bool = True) -> list[dict]:
     The door they're standing at comes first. While they're loading at Val, the other bags for the same window
     that they already had come next, so those go out in one trip. Then the bags on the road, then later trips.
     With loading_first off, it's the order of the deliveries alone (what Onfleet lists)."""
+    val = pickup_at()
     road = [o for o in mine if o["status"] == "out"]
     waiting = [o for o in mine if o["status"] in ("confirmed", "packed")]
     if not road:
-        return _route(waiting, VAL_AT)
+        return _route(waiting, val)
     left = min(_picked_up(o) for o in road)
     last = max((o for o in mine if o["status"] in ("delivered", "canceled") and (o.get("steps") or {}).get("arrived")
                 and (o.get("updated") or 0) >= left and o.get("address_at")), key=lambda o: o["updated"], default=None)
-    start = last["address_at"] if last else VAL_AT
+    start = last["address_at"] if last else val
     door = [o for o in road if o.get("arrived_at")]
     going = door + _route([o for o in road if not o.get("arrived_at")], start)
     windows = {window(o) for o in road} - {None}
     same = [] if door else [o for o in waiting if window(o) in windows and (o.get("driver_at") or math.inf) <= left]
-    later = _route([o for o in waiting if o not in same], VAL_AT)
+    later = _route([o for o in waiting if o not in same], val)
     if loading_first:
-        return _route(same, VAL_AT) + going + later
+        return _route(same, val) + going + later
     return door + _route([o for o in road + same if o not in door], start) + later
