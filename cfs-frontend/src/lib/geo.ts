@@ -1,10 +1,9 @@
 // Fixed map points for the delivery maps, as [latitude, longitude].
-// Val is the Onfleet hub's spot (cfs-backend/app/api/driver.py PREMISES_AT). Demo: there is no
-// live GPS, so every driver is shown at one fixed spot on S 24th St, about half a mile from Val.
-// The iOS app uses the same two points (cfs-ios/ClubDriver/Config.swift).
+// Val is the pickup store. Demo: there is no live GPS, so every driver is shown at one fixed spot
+// on S 24th St, about 3.5 miles from it.
 export type LatLng = [number, number];
 
-export const CLUB_AT: LatLng = [33.4373, -112.024];
+export const CLUB_AT: LatLng = [33.42262, -111.97495];
 export const DRIVER_AT: LatLng = [33.446, -112.03];
 
 /** What /api/route returns: the member's spot and the road route driver -> Val -> member. */

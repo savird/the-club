@@ -43,6 +43,7 @@ type LiveOrder = {
   tracking?: string | null;
   steps?: Record<string, number>; // what the driver did, and when
   eta?: number | null; // estimated minutes for the drive; null when it isn't known (the window shows instead)
+  between?: [number, number] | null; // when it should arrive, as Unix seconds; narrows as the driver gets closer
   promo?: string | null; // the code that made it free: no payment, and nothing to pay
   rating?: Rating | null; // the member's rating of the driver, once given
   trip_report?: FiledTrip | null; // filed when the driver finishes the delivery
@@ -55,6 +56,8 @@ const STEP_OF: Record<Stage, number> = { confirmed: 0, packing: 0, assigned: 1, 
 const HOLD = 0.96; // the progress bar waits just short of the end until the delivery is marked done
 
 const clock = (at?: number | null) => (at ? new Date(at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null);
+/** "11:30 AM to 12:30 PM", in Phoenix wherever it's read. */
+const phoenix = (at: number) => new Date(at * 1000).toLocaleTimeString("en-US", { timeZone: "America/Phoenix", hour: "numeric", minute: "2-digit" });
 const lastAt = (o: LiveOrder | null, s: Status) => [...(o?.history ?? [])].reverse().find((h) => h.status === s)?.at ?? null;
 
 export function Tracking({ id, k = "" }: { id: string; k?: string }) {
@@ -106,11 +109,13 @@ export function Tracking({ id, k = "" }: { id: string; k?: string }) {
   const step = STEP_OF[stage];
   const first = driver?.name.split(" ")[0] ?? "Your driver";
   // Minutes only while the estimate still holds; after that (or when it was never known) the window.
-  const eta = stage === "out" && tripMs && progress < HOLD ? Math.max(1, Math.ceil(((1 - progress) * tripMs) / 60_000)) : null;
+  // The delivery's own range, when there is one, shows instead of both.
+  const range = order?.between && stage !== "arriving" && stage !== "delivered" && stage !== "canceled" ? order.between.map(phoenix).join(" to ") : null;
+  const eta = !range && stage === "out" && tripMs && progress < HOLD ? Math.max(1, Math.ceil(((1 - progress) * tripMs) / 60_000)) : null;
   const etaClock = eta && outAt ? clock(outAt + tripMs / 1000) : null;
   const packedAt = lastAt(order, "packed");
   const idChecked = !!order?.steps?.id_checked;
-  const when = [live?.day, live?.slot].filter(Boolean).join(" ");
+  const when = [live?.day, range ?? live?.slot].filter(Boolean).join(" ");
   const where = live?.address_line?.split(",")[0] || live?.address_label || "your address";
 
   // eZePay: nothing moves until the order is paid
@@ -327,7 +332,7 @@ export function Tracking({ id, k = "" }: { id: string; k?: string }) {
               <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-[var(--color-hairline)] pt-5">
                 <div>
                   <dt className="text-[12px] text-[var(--color-muted)]">{eta ? "Estimated" : stage === "delivered" ? "Delivered" : "Window"}</dt>
-                  <dd className={`num mt-1 leading-none ${eta ? "text-[26px]" : "text-[18px]"}`}>
+                  <dd className={`num mt-1 ${range ? "leading-tight" : "leading-none"} ${eta ? "text-[26px]" : "text-[18px]"}`}>
                     {stage === "delivered" ? clock(deliveredAt) ?? "Delivered" : eta ? `${eta} min` : when.replace(/^Today /, "") || "Today"}
                   </dd>
                 </div>

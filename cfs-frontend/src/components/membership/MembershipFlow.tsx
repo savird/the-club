@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Lock, MessageCircle, ScanLine } from "lucide-react";
-import { BANK_CONNECTED, PERSONA, PLANS, type Member } from "@/lib/data";
+import { BANK_CONNECTED, MEMBERSHIP_FREE, PERSONA, PLANS, type Member } from "@/lib/data";
 import { useSession } from "@/lib/session";
 import { accountStep, formatPhone } from "@/lib/account";
 import { Field, PASSWORD_HELP, PasswordField } from "@/components/PasswordField";
@@ -283,7 +283,7 @@ export function MembershipFlow({
         {step === 2 && (
           <>
             <h1 className={h1}>Choose your plan</h1>
-            <p className="mt-3 text-[var(--color-muted)]">Member Discount and free delivery* on both.{!BANK_CONNECTED && " Bank payment isn’t available yet, so nothing is charged today."}</p>
+            <p className="mt-3 text-[var(--color-muted)]">Member Discount and free delivery* on both.{!BANK_CONNECTED && !MEMBERSHIP_FREE && " Bank payment isn’t available yet, so nothing is charged today."}</p>
             <DeliveryNote className="mt-2" />
             <div className="mt-10 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Plan">
               {PLANS.map((p) => (
@@ -303,10 +303,17 @@ export function MembershipFlow({
                     </span>
                   </span>
                   <span className="mt-4 flex items-baseline gap-2">
-                    <span className="num text-[36px] leading-none">${p.perMonth % 1 ? p.perMonth.toFixed(2) : p.perMonth}</span>
+                    {MEMBERSHIP_FREE && <span className="sr-only">Was </span>}
+                    <span className={`num leading-none ${MEMBERSHIP_FREE ? "text-[24px] text-[var(--color-muted)] line-through" : "text-[36px]"}`}>${p.perMonth % 1 ? p.perMonth.toFixed(2) : p.perMonth}</span>
+                    {MEMBERSHIP_FREE && (
+                      <>
+                        <span className="sr-only">, now </span>
+                        <span className="num text-[36px] leading-none">$0</span>
+                      </>
+                    )}
                     <span className="text-[14px] text-[var(--color-muted)]">per month</span>
                   </span>
-                  <span className="mt-2 block text-[13px] text-[var(--color-muted)]">{p.billed}</span>
+                  {!MEMBERSHIP_FREE && <span className="mt-2 block text-[13px] text-[var(--color-muted)]">{p.billed}</span>}
                 </button>
               ))}
             </div>
