@@ -6,6 +6,7 @@
 //   cd cfs-frontend && NORA_AGENT_URL=http://127.0.0.1:8385 npm run build && NORA_AGENT_URL=http://127.0.0.1:8385 npx next start -p 3385
 //   cd cfs-frontend && node scripts/test-pilot-day.mjs [screenshot folder]
 // Use a fresh backend each time. PART=join,plan,ordering,routes,off runs some of it.
+// PICKUP=api does the drivers' pickup through the backend, for a site without the one-pickup screen.
 import { chromium } from "playwright";
 import { adminHeader, signIn } from "./admin-sign-in.mjs";
 import { driver } from "./driver-sign-in.mjs";
@@ -155,6 +156,8 @@ async function plan() {
   ok(await fits(p), "plan: fits a phone");
   await shot(p, "plan-free");
   await rules({ free_membership: false });
+  // the website keeps the shop's data for a minute
+  await until(async () => /free\\?":false/.test(await fetch(`${U}/join?nogate`).then((r) => r.text())), 75000);
   const q = await page("plan, not free"), other = newPhone();
   await rules({ numbers: [phone, other] });
   await fillJoin(q, other);
@@ -292,11 +295,10 @@ async function routes() {
   rp.on("dialog", (x) => x.accept());
   await rp.goto(`${U}/admin/routes?nogate`);
   await signIn(rp, A, "6025550106");
-  for (const d of [kai, mia]) {
-    const box = rp.getByRole("checkbox", { name: new RegExp(d.name) });
-    if (await box.waitFor({ timeout: 6000 }).then(() => true, () => false)) await box.setChecked(true);
-    else await rp.getByRole("button", { name: new RegExp(d.name) }).first().click();
-  }
+  await rp.getByRole("button", { name: /^Make routes/ }).waitFor();
+  const names2 = [kai.name, mia.name], picks = rp.locator("fieldset button[aria-pressed]");
+  for (const on of [true, false]) for (const x of await picks.all()) // the others off first: two at most
+    if ((await x.getAttribute("aria-pressed")) === String(on) && names2.includes((await x.innerText()).trim()) !== on) await x.click();
   const answer = (what) => rp.waitForResponse((r) => r.url().includes(`/api/admin/routes/${what}`) && r.request().method() === "POST", { timeout: 20000 }).then(async (r) => ({ status: r.status(), d: await r.json() }));
   const [{ d: made }] = await Promise.all([answer("plan"), rp.getByRole("button", { name: /Make routes/ }).click()]);
   ok(made.routes?.map((r) => r.stops.length).join() === "5,5", "routes: ten orders are split 5 and 5", made.routes?.map((r) => r.stops.length) ?? made);
@@ -309,10 +311,7 @@ async function routes() {
   // one stop each way, so it stays 5 and 5
   let now = made;
   const move = async (id, to) => {
-    const first = people[id].first, short = to.driver.name.split(" ")[0];
-    const row = rp.locator("li, tr", { hasText: new RegExp(`${first}\\b`) }).last();
-    const pick = row.getByRole("combobox");
-    const [r] = await Promise.all([answer("plan"), (await pick.count()) ? pick.selectOption({ label: await pick.locator("option", { hasText: short }).first().innerText() }) : row.getByRole("button", { name: new RegExp(`move|${short}`, "i") }).first().click()]);
+    const [r] = await Promise.all([answer("plan"), rp.getByRole("button", { name: `Move ${people[id].first} Tester to ${to.driver.name}`, exact: true }).click()]);
     now = r.d;
   };
   const routeOf = (did) => now.routes.find((r) => r.driver.id === did);
@@ -361,13 +360,16 @@ async function routes() {
   await shot(op, "member-2-hour");
 
   // Mia: an order canceled before the pickup leaves the pickup
-  const names = (list) => list.map((i) => people[i].first);
+  const byApi = process.env.PICKUP === "api", names = (list) => list.map((i) => people[i].first);
   const gone = want[mia.id][2], left = want[mia.id].filter((i) => i !== gone);
   await api(`/admin/orders/${gone}`, "PATCH", { status: "canceled", notify: false });
   await sleep(3000);
   await closeNotice(mp);
-  await arrive(mp, /^Arrived/);
-  ok(await sees(mp, /Bag 1 of 4/), "canceled: before the pickup, that bag isn't on the list any more");
+  if (byApi) await api(`/driver/${mia.id}/route`, "POST", { action: "at_store", orders: left }, mia);
+  else {
+    await arrive(mp, /^Arrived/);
+    ok(await sees(mp, /Bag 1 of 4/), "canceled: before the pickup, that bag isn't on the list any more");
+  }
   ok(!new RegExp(`${people[gone].first}\\b`).test(await mp.locator("main, body").first().innerText()), "canceled: and its customer isn't named");
   const rest = await api(`/driver/${mia.id}/route`, "POST", { action: "picked_up", orders: left }, mia);
   ok(rest.status === 200 && (await boardOf(mia)).active.map((o) => o.id).join() === left.join(), "canceled: the other four carry on in order", rest);
@@ -377,19 +379,25 @@ async function routes() {
   kp.on("request", (r) => r.method() === "POST" && /\/api\/driver\/.*(route|orders)/.test(r.url()) && !/messages/.test(r.url()) && posts.push(`${r.url().split("/api/driver/")[1]} ${r.postData()}`));
   await closeNotice(kp);
   await shot(kp, "driver-1-route");
-  await arrive(kp, /^Arrived/);
-  ok(await sees(kp, /Bag 1 of 5/) && (await sees(kp, /Bag 5 of 5/)), "pickup: one screen lists five bags");
-  const text = plain(await kp.locator("body").innerText()), places = names(want[kai.id]).map((n) => text.search(new RegExp(`${n}\\b`)));
-  ok(places.every((x, i) => x >= 0 && (!i || x > places[i - 1])), "pickup: in the order of the stops", places);
-  ok((await kp.getByRole("button", { name: /^Slide/ }).getAttribute("aria-disabled")) === "true", "pickup: locked until every bag is checked");
-  await shot(kp, "driver-2-bags");
-  const boxes = await kp.getByRole("checkbox").all();
-  for (const c of boxes.slice(0, -1)) await c.click();
-  ok((await kp.getByRole("button", { name: /^Slide/ }).getAttribute("aria-disabled")) === "true", "pickup: one unchecked box still locks it");
-  await boxes.at(-1).click();
-  await slide(kp, /^Slide/);
-  ok(await until(async () => (await board()).filter((o) => want[kai.id].includes(o.id) && o.status === "out").length === 5), "pickup: one slide puts all five on the road");
-  ok(posts.filter((x) => x.includes("picked_up")).length === 1, "pickup: in one request", posts);
+  if (byApi) {
+    const steps = [];
+    for (const action of ["at_store", "picked_up"]) steps.push((await api(`/driver/${kai.id}/route`, "POST", { action, orders: want[kai.id] }, kai)).status);
+    ok(steps.join() === "200,200" && (await board()).filter((o) => want[kai.id].includes(o.id) && o.status === "out").length === 5, "pickup (through the backend): one request puts all five on the road", steps);
+  } else {
+    await arrive(kp, /^Arrived/);
+    ok(await sees(kp, /Bag 1 of 5/) && (await sees(kp, /Bag 5 of 5/)), "pickup: one screen lists five bags");
+    const text = plain(await kp.locator("body").innerText()), places = names(want[kai.id]).map((n) => text.search(new RegExp(`${n}\\b`)));
+    ok(places.every((x, i) => x >= 0 && (!i || x > places[i - 1])), "pickup: in the order of the stops", places);
+    ok((await kp.getByRole("button", { name: /^Slide/ }).getAttribute("aria-disabled")) === "true", "pickup: locked until every bag is checked");
+    await shot(kp, "driver-2-bags");
+    const boxes = await kp.getByRole("checkbox").all();
+    for (const c of boxes.slice(0, -1)) await c.click();
+    ok((await kp.getByRole("button", { name: /^Slide/ }).getAttribute("aria-disabled")) === "true", "pickup: one unchecked box still locks it");
+    await boxes.at(-1).click();
+    await slide(kp, /^Slide/);
+    ok(await until(async () => (await board()).filter((o) => want[kai.id].includes(o.id) && o.status === "out").length === 5), "pickup: one slide puts all five on the road");
+    ok(posts.filter((x) => x.includes("picked_up")).length === 1, "pickup: in one request", posts);
+  }
   const again = await api(`/driver/${kai.id}/route`, "POST", { action: "picked_up", orders: want[kai.id] }, kai);
   ok(again.status === 200, "pickup: sending it again is safe", again);
   const half = await until(async () => { const x = (await seen()).between; return x && x[1] - x[0] === 1800 && x; });
@@ -404,7 +412,7 @@ async function routes() {
     if (id === dropped) continue;
     const first = people[id].first;
     if (!(await kp.getByRole("heading", { name: new RegExp(`^Deliver to ${first}\\b`) }).waitFor().then(() => true, () => false))) { ok(false, `stops: ${first} should be next`, plain(await kp.locator("body").innerText()).slice(0, 300)); break; }
-    if (i < 2) ok(await sees(kp, new RegExp(`Stop ${i + 1} of 5`), 3000), `stops: "Stop ${i + 1} of 5" is ${first}`);
+    if (i < 2 && !byApi) ok(await sees(kp, new RegExp(`Stop ${i + 1} of 5`), 3000), `stops: "Stop ${i + 1} of 5" is ${first}`);
     if (i === 1) { // the next stop is canceled while they drive to this one
       await api(`/admin/orders/${dropped}`, "PATCH", { status: "canceled", notify: false });
       await sleep(3000);
